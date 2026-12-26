@@ -1,0 +1,146 @@
+// Optional static publishing step, Node 20+. No network access.
+const fs = require('node:fs'),
+  path = require('node:path');
+process.chdir(path.join(__dirname, '..'));
+global.Astronomy = require('../docs/vendor/astronomy.js');
+const catalog = JSON.parse(fs.readFileSync('events/catalog.json', 'utf8'));
+fs.writeFileSync('docs/js/event-data.js', 'globalThis.EventData = ' + JSON.stringify(catalog) + ';\n');
+const report = [
+  '# Event source links',
+  '',
+  'Generated from [the source registry](sources.json) and [the last calendar update](catalog.json).',
+  'Run `node tools/update-events.cjs` to refresh these links and the calendar. The counts are parsed source records before filtering.',
+  '',
+  '| Source | Request | Records | Checked (UTC) |',
+  '| --- | --- | ---: | --- |',
+  ...catalog.sources.map(
+    (s) => `| [${s.name}](<${s.url}>) | ${s.key} | ${s.ok ? s.count : 'failed'} | ${s.checked} |`,
+  ),
+  '',
+  'Sky Event Almanacs Courtesy of Fred Espenak, www.AstroPixels.com',
+  '',
+  "Eclipse Predictions by Fred Espenak, NASA's GSFC",
+  'Additional calendar references © Dominic Ford, [In-The-Sky.org](https://in-the-sky.org/about.php#copyright).',
+  'Jupiter moon events from IOTA/ES, Niko Wünsche, calculated by Service-Espace, Laboratoire Temps Espace, Observatoire de Paris.',
+  '',
+];
+fs.writeFileSync('events/LINKS.md', report.join('\n'));
+const modules = [
+  'catalog',
+  'time',
+  'places',
+  'laufwetter',
+  'ephemeris',
+  'ranking',
+  'sky-chart',
+  'icons',
+  'de',
+  'event-data',
+  'sky-events',
+  'event-calendar',
+  'app',
+];
+for (const name of modules.slice(0, -1)) require('../docs/js/' + name);
+const base = new URL(process.env.SITE_URL || 'https://sternenwetter.de/');
+const template = fs.readFileSync('tools/template.html', 'utf8');
+const pages = [];
+const cities = [
+  'hamburg',
+  'berlin',
+  'muenchen',
+  'koeln',
+  'frankfurt_am_main',
+  'dresden',
+  'stuttgart',
+  'wien',
+  'zuerich',
+].map((id) => Catalog.find((p) => Places.id(p) === id));
+const bodies = ['Stars', ...Ephemeris.bodies];
+const sponsor =
+  'Wetterdaten bereitgestellt von <a href="https://laufwetter.de/">laufwetter.de</a> · Grundlage DWD MOSMIX';
+const guideURL = 'wissen/astronomische-daemmerung.html';
+const description =
+  'Wann lohnt sich der Blick nach oben? Finde Planeten, Mond und Sterne an deinem Ort und vergleiche die kommenden Nächte.';
+function page(file, title, description, guide, place = '', body = '', town = 'Hamburg') {
+  const root = file.includes('/') ? '../' : './';
+  const canonical = new URL(file === 'index.html' ? '' : file, base).href;
+  const scripts = ['vendor/astronomy', 'vendor/stars', 'vendor/satellite', ...modules.map((m) => 'js/' + m)]
+    .map((m) => `<script defer src="${root}${m}.js"></script>`)
+    .join('\n');
+  const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
+    <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
+    <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>`;
+  const values = { root, canonical, title, description, scripts, place, body, town, sponsor, links, guide };
+  fs.mkdirSync('docs/' + path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    'docs/' + file,
+    template.replace(
+      /@@(root|canonical|title|description|scripts|place|body|town|sponsor|links|guide)/g,
+      (_, key) => values[key],
+    ),
+  );
+  pages.push(canonical);
+}
+page(
+  'index.html',
+  'Wann lohnt sich der Blick nach oben?',
+  description,
+  `<h2>Den Himmel lesen</h2><p>${description} Halte die Karte über den Kopf, mit Norden nach Norden. Am Rand liegt der Horizont. Eine Faust am ausgestreckten Arm entspricht ungefähr 10° Höhe.</p><a href="${guideURL}#guide">Wann ist es wirklich dunkel?</a>`,
+);
+function season(c) {
+  const e = Ephemeris.create(c),
+    z = c.timezone,
+    T = NightTime;
+  return [2, 5, 8, 11]
+    .map((month) => {
+      const start = T.noon(Date.UTC(2026, month, 21, 12), z),
+        end = T.noon(start, z, 1);
+      const down = e.crossings('Sun', start, end, -1, -18)[0],
+        up = e.crossings('Sun', start, end, 1, -18)[0];
+      const duration = down && up ? Math.round((up - down) / 60000) : 0;
+      return `<tr><td>${T.fmt(start, z, { day: 'numeric', month: 'long' })}</td><td>${down ? T.clock(down, z) : '–'}</td><td>${up ? T.clock(up, z) : '–'}</td><td>${duration ? Math.floor(duration / 60) + ' h ' + (duration % 60) + ' min' : 'Keine'}</td></tr>`;
+    })
+    .join('');
+}
+for (const c of cities) {
+  const title = 'Sternenhimmel über ' + c.title;
+  const desc = `In ${c.title} zeigt die Karte den Himmel bei ${c.lat}° Nord, ${c.lon}° Ost und ${c.elevation} m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (${c.timezone}).`;
+  page(
+    'orte/' + Places.id(c) + '.html',
+    title,
+    desc,
+    `<h2>${title}</h2><p>${desc}</p>
+    <table><caption>Astronomische Dunkelheit · Vergleichsjahr 2026</caption><thead><tr><th>Abend</th><th>Beginn</th><th>Ende</th><th>Dauer</th></tr></thead><tbody>${season(c)}</tbody></table>
+    <p>Die Sonne steht in diesen Zeiten mehr als 18° unter dem Horizont. Ein Strich bedeutet, dass sie diese Grenze in der Nacht nicht erreicht.</p>`,
+    Places.id(c),
+    '',
+    c.title,
+  );
+}
+for (const b of bodies) {
+  const title = German.name[b] + ' finden';
+  page(
+    'objekte/' + German.slug(b) + '.html',
+    title,
+    German.tips[b],
+    `<h2>${title}</h2><p>${German.tips[b]}</p>
+    <p>Wähle oben den Beobachtungsort und eine Stunde. ${b === 'Stars' ? 'Suche den Zenit direkt über dir. Die feinen Linien verbinden helle Sterne zu bekannten Figuren.' : 'Richte dich nach der angegebenen Himmelsrichtung. Miss die Höhe vom Horizont aus mit der Faust am ausgestreckten Arm, etwa 10° pro Faust.'} Prüfe auch das Mondlicht und die Bewölkung.</p>`,
+    '',
+    German.slug(b),
+  );
+}
+page(
+  guideURL,
+  'Astronomische Dämmerung',
+  'Wie der Sonnenstand die Dunkelheit und den Blick auf die Sterne bestimmt.',
+  `<h2>Astronomische Dämmerung</h2>
+  <p>Wenn die Sonnenmitte am Abend 6° unter den Horizont sinkt, endet die bürgerliche Dämmerung. Bis −12° folgt die nautische Dämmerung. Die anschließende astronomische Dämmerung endet bei −18°. Am Morgen kehrt sich die Reihenfolge um.</p>
+  <p>Im Norden Deutschlands sinkt die Sonne rund um die Sommersonnenwende selbst um Mitternacht oft nicht tief genug für eine astronomisch dunkle Nacht. Helle Planeten können trotzdem zu sehen sein.</p>
+  <a href="https://aa.usno.navy.mil/faq/RST_defs">Definitionen des US Naval Observatory</a>`,
+);
+fs.writeFileSync(
+  'docs/sitemap.xml',
+  '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    pages.map((url) => '<url><loc>' + url + '</loc></url>').join('\n') +
+    '\n</urlset>\n',
+);

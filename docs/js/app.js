@@ -1,0 +1,472 @@
+(() => {
+  const T = NightTime,
+    W = Laufwetter,
+    P = Places,
+    V = German,
+    H = T.H;
+  const $ = (id) => document.getElementById(id);
+  const { root, place, body } = document.body.dataset;
+  const query = new URLSearchParams(location.search);
+  const targets = ['Stars', ...Ephemeris.bodies];
+  const wanted = query.get('ort') || place || P.read('city', 'hamburg');
+  const requested = query.get('ziel') || body;
+  const city = (id, list) => list.find((p) => P.id(p) === id);
+  const m = {
+    root,
+    targets,
+    list: Catalog,
+    body: targets.find((b) => V.slug(b) === requested) || 'Jupiter',
+    fav: P.read('favorites', []),
+    page: 0,
+    night: 0,
+    live: false,
+  };
+
+  let controller,
+    revision = 0,
+    automatic = true,
+    requestedTime = Number(query.get('zeit')),
+    initial = true;
+  const lookup = (t, b = m.body) => {
+    const sky = m.e.sample(b, t + H / 2);
+    const weather = m.status === 'fresh' ? W.slot(m.forecast, t) : {};
+    return { t, ...sky, ...weather, ...Ranking.evaluate(b, sky, weather, m.status) };
+  };
+  function plan(n, b = m.body) {
+    const slots = n.hours.map((t) => lookup(t, b));
+    const choice = Ranking.choose(slots, m.now);
+    const { start: startTime, end: endTime, ...rest } = choice;
+    return { slots, startTime, endTime, ...rest };
+  }
+  function update() {
+    m.now = Date.now();
+    const f = m.forecast;
+    m.distance = P.distance(m.place, f || m.station);
+    m.status =
+      m.distance > W.config.radiusKm ? 'far' : f ? (W.fresh(f, m.now) ? 'fresh' : 'stale') : m.load;
+    const prev = T.noon(m.now, m.zone, -1),
+      today = T.noon(m.now, m.zone);
+    const nextFull = Math.ceil(m.now / H) * H;
+    // Near dawn the old night can be dark now but have no complete dark hour left.
+    const first = nextFull < today && m.e.position('Sun', nextFull + H / 2).geometric <= -6 ? prev : today;
+    if (initial && !requested) {
+      // Prefer a bright planet, then the Moon or a general dark-sky hour.
+      const tonight = T.night(first, m.zone);
+      m.body =
+        ['Jupiter', 'Venus', 'Saturn', 'Mars', 'Moon', 'Stars', 'Mercury'].find(
+          (b) => plan(tonight, b).geometry,
+        ) || 'Stars';
+    }
+    const old = m.nights?.[m.night]?.start;
+    const shared =
+      initial && requestedTime >= first && requestedTime < first + 12 * 24 * H ? requestedTime : 0;
+    const last = Math.max(
+      T.noon(first, m.zone, 6),
+      shared,
+      automatic ? 0 : m.t || 0,
+      m.status === 'fresh' ? f.end - 1 : 0,
+    );
+    m.nights = [];
+    for (let start = first; start <= last && m.nights.length < 14; start = T.noon(start, m.zone, 1)) {
+      const n = T.night(start, m.zone);
+      m.nights.push({ ...n, ...plan(n) });
+    }
+    m.night = Math.max(
+      0,
+      m.nights.findIndex((n) => n.start === old),
+    );
+    if (initial && requestedTime) {
+      const i = m.nights.findIndex((n) => n.hours.includes(requestedTime));
+      if (i >= 0) {
+        m.night = i;
+        m.t = requestedTime;
+        automatic = false;
+      }
+    }
+    initial = false;
+    select(m.night, automatic ? null : m.t);
+  }
+  function select(index, t) {
+    m.night = index;
+    m.page = Math.floor(index / 7);
+    const n = (m.n = m.nights[index]);
+    const suggested = n.peak || n.geometry || n.example;
+    m.t = n.hours.includes(t) ? t : (suggested?.t ?? n.hours.find((h) => h >= m.now) ?? n.hours.at(-1));
+    m.plans = Object.fromEntries(m.targets.map((b) => [b, b === m.body ? n : plan(n, b)]));
+    m.alternative =
+      m.nights.slice(index + 1).find((n) => n.peak) ||
+      (!n.geometry ? m.nights.slice(index + 1).find((n) => n.geometry) : null);
+    m.other =
+      m.targets.find((b) => b !== m.body && m.plans[b].peak) ||
+      (!n.geometry && m.targets.find((b) => b !== m.body && m.plans[b].geometry));
+    m.tracks = [...new Set(['Moon', m.body])]
+      .filter((b) => b !== 'Stars')
+      .map((b) => ({
+        color: b === 'Moon' ? '#dce5ff99' : '#ffd084',
+        path: Array.from({ length: n.hours.length * 2 + 1 }, (_, i) =>
+          m.e.position(b, n.start + (i * H) / 2),
+        ),
+      }));
+    const restoreFocus = $('strip').contains(document.activeElement);
+    V.overview(m);
+    EventCalendar.update(m);
+    sync(true);
+    if (restoreFocus) $('strip').querySelector('[aria-current]')?.focus({ preventScroll: true });
+  }
+  function sync(scroll) {
+    m.slot = m.n.slots.find((s) => s.t === m.t);
+    m.mid = m.t + H / 2;
+    V.hour(m, scroll);
+    V.chart(m);
+  }
+  function chooseBody(b) {
+    m.body = b;
+    automatic = true;
+    update();
+  }
+  function move(t) {
+    const i = m.nights.findIndex((n) => n.hours.includes(t));
+    if (i < 0) return;
+    automatic = false;
+    if (i !== m.night) select(i, t);
+    else {
+      m.t = t;
+      sync(true);
+    }
+  }
+  function setup(p, manual, waitForIndex = false) {
+    m.station = p;
+    $('importError').textContent = '';
+    $('weatherImport').open = false;
+    m.place = manual || p;
+    m.zone = m.place.timezone;
+    m.e = Ephemeris.create(m.place);
+    m.nights = null;
+    m.night = 0;
+    m.manual = !!manual;
+    automatic = true;
+    m.forecast = W.cached(p);
+    m.weatherSource = 'cache';
+    m.load = 'loading';
+    if (!manual && !initial) P.save('city', P.id(p));
+    update();
+    if (!waitForIndex) refresh();
+  }
+  async function refresh() {
+    controller?.abort();
+    const token = ++revision;
+    controller = new AbortController();
+    const current = controller;
+    const timer = setTimeout(() => current.abort(), 12000);
+    try {
+      const response = await W.station(m.station, controller.signal);
+      if (token !== revision) return;
+      const local = W.fresh(response, Date.now())
+        ? null
+        : await W.snapshot(m.station, root, current.signal);
+      if (token !== revision) return;
+      const f = W.newest(Date.now(), response, m.forecast, local) ?? response;
+      m.forecast = f;
+      if (f === response) m.weatherSource = 'direct';
+      else if (f === local) m.weatherSource = 'snapshot';
+      m.load = 'loaded';
+      if (!m.manual && (m.zone !== f.timezone || m.place.elevation !== f.elevation)) {
+        m.place = { ...m.place, timezone: f.timezone, elevation: f.elevation };
+        m.zone = f.timezone;
+        m.e = Ephemeris.create(m.place);
+      }
+    } catch (e) {
+      if (token !== revision) return;
+      clearTimeout(timer);
+      const local = await W.snapshot(m.station, root, AbortSignal.timeout(6000));
+      if (token !== revision) return;
+      m.forecast = W.newest(Date.now(), m.forecast, local);
+      if (local && m.forecast === local) m.weatherSource = 'snapshot';
+      m.load = e instanceof SyntaxError || e.message === 'Invalid forecast data' ? 'invalid' : 'offline';
+    } finally {
+      clearTimeout(timer);
+    }
+    update();
+  }
+  async function loadIndex(waitForIndex = false) {
+    const token = revision;
+    try {
+      const list = await W.index(AbortSignal.timeout(12000));
+      m.list = list;
+      m.live = true;
+      const p = city(wanted, list);
+      if (waitForIndex && token === revision) {
+        if (p) {
+          initial = true;
+          setup(p);
+        } else refresh();
+      } else if (m.manual) {
+        const nearest = P.nearest(m.place, list);
+        if (nearest.url !== m.station.url) setup(nearest, m.place);
+      }
+      if ($('search')) V.results(m);
+    } catch {
+      m.live = false;
+      if (waitForIndex && token === revision) refresh();
+    }
+  }
+  function custom(lat, lon, height = 0) {
+    const point = { lat, lon, elevation: height };
+    if (!P.valid(point)) return;
+    const station = P.nearest(point, m.list);
+    const timezone = P.distance(station, point) > W.config.radiusKm ? 'UTC' : station.timezone;
+    close();
+    setup(station, { ...point, title: V.manual, timezone });
+  }
+  const close = () => $('dialog').close();
+  function share() {
+    // Never expose a local filesystem path in a copied link.
+    const base =
+      location.protocol === 'file:' ? document.querySelector('link[rel=canonical]').href : location.href;
+    const url = new URL(root + 'index.html', base);
+    url.searchParams.set('ort', P.id(m.station));
+    url.searchParams.set('ziel', V.slug(m.body));
+    url.searchParams.set('zeit', m.t);
+    V.share(url.href, m.manual);
+  }
+  function calendar() {
+    const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.000/g, '');
+    const chosen = m.t === m.n.peak?.t;
+    const start = chosen ? m.n.startTime : m.t;
+    const text = V.event(m)
+      .replace(/[\r\n]/g, ' ')
+      .replace(/([,;\\])/g, '\\$1');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Sternenwetter//DE',
+      'BEGIN:VEVENT',
+      'UID:' + m.t + '-' + V.slug(m.body) + '-' + P.id(m.station) + '@sternenwetter',
+      'DTSTAMP:' + iso(Date.now()),
+      'DTSTART:' + iso(start),
+      'DTEND:' + iso(chosen ? m.n.endTime : m.t + H),
+      'SUMMARY:' + text,
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+    a.download = 'sternenwetter.ics';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function expand() {
+    const active = $('map').classList.toggle('expanded');
+    $('expand').setAttribute('aria-pressed', active);
+    document.body.classList.toggle('full', active);
+    // On touch devices keep the CSS view across orientation changes.
+    // Some mobile browsers leave native fullscreen when the viewport rotates.
+    if (active && !matchMedia('(pointer: coarse)').matches)
+      $('map')
+        .requestFullscreen?.()
+        .catch(() => {});
+    else if (!active && document.fullscreenElement) document.exitFullscreen();
+    requestAnimationFrame(() => V.chart(m));
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && document.body.classList.contains('full')) expand();
+  });
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('button,a');
+    if (!el) return;
+    const d = el.dataset;
+    if (d.body) {
+      const jump = el.closest('#cards');
+      chooseBody(d.body);
+      if (jump) $('targets').scrollIntoView({ block: 'start' });
+    }
+    if (d.time) {
+      move(+d.time);
+      close();
+    }
+    if (d.step) move(m.t + Number(d.step) * H);
+    if (d.place) {
+      close();
+      setup(city(d.place, m.list));
+    }
+    if (d.fav) {
+      m.fav = m.fav.includes(d.fav) ? m.fav.filter((x) => x !== d.fav) : [...m.fav, d.fav];
+      P.save('favorites', m.fav);
+      V.results(m);
+    }
+    if (d.anchor) {
+      close();
+      if (d.anchor === 'sources') $('sources').open = true;
+      $(d.anchor).scrollIntoView();
+    }
+    switch (el.id) {
+      case 'how':
+        $('help').hidden = !$('help').hidden;
+        el.setAttribute('aria-expanded', !$('help').hidden);
+        break;
+      case 'earlier':
+      case 'later':
+        automatic = true;
+        select(el.id === 'later' ? 7 : 0);
+        break;
+      case 'location':
+        V.location(m);
+        break;
+      case 'geo': {
+        const fail = () => V.geoError();
+        if (!navigator.geolocation) {
+          fail();
+          break;
+        }
+        const token = revision;
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            if (token === revision && $('geo') && $('dialog').open)
+              custom(coords.latitude, coords.longitude, coords.altitude ?? 0);
+          },
+          fail,
+          { timeout: 10000 },
+        );
+        break;
+      }
+      case 'menu':
+        V.menu(m);
+        break;
+      case 'share':
+        share();
+        break;
+      case 'close':
+        close();
+        break;
+      case 'mapHelp':
+        V.mapHelp(m);
+        break;
+      case 'expand':
+        expand();
+        break;
+      case 'print':
+        window.print();
+        break;
+      case 'calendar':
+        calendar();
+        break;
+      case 'tableButton':
+        V.table(m);
+        break;
+      case 'retry':
+        m.load = 'loading';
+        update();
+        refresh();
+        if (!m.live) loadIndex();
+        break;
+      case 'night': {
+        const red = document.body.classList.toggle('red');
+        $('night').setAttribute('aria-pressed', red);
+        P.save('red', red);
+        break;
+      }
+    }
+  });
+  $('weatherFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files[0],
+      token = revision;
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (token !== revision) return;
+      const f = W.importStation(m.station, data);
+      controller?.abort();
+      revision++;
+      m.forecast = f;
+      m.weatherSource = 'import';
+      m.load = 'offline';
+      $('importError').textContent = '';
+      $('weatherImport').open = false;
+      update();
+    } catch {
+      V.importError();
+    } finally {
+      ev.target.value = '';
+    }
+  });
+  document.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.target.id === 'coordinates') custom(+$('lat').value, +$('lon').value, +$('height').value);
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'slider') move(m.n.hours[+e.target.value]);
+    if (e.target.id === 'search') V.results(m);
+    if (e.target.id === 'motion')
+      P.save('still', document.body.classList.toggle('still', e.target.checked));
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('dialog').open || e.target.matches('input,textarea,select')) return;
+    if (e.key === 'Escape' && document.body.classList.contains('full')) expand();
+    if (['ArrowRight', 'ArrowLeft'].includes(e.key) && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      move(m.t + (e.key === 'ArrowRight' ? H : -H));
+      if (e.target.closest('#strip'))
+        $('strip').querySelector('[aria-current]')?.focus({ preventScroll: true });
+    }
+  });
+  document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+  document.body.classList.toggle('red', !!P.read('red', false));
+  document.body.classList.toggle('still', !!P.read('still', false));
+  $('night').setAttribute('aria-pressed', document.body.classList.contains('red'));
+  $('dialog').addEventListener('click', (e) => {
+    const rect = $('dialog').getBoundingClientRect();
+    if (
+      e.target === $('dialog') &&
+      (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom)
+    )
+      close();
+  });
+  // Keep the selected hour in view after an orientation or split-view change.
+  let stripWidth;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width !== stripWidth) {
+      stripWidth = entry.contentRect.width;
+      V.revealHour();
+    }
+  }).observe($('strip'));
+  new ResizeObserver(() => V.chart(m)).observe($('sky'));
+
+  const shortcuts = Array.from($('mobileNav').children);
+  const sections = shortcuts.map((link) => $(link.hash.slice(1)));
+  let markedSection;
+  function markSection() {
+    if (!$('mobileNav').offsetHeight) return;
+    let active = 0;
+    for (let i = 1; i < sections.length; i++) {
+      if (sections[i].getBoundingClientRect().top <= Math.min(150, innerHeight / 4)) active = i;
+    }
+    if ($('objects').getBoundingClientRect().top <= 100) active = -1;
+    if (active === markedSection) return;
+    markedSection = active;
+    shortcuts.forEach((link, i) => {
+      if (i === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', markSection, { passive: true });
+  window.addEventListener('resize', markSection);
+  const bundled = city(wanted, Catalog);
+  setup(bundled || city('hamburg', Catalog), null, !bundled);
+  loadIndex(!bundled);
+  function resume() {
+    if (document.hidden) return;
+    update();
+    if (
+      m.load !== 'loading' &&
+      Date.now() - (m.forecast?.retrieved || 0) > H &&
+      Date.now() - lastCheck > H
+    ) {
+      lastCheck = Date.now();
+      refresh();
+    }
+  }
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', resume);
+  setInterval(resume, 60000);
+})();

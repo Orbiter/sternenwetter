@@ -1,0 +1,313 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const base = process.argv[2] || 'http://127.0.0.1:8473/';
+require('../docs/js/catalog');
+const first = Date.parse('2026-12-27T15:00:00Z'),
+  H = 3600000;
+const timeseries = Array.from({ length: 240 }, (_, i) => ({
+  time: new Date(first + i * H).toISOString(),
+  N: i % 24 < 5 ? 90 : i % 24 < 9 ? 50 : 5,
+  RR1c: i % 24 < 2 ? 0.5 : 0,
+  TTT: 277,
+  FF: 2,
+}));
+const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url }));
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  try {
+    const page = await browser.newPage({
+      timezoneId: 'America/New_York',
+      viewport: { width: 1366, height: 1100 },
+    });
+    const errors = [],
+      requests = [];
+    const snapshots = process.env.SNAPSHOT_DIR;
+    const snapshot = async (file) => {
+      if (snapshots) await page.screenshot({ path: path.join(snapshots, file + '.png') });
+    };
+    let mode = 'fresh';
+    page.on('pageerror', (e) => {
+      errors.push(e);
+      console.error(e);
+    });
+    page.on('request', (req) => requests.push(req.url()));
+    await page.clock.setFixedTime(new Date(first + H / 4));
+    await page.route('https://laufwetter.de/api/**', async (route) => {
+      const file = decodeURIComponent(route.request().url().split('/').pop());
+      const place = Catalog.find((c) => c.url === file);
+      if (mode === 'offline') return route.abort();
+      if (mode === 'corrupt') return route.fulfill({ body: '{', contentType: 'application/json' });
+      if (file === 'Berlin.json') await new Promise((r) => setTimeout(r, 450));
+      const issueTime = new Date(mode === 'stale' ? first - 14 * H : first).toISOString();
+      await route.fulfill({
+        json: place ? { ...place, issueTime, timeseries } : index,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      });
+    });
+    const click = (s) => page.locator(s).first().click({ timeout: 4000 });
+    const read = (s) => page.locator(s).first().innerText({ timeout: 4000 });
+    const wait = async (s) => page.locator(s).first().waitFor({ timeout: 4000 });
+    const choose = async (title) => {
+      await click('#location');
+      await page.fill('#search', title);
+      await click('#results [data-place]');
+    };
+    await page.goto(base);
+    await wait('#status:has-text("Ausgabe")');
+    assert.match(await read('#answer'), /Günstig/);
+    assert.equal(await read('h1'), 'Sternenwetter');
+    await click('#how');
+    assert.match(await read('#help'), /jede kommende volle Stunde/);
+    assert.match(await read('#help'), /85 % Wolken/);
+    await click('#how');
+    assert.ok(await page.isHidden('#help'));
+    assert.equal(await page.locator('#strip .active').count(), 1);
+    assert.equal(await page.locator('button.day').count(), 7);
+    assert.equal(await page.locator('#weatherLegend .weatherIcon').count(), 5);
+    assert.equal(
+      await page.locator('#strip .cell .weatherIcon').count(),
+      await page.locator('#strip .cell').count(),
+    );
+    assert.equal((await page.locator('.cell').first().textContent()).trim(), '');
+    assert.match(await page.locator('.cell').first().getAttribute('aria-label'), /Bedeckt 90 %.*0,5 mm/);
+    assert.ok((await page.locator('.cell .weatherIcon.overcast .precip').count()) > 0);
+    for (const kind of ['clear', 'partial', 'cloudy', 'overcast'])
+      assert.ok((await page.locator('#strip .weatherIcon.' + kind).count()) > 0);
+    const old = await read('#clock');
+    const before = requests.length;
+    await click('.row.active .cell:nth-child(6)');
+    assert.notEqual(await read('#clock'), old);
+    assert.match(await read('#selected'), /Bewölkt · 70 %/);
+    const selected = await read('#clock');
+    await page.keyboard.press('ArrowRight');
+    assert.notEqual(await read('#clock'), selected);
+    assert.equal(requests.length, before);
+    await click('#later');
+    assert.ok((await page.locator('button.day').count()) > 0);
+    await click('#earlier');
+    await snapshot('fresh');
+    const download = page.waitForEvent('download');
+    await click('#calendar');
+    assert.equal((await download).suggestedFilename(), 'sternenwetter.ics');
+    const ics = require('node:fs').readFileSync(await (await download).path(), 'utf8');
+    assert.ok(ics.includes('PRODID:-//Sternenwetter//DE'));
+    assert.match(ics, /DTSTART:\d{8}T\d{6}Z/);
+    await click('#tableButton');
+    await click('#modal tr:nth-child(5) button');
+    await click('[data-body="Moon"]');
+    await click('#share');
+    const share = await page.inputValue('#url');
+    assert.match(share, /ziel=mond/);
+    await click('#close');
+    await choose('Berlin');
+    await choose('München');
+    await page.waitForTimeout(600);
+    assert.equal(await read('#town'), 'München');
+    assert.ok(!(await read('#status')).includes('BERLIN'));
+    await page.reload();
+    assert.equal(await read('#town'), 'München');
+    await page.goto(share);
+    assert.equal(await read('#town'), 'Hamburg');
+    assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
+    await click('#location');
+    await page.fill('#search', 'Berlin');
+    await click('[data-fav="berlin"]');
+    await click('#close');
+    await click('#location');
+    assert.equal(await read('#results [data-place]'), 'Berlin');
+    await click('#close');
+    mode = 'offline';
+    await page.reload();
+    await wait('#status:has-text("Gespeicherte Prognose")');
+    await page.clock.setFixedTime(new Date(first + 13 * H));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.match(await read('#status'), /veraltet/);
+    assert.doesNotMatch(await read('#cards'), /Günstig/);
+    await page.clock.setFixedTime(new Date(first + H / 4));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const current = await read('#clock');
+    await page.focus('#slider');
+    await page.keyboard.press('ArrowLeft');
+    assert.notEqual(await read('#clock'), current);
+    assert.equal(await page.locator('#strip .cell:not([aria-label])').count(), 0);
+    await click('#night');
+    await click('#expand');
+    await page.waitForTimeout(300);
+    await snapshot('red');
+    await click('#expand');
+    await click('#night');
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= 390));
+    assert.equal(await page.getAttribute('.source a', 'href'), 'https://laufwetter.de/');
+    await click('#location');
+    await click('#geo');
+    await wait('#error:has-text("Standort")');
+    await click('#modal details summary');
+    await page.fill('#lat', '10.1234');
+    await page.fill('#lon', '12.4321');
+    await click('#coordinates button');
+    assert.match(await read('#status'), /zu weit/);
+    await click('#share');
+    assert.ok(!(await page.inputValue('#url')).includes('10.1234'));
+    await click('#close');
+    // The local fallback is tested separately at its actual issue time below.
+    await page.route('**/weather/*.js*', (route) => route.abort());
+    for (const state of ['corrupt', 'offline', 'stale']) {
+      mode = state;
+      await page.evaluate(() => localStorage.clear());
+      await page.goto(base + '?ort=hamburg');
+      await page.waitForFunction(
+        () => !document.querySelector('#status').textContent.includes('geladen'),
+        null,
+        { timeout: 5000 },
+      );
+      assert.doesNotMatch(await read('#cards'), /Günstig/);
+      assert.match(await read('#status'), /Fehlerhafte|nicht verfügbar|veraltet/);
+      await click('#map [data-step="-1"]');
+      assert.match(await read('#clock'), /Uhr/);
+    }
+    assert.ok(
+      requests
+        .filter((url) => url.startsWith('https://laufwetter.de/'))
+        .every((url) => /^https:\/\/laufwetter\.de\/api\/[\w(),.-]+\.json$/.test(url)),
+    );
+    await page.unroute('**/weather/*.js*');
+    await page.context().setOffline(true);
+    await page.goto(pathToFileURL(path.resolve('docs/orte/berlin.html')).href);
+    assert.equal(await read('#town'), 'Berlin');
+    assert.ok((await read('#bearing')).length);
+    await click('#share');
+    assert.match(await page.inputValue('#url'), /^https:\/\/.*index\.html\?ort=berlin/);
+    await click('#close');
+    await wait('#eventRows .eventRow');
+    assert.equal(await page.locator('#eventRows .eventRow').count(), 18);
+    await click('#moreEvents');
+    assert.equal(await page.locator('#eventRows .eventRow').count(), 42);
+    await page.selectOption('#category', 'star');
+    await page.selectOption('#eventYear', '2027');
+    await page.selectOption('#eventMonth', '3');
+    await page.fill('#eventSearch', 'Plejaden');
+    await wait('#eventRows h3:has-text("Plejaden")');
+    assert.equal(await page.locator('#eventRows .eventRow').count(), 1);
+    assert.match(await read('#eventRows .dateBlock'), /Mär.*2027/s);
+    await page.fill('#eventSearch', '');
+    await page.selectOption('#eventYear', '');
+    await page.selectOption('#eventMonth', '');
+    await page.check('#onlyWeather');
+    await click('[data-pick="Apophis"]');
+    assert.equal(await page.locator('#eventRows .eventRow').count(), 1);
+    assert.match(await read('#eventRows'), /Apophis.*Planungszeit.*Bahn am Himmel/s);
+    assert.match(await read('#eventRows'), /außerhalb der Wetterprognose/);
+    await click('[data-pick="Halley"]');
+    assert.match(await read('#eventRows'), /2061.*Halley/s);
+    await click('[data-pick="Merkurtransit"]');
+    assert.match(await read('#eventRows'), /2032.*Merkurtransit.*Sonnenfilter/s);
+    await click('[data-pick="rare"]');
+    assert.equal(await page.inputValue('#category'), 'rare');
+    assert.match(await read('#eventRows'), /Apophis/);
+    await click('[data-pick=""]');
+    await page.fill('#eventSearch', 'Apothis 2029');
+    assert.match(await read('#eventRows'), /Apophis/);
+    await page.fill('#eventSearch', '');
+    await page.selectOption('#category', 'solar,lunar');
+    await page.check('#onlyLocal');
+    await wait('#eventRows .saveEvent');
+    assert.equal(await read('#eventTown'), 'Berlin');
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= 390));
+    const exportFile = page.waitForEvent('download');
+    await click('#exportEvents');
+    assert.equal((await exportFile).suggestedFilename(), 'sternenwetter-ereignisse.ics');
+    const events = require('node:fs').readFileSync(await (await exportFile).path(), 'utf8');
+    assert.ok(events.includes('PRODID:-//Sternenwetter//Himmelskalender DE//DE'));
+    assert.match(events, /finsternis · Berlin/);
+    assert.doesNotMatch(events, /Starlink/);
+    await click('#changeEventTown');
+    await page.fill('#search', 'Hamburg');
+    await click('#results [data-place]');
+    await wait('#eventTown:has-text("Hamburg")');
+    await wait('#eventRows .saveEvent');
+    await page.uncheck('#onlyLocal');
+    await page.selectOption('#category', 'comet');
+    await wait('#eventRows .eventRow');
+    await click('#eventRows details summary');
+    assert.ok((await page.locator('#eventRows a').first().getAttribute('href')).startsWith('https://'));
+    assert.ok(
+      requests.every(
+        (url) =>
+          url.startsWith(base) ||
+          url.startsWith('file:') ||
+          url.startsWith('https://laufwetter.de/api/') ||
+          url.startsWith('blob:'),
+      ),
+    );
+    mode = 'offline';
+    const source = require('node:fs').readFileSync('docs/weather/P0489.js', 'utf8');
+    const { meta, retrieved, values } = JSON.parse(source.match(/Laufwetter.receive\((.*)\);/)[1]);
+    await page.clock.setFixedTime(new Date(retrieved));
+    await page.goto(pathToFileURL(path.resolve('docs/index.html')).href + '?ort=hamburg&ziel=sterne');
+    await wait('#status:has-text("Mitgelieferte Prognose")');
+    assert.match(await read('#status'), /Wetterwertung bis/);
+    assert.ok((await page.locator('.cell .weatherIcon:not(.unknown)').count()) > 0);
+    // A replacement in the same minute must refresh the grid and the event filter.
+    const input = async (data) =>
+      page.setInputFiles('#weatherFile', {
+        name: 'Hamburg.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    const clearSky = {
+      ...meta,
+      issueTime: new Date(retrieved).toISOString(),
+      timeseries: values.map(([t]) => ({ time: new Date(t).toISOString(), N: 0, RR1c: 0 })),
+    };
+    await click('#weatherImport summary');
+    await input({ ...clearSky, stationId: 'different' });
+    await wait('#importError:has-text("aktuelle Laufwetter")');
+    await input(clearSky);
+    await wait('#status:has-text("Importierte Prognose")');
+    await wait('#strip .bestRun');
+    assert.equal(await page.locator('.cell .weatherIcon:not(.clear):not(.unknown)').count(), 0);
+    assert.ok((await page.locator('.cell .weatherIcon.clear').count()) > 0);
+    await page.check('#onlyWeather');
+    await wait('#eventRows .possible, #eventRows .emptyEvents');
+    assert.equal(await page.locator('.eventRow:not(.possible)').count(), 0);
+    await input({ ...clearSky, timeseries: clearSky.timeseries.map((row) => ({ ...row, RR1c: 1 })) });
+    await wait('#answer:has-text("Niederschlag erschwert")');
+    await wait('#eventRows .emptyEvents');
+    assert.equal(await page.locator('#strip .bestRun').count(), 0);
+    assert.ok(await page.isDisabled('#calendar'));
+    await page.clock.setFixedTime(new Date(retrieved + 13 * H));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await wait('#status:has-text("veraltet")');
+    assert.match(await read('#answer'), /Wetterprognose ist veraltet/);
+    assert.equal(await page.locator('.cell .weatherIcon:not(.unknown)').count(), 0);
+    assert.ok(await page.isHidden('#weatherLegend'));
+    await page.clock.setFixedTime(new Date('2026-06-13T08:00:00Z'));
+    await page.goto(pathToFileURL(path.resolve('docs/objekte/venus.html')).href + '?ort=hamburg');
+    await wait('#answer:has-text("Venus steht bei Dunkelheit zu tief")');
+    assert.equal(await read('h1'), 'Sternenwetter');
+    assert.match(await read('#answer'), /23:30 Uhr.*5,9°.*10°/s);
+    assert.match(await read('#clock'), /23:30 Uhr/);
+    assert.doesNotMatch(await read('main'), /kein (Wetterf|Zeitf|F)enster/i);
+    await click('#targets [data-body="Stars"]');
+    assert.equal(await read('h1'), 'Sternenwetter');
+    assert.match(await read('#answer'), /dunkel genug.*Wetterprognose ist nicht erreichbar/s);
+    await click('#location');
+    await click('#modal details summary');
+    await page.fill('#lat', '68');
+    await page.fill('#lon', '15');
+    await click('#coordinates button');
+    assert.match(await read('#answer'), /zu hell.*12°/s);
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= 390));
+    assert.deepEqual(errors, []);
+    console.log(
+      'Chrome passed: weather, switching, resume, mobile, controls, privacy, failure modes, file URL',
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

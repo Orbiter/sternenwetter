@@ -1,0 +1,15 @@
+{
+  "stationId": "test-hh",
+  "name": "Teststation",
+  "title": "Hamburg",
+  "lat": 53.55,
+  "lon": 10.0,
+  "elevation": 10,
+  "timezone": "Europe/Berlin",
+  "issueTime": "2026-12-27T15:00:00Z",
+  "timeseries": [
+    {"time":"2026-12-27T20:00:00Z","N":20,"Neff":15,"RR1c":1.2,"TTT":275.15,"FF":3},
+    {"time":"2026-12-27T21:00:00Z","N":40,"Neff":25,"RR1c":0,"TTT":274.15,"FF":2},
+    {"time":"2026-12-27T22:00:00Z","N":90,"Neff":85,"RR1c":0.5}
+  ]
+}

@@ -158,6 +158,9 @@ globalThis.EventCalendar = (() => {
       transit: 'Mitte des Durchgangs vom Erdmittelpunkt aus am ' + time,
     }[e.kind];
     let info = main + '. ';
+    if (e.saros) info += 'Saros-Serie ' + e.saros + '. ';
+    if (e.star) info += e.star.name + ' (' + e.star.hr + ') · ' + n(e.star.mag, 2) + ' mag. ';
+    if (e.parent) info += 'Ursprungskörper laut Telescopius · ' + e.parent + '. ';
     if (e.kind === 'starlink') {
       if (!e.launched) info = why === 'pending' ? 'Letzter Planstand. ' : '';
       if (e.alternate && Math.abs(Date.parse(e.alternate) - at) > 60000)
@@ -292,7 +295,7 @@ globalThis.EventCalendar = (() => {
               : ['meteor', 'trail'].includes(e.kind)
                 ? 'Radiant'
                 : 'Blickrichtung';
-      label = type + ' · ' + direction(v.az) + ' · ' + n(v.alt) + '° Höhe';
+      label = type + ' · ' + direction(v.az) + ' (' + n(v.az, 1) + '°) · ' + n(v.alt, 1) + '° Höhe';
     }
     return { info, label };
   }
@@ -332,30 +335,73 @@ globalThis.EventCalendar = (() => {
       ')'
     );
   }
-  function derive(catalog, p, sky, now, context) {
+  // Keep the continuous visible part of a transit or eclipse containing
+  // the chosen minute. A filter may split the original contact interval.
+  function boundedPhase(points, peak, step = 60000) {
+    const times = new Set(points.map((c) => c.at));
+    let start = peak.at,
+      end = start;
+    while (times.has(start - step)) start -= step;
+    while (times.has(end + step)) end += step;
+    return { ...peak, start, end };
+  }
+  function derive(catalog, p, sky, now, context, limits = null) {
     const rows = [];
+    const zone = context?.zone ?? p.timezone;
     for (const e of catalog.events) {
       const at = Date.parse(e.at);
       const last =
         e.kind === 'starlink' && e.launched ? at + 7 * day : (e.samples?.at(-1)?.[0] ?? at + day);
       if (last < now || e.archived) continue;
-      const result = SkyEvents.local(e, p, sky, now);
+      // Distant eclipses usually stop at their peak. A restricted search
+      // needs all phases. Narrow time ranges also need sub-hourly samples.
+      const detailed =
+        !!limits &&
+        (['solar', 'lunar'].includes(e.kind) ||
+          (limits.time[1] - limits.time[0] < 60 &&
+            ['minor', 'comet', 'meteor', 'opposition', 'fullmoon'].includes(e.kind)));
+      const result = SkyEvents.local(e, p, sky, now, detailed);
       if (!result.peak && at < now && e.kind !== 'starlink') continue;
       if (e.kind === 'starlink' && !e.launched) {
         if (now - Date.parse(e.updated) > day) result.reason = 'oldPlan';
         if (at < now) result.reason = 'pending';
       }
-      for (const geometry of result.passes?.length ? result.passes : [result.peak]) {
+      for (const original of result.passes?.length ? result.passes : [result.peak]) {
+        let geometry = original,
+          candidates = result.candidates;
+        if (limits) {
+          if (!original) continue;
+          // All constraints must hold at the same instant, in local civil time.
+          candidates = (original.samples ?? candidates ?? [original]).filter((c) =>
+            ObservationFilters.matches(c, limits, zone),
+          );
+          if (!candidates.length) continue;
+          geometry = candidates.reduce((a, b) => (a.weight < b.weight ? b : a));
+          if (e.kind === 'starlink') {
+            // Use one real overflight. Weather cannot move it to another hour.
+            geometry = boundedPhase(candidates, geometry, 20000);
+            candidates = undefined;
+          }
+        }
         const plan = context
-          ? Ranking.event(e.kind, geometry, result.candidates, context)
+          ? Ranking.event(e.kind, geometry, candidates, context, original)
           : { peak: geometry };
+        if (limits && ['solar', 'transit'].includes(e.kind))
+          plan.peak = boundedPhase(candidates, plan.peak);
+        const cutoff =
+          limits && ObservationFilters.hasTime(limits)
+            ? ObservationFilters.cutoff(plan.peak.at, limits, zone)
+            : undefined;
+        if (cutoff && plan.peak.end > cutoff) plan.peak = { ...plan.peak, end: cutoff };
         const track =
           e.kind === 'asteroid' && e.au < 0.001 && plan.peak
-            ? result.candidates.filter((c) => [0, 600000].includes(Math.abs(c.at - plan.peak.at)))
+            ? candidates.filter((c) => [0, 600000].includes(Math.abs(c.at - plan.peak.at)))
             : undefined;
         rows.push({
           e,
           track,
+          cutoff,
+          passStart: e.kind === 'starlink' ? original?.start : undefined,
           reason: result.reason,
           finish: result.finish,
           ...plan,
@@ -376,12 +422,13 @@ globalThis.EventCalendar = (() => {
     for (const r of rows.filter((r) => r.peak && !r.blocked)) {
       const { peak: v, e } = r,
         { label, info } = description(r, z);
-      const uid = e.id + (e.kind === 'starlink' ? '-' + v.start : '');
+      const uid = e.id + (e.kind === 'starlink' ? '-' + (r.passStart ?? v.start) : '');
       const timed = r.recommended && !['starlink', 'mutual'].includes(e.kind);
       const start = timed ? v.at : (v.start ?? v.at);
-      const end = timed
+      const finish = timed
         ? Math.min(v.at + 30 * 60000, r.weather.t + H, v.end ?? Infinity)
         : (v.end ?? v.at + 30 * 60000);
+      const end = Math.min(finish, r.cutoff ?? Infinity);
       lines.push(
         'BEGIN:VEVENT',
         'UID:' + uid + '@sternenwetter',
@@ -389,7 +436,16 @@ globalThis.EventCalendar = (() => {
         'DTSTART:' + iso(start),
         'DTEND:' + iso(Math.max(start + 1000, end)),
         'SUMMARY:' + field(titles(e) + ' · ' + place),
-        'DESCRIPTION:' + field(advice(r, z) + ' · ' + label + ' · ' + info),
+        'DESCRIPTION:' +
+          field(
+            advice(r, z) +
+              ' · ' +
+              label +
+              ' · ' +
+              info +
+              (e.sources?.includes('telescopius') ? ' Powered by https://telescopius.com/' : '') +
+              (e.star ? ' IAU / Datastro · CC BY 4.0 · ' + LiveEvents.sources[0].url : ''),
+          ),
         'END:VEVENT',
       );
     }
@@ -412,8 +468,11 @@ globalThis.EventCalendar = (() => {
       })
       .join('\r\n');
   }
-  let rows = [],
+  let livePeriod,
+    entries,
+    rows = [],
     filtered = [],
+    limits = null,
     limit = 18,
     observer,
     forecast,
@@ -453,6 +512,13 @@ globalThis.EventCalendar = (() => {
       e.des === '99942' ? 'Apothis' : '',
       e.target,
       e.other,
+      e.star?.name,
+      e.star?.hr,
+      e.star?.hr.replace(' ', ''),
+      e.saros ? 'Saros ' + e.saros : '',
+      e.parent,
+      e.sources?.some((k) => k.startsWith('datastro-')) ? 'Datastro' : '',
+      e.sources?.includes('telescopius') ? 'Telescopius' : '',
       e.occultation ? 'Bedeckung' : '',
       ['meteor', 'trail'].includes(e.kind) ? 'Sternschnuppen' : '',
     ]
@@ -477,6 +543,16 @@ globalThis.EventCalendar = (() => {
       '</ol></figure>'
     );
   }
+  function filterChanged(recalculate = false) {
+    livePeriod();
+    limit = 18;
+    // Keep the first match in view when filtering from the sticky sidebar.
+    const results = $('eventResults');
+    if (results.getBoundingClientRect().top < 0 && $('eventSidebar').getBoundingClientRect().top >= 0)
+      results.scrollIntoView();
+    if (recalculate) update(model, true);
+    else render();
+  }
   function render() {
     if (pending) return;
     const z = model.zone;
@@ -484,12 +560,13 @@ globalThis.EventCalendar = (() => {
       year = $('eventYear').value,
       month = $('eventMonth').value,
       query = $('eventSearch').value.trim().toLocaleLowerCase('de');
-    for (const btn of $('eventPicks').querySelectorAll('button')) {
+    for (const btn of $('eventSidebar').querySelectorAll('[data-pick]')) {
       const pick = btn.dataset.pick;
       btn.setAttribute(
         'aria-pressed',
         String(
-          !month &&
+          (!limits || !!pick) &&
+            !month &&
             !$('onlyLocal').checked &&
             !$('onlyWeather').checked &&
             year === (btn.dataset.year || '') &&
@@ -508,14 +585,10 @@ globalThis.EventCalendar = (() => {
     );
     const visible = filtered.filter((r) => r.peak && !r.blocked).length;
     const recommended = filtered.filter((r) => r.recommended).length;
-    $('eventCount').textContent =
-      (filtered.length === 1 ? '1 Eintrag' : n(filtered.length) + ' Einträge') +
-      ' · ' +
-      visible +
-      ' mit Beobachtungszeit · ' +
-      recommended +
-      ' mit Wetterfenster · ' +
-      z;
+    $('eventTotal').textContent = filtered.length === 1 ? '1 Eintrag' : n(filtered.length) + ' Einträge';
+    $('eventJumpCount').textContent = n(filtered.length) + ' Treffer';
+    $('eventBreakdown').textContent =
+      visible + ' mit Beobachtungszeit · ' + recommended + ' mit Wetterfenster · ' + z;
     $('exportEvents').disabled = !visible;
     $('eventRows').innerHTML =
       filtered
@@ -536,7 +609,11 @@ globalThis.EventCalendar = (() => {
                     ? 'Ungefährer Termin'
                     : T.label(r.at, z) + ' Uhr';
           const links = e.sources
-            .map((key) => EventData.sources.find((s) => s.key === key))
+            .map(
+              (key) =>
+                LiveEvents.sources.find((s) => s.key === key) ||
+                EventData.sources.find((s) => s.key === key),
+            )
             .filter(Boolean);
           return `<article class="eventRow ${r.recommended ? 'possible' : r.blocked ? 'unsuitable' : ''}">
        <div class="dateBlock"><span>${d.day}. ${month}</span> <small>${d.year}</small></div>
@@ -546,7 +623,7 @@ globalThis.EventCalendar = (() => {
          ${v?.start ? `<small>${e.kind === 'mutual' ? exact(v.start, z) : T.label(v.start, z)}–${e.kind === 'mutual' ? exact(v.end, z) : T.label(v.end, z)} Uhr</small>` : ''}
          ${trackMarkup(r, z)}
          <p>${esc(info)}</p>
-         <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => source(s)).join(' · ')}<br>Stand ${fmt(Date.parse(e.updated), z)}</details>
+         <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => source(s)).join(' · ')}<br>${e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? ' · Live-Abruf ' + fmt(Date.parse(e.retrieved), z) : ''}</details>
        </div>
        ${v && !r.blocked ? `<button class="square saveEvent" data-eventindex="${i}" title="Termin speichern" aria-label="${esc(titles(e))} speichern">${icon('calendar', 18)}</button>` : ''}
      </article>`;
@@ -556,9 +633,10 @@ globalThis.EventCalendar = (() => {
     $('moreEvents').hidden = filtered.length <= limit;
     $('moreEvents').textContent = 'Weitere Ereignisse (' + Math.max(0, filtered.length - limit) + ')';
   }
-  function update(m) {
+  function update(m, force = false) {
     model = m;
     if (
+      !force &&
       observer === m.e &&
       forecast === m.forecast &&
       status === m.status &&
@@ -570,6 +648,7 @@ globalThis.EventCalendar = (() => {
     const request = ++generation;
     pending = true;
     $('eventRows').setAttribute('aria-busy', 'true');
+    $('eventRows').inert = true;
     $('moreEvents').hidden = true;
     $('exportEvents').disabled = true;
     $('eventWeather').textContent =
@@ -582,6 +661,15 @@ globalThis.EventCalendar = (() => {
     observer = m.e;
     minute = Math.floor(m.now / 60000);
     if (first) {
+      entries = EventData.events;
+      livePeriod = LiveEvents.init((events) => {
+        entries = events;
+        update(model, true);
+      });
+      ObservationFilters.init((selection) => {
+        limits = selection;
+        filterChanged(true);
+      });
       const years = new Set(EventData.events.map((e) => new Date(e.at).getUTCFullYear()));
       for (const year of years) $('eventYear').add(new Option(year, year));
       for (let month = 1; month <= 12; month++)
@@ -590,11 +678,8 @@ globalThis.EventCalendar = (() => {
         );
       const initial = new URLSearchParams(location.search).get('ereignis');
       if (initial) $('eventSearch').value = initial;
-      $('eventSearch').oninput = $('eventFilters').onchange = () => {
-        limit = 18;
-        render();
-      };
-      for (const btn of $('eventPicks').querySelectorAll('button')) {
+      $('eventSearch').oninput = $('eventFilters').onchange = () => filterChanged();
+      for (const btn of $('eventSidebar').querySelectorAll('[data-pick]')) {
         const pick = btn.dataset.pick;
         const year = btn.dataset.year || '';
         if (
@@ -611,8 +696,11 @@ globalThis.EventCalendar = (() => {
           $('category').value = pick === 'rare' ? 'rare' : '';
           $('eventSearch').value = pick === 'rare' ? '' : pick;
           $('onlyLocal').checked = $('onlyWeather').checked = false;
-          limit = 18;
-          render();
+          if (!pick && limits) {
+            $('clearObservation').click();
+            return;
+          }
+          filterChanged();
         };
       }
       $('moreEvents').onclick = () => {
@@ -624,7 +712,6 @@ globalThis.EventCalendar = (() => {
         const btn = ev.target.closest('[data-eventindex]');
         if (btn) exportRows([filtered[+btn.dataset.eventindex]]);
       };
-      $('changeEventTown').onclick = () => German.location(model);
       $('eventSources').innerHTML = EventData.sources
         .map(
           (s) =>
@@ -636,12 +723,15 @@ globalThis.EventCalendar = (() => {
     $('eventVersion').textContent = 'Datenstand ' + fmt(Date.parse(EventData.updated), m.zone);
     // Keep first paint and hourly navigation independent of the longer calendar calculation.
     const current = observer;
-    if (!first) {
+    // Leave the previous rows in place during filter changes to avoid layout jumps.
+    if (!first && !force) {
       rows = [];
       filtered = [];
       $('exportEvents').disabled = true;
       $('eventRows').replaceChildren();
-      $('eventCount').textContent = 'Berechne Ortszeiten …';
+      $('eventJumpCount').textContent = 'Zur Liste';
+      $('eventTotal').textContent = 'Berechne Ortszeiten …';
+      $('eventBreakdown').textContent = '';
     }
     setTimeout(
       () => {
@@ -653,16 +743,17 @@ globalThis.EventCalendar = (() => {
           if (current !== observer || request !== generation) return;
           const tick = performance.now();
           do {
-            const events = EventData.events.slice(cursor, cursor + 6);
-            collected.push(...derive({ events }, m.place, m.e, m.now, m));
+            const events = entries.slice(cursor, cursor + 6);
+            collected.push(...derive({ events }, m.place, m.e, m.now, m, limits));
             cursor += events.length;
-          } while (cursor < EventData.events.length && performance.now() - tick < 18);
-          if (cursor < EventData.events.length) {
+          } while (cursor < entries.length && performance.now() - tick < 18);
+          if (cursor < entries.length) {
             setTimeout(chunk, 0);
             return;
           }
           pending = false;
           $('eventRows').setAttribute('aria-busy', 'false');
+          $('eventRows').inert = false;
           rows = collected.sort((a, b) => a.at - b.at);
           render();
         }

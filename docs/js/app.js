@@ -218,7 +218,13 @@
     close();
     setup(station, { ...point, title: V.manual, timezone });
   }
-  const close = () => $('dialog').close();
+  function close() {
+    if ($('dialog').open) $('dialog').close();
+    else if (!$('eventLocation').hidden) {
+      V.closeEventLocation();
+      $('changeEventTown').focus({ preventScroll: true });
+    }
+  }
   function share() {
     // Never expose a local filesystem path in a copied link.
     const base =
@@ -310,6 +316,10 @@
         automatic = true;
         select(el.id === 'later' ? 7 : 0);
         break;
+      case 'changeEventTown':
+        if ($('eventLocation').hidden) V.location(m, true);
+        else close();
+        break;
       case 'location':
         V.location(m);
         break;
@@ -322,7 +332,11 @@
         const token = revision;
         navigator.geolocation.getCurrentPosition(
           ({ coords }) => {
-            if (token === revision && $('geo') && $('dialog').open)
+            if (
+              token === revision &&
+              $('geo') === el &&
+              ($('dialog').open || $('eventLocation').contains(el))
+            )
               custom(coords.latitude, coords.longitude, coords.altitude ?? 0);
           },
           fail,
@@ -401,7 +415,8 @@
       P.save('still', document.body.classList.toggle('still', e.target.checked));
   });
   document.addEventListener('keydown', (e) => {
-    if ($('dialog').open || e.target.matches('input,textarea,select')) return;
+    if (e.key === 'Escape' && e.target.closest('#eventLocation')) close();
+    if ($('dialog').open || e.target.closest('#eventSidebar, input, textarea, select')) return;
     if (e.key === 'Escape' && document.body.classList.contains('full')) expand();
     if (['ArrowRight', 'ArrowLeft'].includes(e.key) && !e.altKey && !e.metaKey) {
       e.preventDefault();

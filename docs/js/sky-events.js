@@ -52,14 +52,14 @@ globalThis.SkyEvents = (() => {
     'Delta Scorpii': 78401,
   };
   const fixed = new Map();
-  function starAt(name, obs, at) {
-    if (!fixed.has(name)) {
+  function starAt(name, obs, at, star) {
+    if (!star && !fixed.has(name)) {
       const entry =
         name === 'M44' ? [0, 8.67, 19.67] : globalThis.Stars?.find((row) => row[0] === hip[name]);
       if (!entry) return;
       fixed.set(name, entry);
     }
-    const [, ra, dec] = fixed.get(name);
+    const [, ra, dec] = star ? [0, star.ra / 15, star.dec] : fixed.get(name);
     const date = new Date(at);
     const vector = A.VectorFromSphere(new A.Spherical(dec, ra * 15, 1), date);
     const h = A.HorizonFromVector(A.RotateVector(A.Rotation_EQJ_HOR(date, obs), vector), 'normal');
@@ -119,7 +119,7 @@ globalThis.SkyEvents = (() => {
     } else for (let i = -Math.floor(minutes); i <= minutes; i++) yield i;
   }
   const planning = 14 * day;
-  function best(e, p, sky, now) {
+  function best(e, p, sky, now, detailed) {
     const t = Date.parse(e.at),
       obs = observer(p),
       kind = e.kind;
@@ -141,7 +141,7 @@ globalThis.SkyEvents = (() => {
       return choice;
     }
     if (kind === 'transit') return transit(e, obs, sky, now);
-    const distant = t > now + planning;
+    const distant = !detailed && t > now + planning;
     if (kind === 'solar') {
       const local = localSolar(sky, obs, t);
       if (!local || Math.abs(local.peak.time.date - t) > day) return choice;
@@ -193,7 +193,7 @@ globalThis.SkyEvents = (() => {
     }
     if (['comet', 'asteroid', 'minor'].includes(kind)) {
       if (!e.samples?.length || e.target.startsWith('D/')) return { reason: 'unknown' };
-      const step = kind === 'asteroid' ? 600000 : H;
+      const step = kind === 'asteroid' ? 600000 : detailed ? H / 4 : H;
       for (let i = 0; i < e.samples.length - 1; i++) {
         const a = e.samples[i],
           b = e.samples[i + 1];
@@ -230,10 +230,11 @@ globalThis.SkyEvents = (() => {
           : kind === 'elongation' || kind === 'brilliance' || (kind === 'meteor' && !e.approx)
             ? 10
             : 30;
+    const stride = detailed ? Math.min(step, 15) : step;
     const centers = kind === 'trail' ? [t, Date.parse(e.alternate)] : [t];
     const radius = kind === 'trail' ? e.minutes : span * 60;
     for (const center of centers)
-      for (let i = -radius; i <= radius; i += step) {
+      for (let i = -radius; i <= radius; i += stride) {
         const at = center + i * 60000;
         if (at < now || sky.position('Sun', at).geometric > (deep ? -12 : -6)) continue;
         if (meteor) {
@@ -254,7 +255,7 @@ globalThis.SkyEvents = (() => {
         const obj = sky.position(e.target, at);
         if (obj.alt < 10) continue;
         if (encounter) {
-          const other = kind === 'star' ? starAt(e.other, obs, at) : sky.position(e.other, at);
+          const other = kind === 'star' ? starAt(e.other, obs, at, e.star) : sky.position(e.other, at);
           if (!other || other.alt < 10) continue;
           const gap = separation(obj, other);
           // Do not suggest looking for an object behind the lunar disc.
@@ -332,9 +333,10 @@ globalThis.SkyEvents = (() => {
         if (!group) continue;
         let pass = passes.at(-1);
         if (!pass || at - pass.end > 20000) {
-          pass = { ...group, start: at, at, end: at };
+          pass = { ...group, start: at, at, end: at, samples: [] };
           passes.push(pass);
         }
+        pass.samples.push({ ...group, at, weight: group.alt });
         pass.end = at;
         if (group.alt > pass.alt) Object.assign(pass, group, { at });
       }
@@ -344,14 +346,16 @@ globalThis.SkyEvents = (() => {
   }
   // Geometry is immutable for a given observer until the first candidate passes.
   const observers = new WeakMap();
-  function local(e, p, sky, now) {
+  const detailedObservers = new WeakMap();
+  function local(e, p, sky, now, detailed = false) {
     if (e.archived || e.unverified) return { reason: 'unknown' };
     if (e.kind === 'starlink') return trains(e, p, sky, now);
-    if (!observers.has(sky)) observers.set(sky, new WeakMap());
-    const cache = observers.get(sky),
+    const store = detailed ? detailedObservers : observers;
+    if (!store.has(sky)) store.set(sky, new WeakMap());
+    const cache = store.get(sky),
       saved = cache.get(e);
     if (saved && now >= saved.from && now <= saved.until) return saved.choice;
-    const choice = best(e, p, sky, now);
+    const choice = best(e, p, sky, now, detailed);
     let until = choice.candidates?.reduce((a, c) => Math.min(a, c.at), Infinity) ?? Infinity;
     const refresh = Date.parse(e.at) - planning;
     if (['solar', 'lunar'].includes(e.kind) && now < refresh) until = Math.min(until, refresh - 1);

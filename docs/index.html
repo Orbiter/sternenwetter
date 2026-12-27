@@ -23,6 +23,8 @@
 <script defer src="./js/de.js"></script>
 <script defer src="./js/event-data.js"></script>
 <script defer src="./js/sky-events.js"></script>
+<script defer src="./js/observation-filters.js"></script>
+<script defer src="./js/live-events.js"></script>
 <script defer src="./js/event-calendar.js"></script>
 <script defer src="./js/app.js"></script>
 </head>
@@ -86,16 +88,17 @@
 </div>
 <div class="tools"><button id="tableButton"><i data-icon="table"></i>Stundentabelle</button><button id="calendar"><i data-icon="calendar"></i>Im Kalender speichern</button><button id="print"><i data-icon="print"></i>Nachtkarte drucken</button></div>
 <section id="special" class="panel" aria-labelledby="eventTitle">
-<div class="head"><div><h2 id="eventTitle">Himmelskalender</h2><button id="changeEventTown"><i data-icon="pin"></i><span id="eventTown"></span><i data-icon="down"></i></button></div>
-<button id="exportEvents" disabled><i data-icon="calendar"></i>Termine speichern</button></div>
-<div id="eventPicks" role="group" aria-label="Schnellauswahl">
-<button data-pick="rare">Seltene Ereignisse</button>
-<button data-pick="Apophis" data-year="2029">Apophis 2029</button>
-<button data-pick="Merkurtransit" data-year="2032">Merkurtransit 2032</button>
-<button data-pick="Halley" data-year="2061">Halley 2061</button>
-<button data-pick="">Alle anzeigen</button>
+<div class="calendarLayout">
+<aside id="eventSidebar" aria-label="Kalenderfilter">
+<div class="head"><h2 id="eventTitle">Himmelskalender</h2>
+<a class="calendarJump" href="#eventResults" aria-label="Zur Ergebnisliste"><span id="eventJumpCount">Zur Liste</span> <i data-icon="down"></i></a></div>
+<div class="head townLine">
+<button id="changeEventTown" aria-expanded="false" aria-controls="eventLocation"><i data-icon="pin"></i><span id="eventTown"></span><i data-icon="down"></i></button>
+<button data-pick="" title="Alle Filter zurücksetzen"><i data-icon="reset"></i>Alle anzeigen</button>
 </div>
+<div id="eventLocation" hidden></div>
 <div id="eventFilters">
+<input type="search" id="eventSearch" aria-label="Ereignisse suchen" placeholder="Ereignis suchen, z. B. Apophis">
 <select id="category" aria-label="Ereignisart">
 <option value="">Alle Ereignisse</option><option value="rare">Seltene Ereignisse</option><option value="transit">Merkur- und Venustransite</option><option value="starlink">Starlink · Sky Trains</option>
 <option value="comet">Kometen</option><option value="asteroid">Asteroiden in Erdnähe</option>
@@ -107,16 +110,83 @@
 </select>
 <select id="eventYear" aria-label="Kalenderjahr"><option value="">Alle Jahre</option></select>
 <select id="eventMonth" aria-label="Kalendermonat"><option value="">Alle Monate</option></select>
-<input type="search" id="eventSearch" aria-label="Ereignisse suchen" placeholder="z. B. Plejaden, Io, Apophis">
 <label><input id="onlyLocal" type="checkbox"> Nur mit Beobachtungszeit</label>
 <label><input id="onlyWeather" type="checkbox"> Nur mit Wetterfenster</label>
 </div>
+<div class="observationControls">
+<section>
+<h3>Uhrzeit <output id="timeReadout"></output></h3>
+<div id="timeRange" class="rangeControl">
+<div class="timeRail"><div class="timeFill"></div></div>
+<button role="slider" aria-label="Beginn der Beobachtung"></button>
+<button role="slider" aria-label="Ende der Beobachtung"></button>
+<div class="timeTicks" aria-hidden="true"><span>12</span><span>16</span><span>20</span><span>0</span><span>4</span><span>8</span><span>12</span></div>
+</div>
+<p>Ortszeit · +1 bedeutet Folgetag</p>
+</section>
+<section>
+<h3>Höhe <output id="altReadout"></output></h3>
+<div id="altRange" class="rangeControl">
+<svg viewBox="0 0 200 200" aria-hidden="true">
+<g transform="translate(30 170)" fill="none">
+<path class="rangeGrid" d="M0 -85V0H85 M0 0L73.6 -42.5 M0 0L42.5 -73.6 M0 -85A85 85 0 0 1 85 0"/>
+<path class="rangeRail" d="M0 -140A140 140 0 0 1 140 0"/>
+<path class="rangeFill" pathLength="90" d="M0 -140A140 140 0 0 1 140 0"/>
+</g>
+<g class="rangeLabels"><text x="30" y="70">90°</text><text x="82" y="85">60°</text><text x="120" y="123">30°</text><text x="135" y="175">0°</text></g>
+</svg>
+<button role="slider" aria-label="Mindesthöhe" aria-orientation="vertical"></button>
+<button role="slider" aria-label="Maximalhöhe" aria-orientation="vertical"></button>
+</div>
+<p>0° Horizont · 90° Zenit</p>
+</section>
+<section>
+<h3>Azimut <output id="azReadout"></output></h3>
+<div class="azCompass">
+<svg id="azSectors" viewBox="0 0 220 220" role="group" aria-label="Himmelsrichtungen"></svg>
+<button id="allDirections" aria-label="Alle Richtungen"><i data-icon="arrow"></i>Alle</button>
+</div>
+<p>Mehrfachwahl möglich</p>
+</section>
+</div>
+<button hidden id="clearObservation"><i data-icon="reset"></i>Zeit, Höhe und Azimut zurücksetzen</button>
+<div id="eventPicks" role="group" aria-label="Schnellauswahl">
+<button data-pick="rare">Seltene Ereignisse</button>
+<button data-pick="Apophis" data-year="2029">Apophis 2029</button>
+<button data-pick="Merkurtransit" data-year="2032">Merkurtransit 2032</button>
+<button data-pick="Halley" data-year="2061">Halley 2061</button>
+</div>
+<details id="liveSettings">
+<summary>Datastro &amp; Telescopius</summary>
+<p>Die Live-Suche ergänzt den Kalender für <b id="liveWindow">die nächsten 365 Tage</b> (UTC). Über die Jahresauswahl wechselst du den Zeitraum. Beide Dienste erhalten weder deinen Standort noch den Suchtext.</p>
+<p>Suche nach „Datastro“, „Saros 136“ oder einer Sternnummer wie „HR 2777“. Nach dem Verbinden findest du weitere Treffer mit „Telescopius“.</p>
+<button id="liveRetry" hidden>Datastro erneut laden</button>
+<h3>Telescopius verbinden</h3>
+<p>Erstelle bei <a href="https://telescopius.com/" target="_blank" rel="noreferrer">Telescopius</a> einen Schlüssel für Browser und erlaube <code id="telOrigin"></code>. Wir verwenden ihn nur in diesem Tab bis zum Trennen oder Neuladen.</p>
+<form id="telConnect" autocomplete="off">
+<label for="telKey">Persönlicher Browser-Schlüssel</label>
+<input id="telKey" type="password" maxlength="512" required autocomplete="off" spellcheck="false">
+<button>Verbinden</button></form>
+<small id="telStatus" role="status"></small>
+<button id="telRemove" hidden>Verbindung trennen</button>
+</details>
+</aside>
+<div id="eventResults" role="region" aria-label="Gefilterte Ereignisse" tabindex="-1">
+<div class="head">
+<div id="eventCount" role="status"><h3 id="eventTotal">Berechne Ortszeiten …</h3><small id="eventBreakdown"></small></div>
+<button id="exportEvents" disabled><i data-icon="calendar"></i>Termine speichern</button>
+</div>
 <p id="eventWeather"></p>
-<small id="eventCount" role="status">Berechne Ortszeiten …</small>
+<div class="liveInfo"><small id="liveStatus" role="status">Mitgelieferter Kalender</small>
+<a id="telCredit" hidden href="https://telescopius.com/" target="_blank" rel="noreferrer">Powered by Telescopius.com</a></div>
+<a class="calendarJump" href="#special"><i data-icon="filters"></i>Zu den Filtern</a>
 <div id="eventRows"></div>
 <button id="moreEvents" hidden>Weitere Ereignisse <i data-icon="down"></i></button>
+</div>
+</div>
 <details id="eventMethod"><summary>Wie entstehen diese Termine?</summary>
 <p>Der Kalender sortiert nach der vorgeschlagenen Ortszeit, sonst nach dem Ereignis selbst. Innerhalb der aktuellen Laufwetter-Prognose vergleichen wir die geeigneten Zeiten nach Bewölkung, Niederschlag und Himmelsposition. Bei 85 % Wolken, 0,1 mm Niederschlag pro Stunde oder weniger als 35 Punkten entfällt die Empfehlung. Der Zeitpunkt eines Satellitenüberflugs bleibt fest. Termine außerhalb der Prognose sind nur astronomische Planungszeiten. Wetterbedingt ungeeignete Zeiten entfallen beim Export.</p>
+<p>Uhrzeit, Höhe und Azimut grenzen die möglichen Beobachtungszeiten ein. Wir wählen für jedes Ereignis die beste passende Zeit am gewählten Ort. Ohne passende Position entfällt der Eintrag. Bei Sternschnuppen gilt die Richtung des Radianten, bei Begegnungen die des ersten genannten Objekts. Der Kompass im Filter zeigt Osten rechts. Die Himmelskarte zeigt den Blick nach oben mit Osten links. Die Angaben sind Näherungen aus zeitlichen Stichproben.</p>
 <p>Die Jahreskalender reichen drei Jahre voraus. Darüber hinaus zeigen wir Finsternisse, enge Planetentreffen und ausgewählte kleine Himmelskörper bis 2100 sowie einzelne Kometen und Planetendurchgänge bis 2126. Die Auswahl „Seltene Ereignisse“ bündelt Asteroiden in Erdnähe, besondere Kometen, Durchgänge, enge Planetentreffen, mögliche Meteorausbrüche und hier totale oder ringförmige Sonnenfinsternisse. Bahnen, Helligkeiten und künftige Ortszeiten können sich ändern. Prüfe den Termin vor der Beobachtung erneut.</p>
 <p>Bei den Jupitermonden stammt der Beginn aus den Vorhersagen des Pariser Observatoriums. Die IOTA/ES hat eine Auswahl für Mitteleuropa veröffentlicht. Für deinen Ort prüfen wir die Höhe Jupiters und die Dunkelheit erneut. Der Lichtabfall ist ein Schätzwert. Das Helligkeitsminimum kann vor oder nach der Mitte liegen.</p>
 <p>Bei Kometen prüfen wir die 32 Tage vor und nach der Sonnen- oder Erdnähe, bei nahen Asteroiden je einen Tag und bei Kleinplaneten rund um die Opposition je drei Tage. Wir verlangen 10° Höhe, eine Sonne unter −12° und mindestens 25° Abstand zur Sonne. Die Helligkeitsangabe gilt für den vorgeschlagenen Zeitpunkt. Kleine oder negative Magnituden bedeuten mehr Licht. Die Bahnen sind Näherungen für die Planung.</p>
@@ -125,6 +195,8 @@
 <p>Ein Starlink-Start ist noch keine Sichtung. In der ersten Woche prüfen wir höchstens 24 Stunden alte Bahndaten. Für einen möglichen Sky Train müssen mindestens drei Satelliten bei dunklem Himmel gleichzeitig von der Sonne beleuchtet sein, mindestens 15° hoch und nahe beieinander stehen. Nach Bahnänderungen kann sich die Vorhersage schnell verschieben.</p>
 <p>Für Sonnenfinsternisse und Planetendurchgänge gelten die <a href="https://science.nasa.gov/eclipses/safety/">Sicherheitshinweise der NASA</a>. Die Himmelskarte oben ist unabhängig vom langfristigen Kalender.</p></details>
 <details><summary>Quellenverzeichnis · <span id="eventVersion"></span></summary>
+<p>Die Live-Suche liest <a href="https://www.datastro.eu/explore/dataset/list-of-iau-approved-star-names-as-of-24112016/">Sternnamen und Positionen der IAU bei Datastro</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Aus J2000-Positionen bis 3,5 mag berechnet der Browser Annäherungen von Mond und Planeten bis 1° Abstand vom Erdmittelpunkt aus. Die Eigenbewegung der Sterne bleibt unberücksichtigt. Die Saros-Nummer bezeichnet eine Serie verwandter Finsternisse im <a href="https://www.datastro.eu/explore/dataset/five-millennium-catalog-of-solar-eclipses0/">NASA-Katalog bei Datastro</a>. Eclipse Predictions by Fred Espenak and Jean Meeus (NASA’s GSFC).</p>
+<p>Bei einer Verbindung mit <a href="https://telescopius.com/">Telescopius</a> ergänzt der <a href="https://api.telescopius.com/">astronomische Kalender</a> Begegnungen, Planetenstellungen, Finsternisse und Meteorströme. Es gelten die <a href="https://telescopius.com/terms-and-conditions#api">API-Bedingungen</a>.</p>
 <ul id="eventSources"></ul>
 <p>Sky Event Almanacs Courtesy of Fred Espenak, www.AstroPixels.com<br>Eclipse Predictions by Fred Espenak, NASA's GSFC</p>
 <p>Weitere Ereignishinweise und Abgleich mit <a href="https://in-the-sky.org/about.php#copyright">In-The-Sky.org, © Dominic Ford</a>. Jupitermonde nach <a href="https://www.iota-es.de/phemu2026-2027.html">IOTA/ES, Niko Wünsche</a> und Service-Espace, Laboratoire Temps Espace, Observatoire de Paris.</p>

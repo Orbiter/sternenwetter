@@ -595,18 +595,31 @@ globalThis.German = (() => {
       })
       .join('');
   }
-  function location(m) {
-    dialog(
-      'Ort ändern',
-      `<label class="search">${icon('search')}<input autofocus type="search" id="search" aria-label="Ort suchen" placeholder="Ort suchen"></label>
+  function closeEventLocation() {
+    $('eventLocation').hidden = true;
+    $('eventLocation').replaceChildren();
+    $('changeEventTown').setAttribute('aria-expanded', 'false');
+  }
+  function location(m, inline = false) {
+    const form = `<label class="search">${icon('search')}<input autofocus type="search" id="search" aria-label="Ort suchen" placeholder="Ort suchen"></label>
       <small id="count"></small><div id="results"></div>
       <button id="geo">${icon('location')} Standort verwenden</button><small id="error" role="status"></small>
       <details><summary>Koordinaten eingeben</summary><form id="coordinates">
       <label>Breite (°)<input id="lat" type="number" step="any" min="-90" max="90" required></label>
       <label>Länge (°)<input id="lon" type="number" step="any" min="-180" max="180" required></label>
       <label>Höhe (m)<input id="height" type="number" step="any" min="-500" max="9000" value="0"></label>
-      <button>Übernehmen</button></form></details><small>Koordinaten bleiben im Browser. Wir verwenden die nächste Station und deren Zeitzone, über 50 km Entfernung UTC ohne Wetterwertung.</small>`,
-    );
+      <button>Übernehmen</button></form></details><small>Koordinaten bleiben im Browser. Wir verwenden die nächste Station und deren Zeitzone, über 50 km Entfernung UTC ohne Wetterwertung.</small>`;
+    // Both entry points use the same search, favourites and coordinate fields.
+    if (inline) {
+      $('modal').replaceChildren();
+      $('eventLocation').innerHTML = form;
+      $('eventLocation').hidden = false;
+      $('changeEventTown').setAttribute('aria-expanded', 'true');
+      $('search').focus({ preventScroll: true });
+    } else {
+      closeEventLocation();
+      dialog('Ort ändern', form);
+    }
     results(m);
   }
   function menu(m) {
@@ -647,6 +660,7 @@ globalThis.German = (() => {
     mapHelp,
     menu,
     location,
+    closeEventLocation,
     results,
     table,
     share,

@@ -34,6 +34,7 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     });
     page.on('request', (req) => requests.push(req.url()));
     await page.clock.setFixedTime(new Date(first + H / 4));
+    await page.route('https://www.datastro.eu/**', (route) => route.abort());
     await page.route('https://laufwetter.de/api/**', async (route) => {
       const file = decodeURIComponent(route.request().url().split('/').pop());
       const place = Catalog.find((c) => c.url === file);
@@ -223,9 +224,12 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     assert.match(events, /finsternis · Berlin/);
     assert.doesNotMatch(events, /Starlink/);
     await click('#changeEventTown');
+    assert.ok(await page.isVisible('#eventSidebar #search'));
+    assert.equal(await page.locator('dialog[open]').count(), 0);
     await page.fill('#search', 'Hamburg');
     await click('#results [data-place]');
     await wait('#eventTown:has-text("Hamburg")');
+    assert.ok(await page.isHidden('#eventLocation'));
     await wait('#eventRows .saveEvent');
     await page.uncheck('#onlyLocal');
     await page.selectOption('#category', 'comet');
@@ -238,6 +242,7 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
           url.startsWith(base) ||
           url.startsWith('file:') ||
           url.startsWith('https://laufwetter.de/api/') ||
+          url.startsWith('https://www.datastro.eu/api/explore/v2.1/catalog/datasets/') ||
           url.startsWith('blob:'),
       ),
     );

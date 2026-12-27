@@ -74,7 +74,7 @@ globalThis.Ranking = (() => {
   }
   // Event candidates already satisfy their own visibility constraints. Keep
   // true event times, but associate each with the containing MOSMIX interval.
-  function event(kind, geometry, candidates, context) {
+  function event(kind, geometry, candidates, context, optimum = geometry) {
     if (!geometry) return {};
     const { forecast, status, now } = context;
     const pending = (reason) => ({ peak: geometry, weather: { reason } });
@@ -103,7 +103,7 @@ globalThis.Ranking = (() => {
         : kind === 'solar' || kind === 'transit' || kind === 'lunar'
           ? 80
           : 40;
-      const relative = clip(1 - ((geometry.weight ?? 0) - (point.weight ?? 0)) / scale);
+      const relative = clip(1 - ((optimum.weight ?? 0) - (point.weight ?? 0)) / scale);
       const altitude =
         kind === 'solar' || kind === 'transit' || kind === 'lunar' || kind === 'starlink'
           ? 1

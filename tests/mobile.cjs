@@ -17,6 +17,7 @@ const gecko = process.env.BROWSER === 'firefox';
     const errors = [];
     page.on('pageerror', (e) => errors.push(e));
     page.setDefaultTimeout(10000);
+    await page.route('https://www.datastro.eu/**', (r) => r.abort());
     await page.route('https://laufwetter.de/**', (r) => r.abort());
     await page.clock.setFixedTime(new Date('2026-12-26T14:00:00Z'));
     await page.goto(base + '?ort=sankt_peter-ording_(nordsee)');
@@ -105,6 +106,43 @@ const gecko = process.env.BROWSER === 'firefox';
     await jump('special');
     await tap('[data-pick="Apophis"]');
     assert.match(await text('#eventRows'), /Apophis/);
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    for (const id of ['timeRange', 'altRange', 'azSectors'])
+      assert.ok(await page.isVisible('#eventSidebar #' + id));
+    await page.locator('#timeRange').scrollIntoViewIfNeeded();
+    const rail = await page.locator('#timeRange').boundingBox();
+    for (const hour of [6.5, 18])
+      await page.touchscreen.tap(rail.x + 22 + ((rail.width - 44) * hour) / 24, rail.y + 23);
+    const arc = await page.locator('#altRange').boundingBox();
+    await page.touchscreen.tap(
+      arc.x + arc.width * (0.15 + 0.7 * Math.cos(Math.PI / 6)),
+      arc.y + arc.height / 2,
+    );
+    for (const dir of ['Norden', 'Nordost', 'Osten', 'Südost'])
+      await tap('#azSectors [aria-label="' + dir + '"]');
+    assert.equal(await text('#timeReadout'), '18:30 – 06:00⁺¹');
+    assert.equal(await text('#altReadout'), '30° – 90°');
+    assert.equal(await text('#azReadout'), 'N · NO · O · SO');
+    const mapTime = await text('#clock');
+    await page.locator('#timeRange button').first().press('ArrowRight');
+    assert.match(await text('#timeReadout'), /18:45/);
+    assert.equal(await text('#clock'), mapTime);
+    await page.locator('#timeRange button').first().press('ArrowLeft');
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    // Apophis is not at least 30 degrees high in the selected eastern sectors here.
+    await page.waitForSelector('#eventRows .emptyEvents');
+    assert.ok(await page.isDisabled('#exportEvents'));
+    assert.equal(await text('#eventJumpCount'), '0 Treffer');
+    await tap('a[href="#eventResults"]');
+    assert.ok((await page.locator('#eventResults').boundingBox()).y < 20);
+    await tap('#eventResults a[href="#special"]');
+    assert.ok((await page.locator('#eventSidebar').boundingBox()).y < 32);
+    await tap('#clearObservation');
+    assert.equal(await text('#azReadout'), 'Alle Richtungen');
+    assert.equal(await text('#timeReadout'), '12:00 – 12:00⁺¹');
+    assert.equal(await text('#altReadout'), '0° – 90°');
+    await page.waitForSelector('#eventRows .eventRow');
+    assert.match(await text('#eventRows'), /Apophis/);
     for (const width of [320, 360, 375, 390, 430, 540, 601, 760, 761, 768, 820, 930, 1024, 1440]) {
       await page.setViewportSize({ width, height: 820 });
       await page.waitForFunction(() => {
@@ -113,11 +151,19 @@ const gecko = process.env.BROWSER === 'firefox';
         return active.left >= rect('#strip .day').right - 1 && active.right <= rect('#strip').right + 1;
       });
       const overflow = await page.evaluate(() =>
-        [...document.querySelectorAll('body,.bar,#targets,.map,.panel,#eventFilters,.eventRow,.scrub')]
+        [
+          ...document.querySelectorAll(
+            'body,.bar,#targets,.map,.panel,#eventSidebar,#eventFilters,#eventResults,.eventRow,.scrub',
+          ),
+        ]
           .filter((e) => e.scrollWidth > e.clientWidth + 2)
           .map((e) => e.id || e.className || e.tagName),
       );
       assert.deepEqual(overflow, [], String(width));
+      const side = await page.locator('#eventSidebar').boundingBox();
+      const results = await page.locator('#eventResults').boundingBox();
+      if (width > 760) assert.ok(side.x + side.width < results.x);
+      else assert.ok(side.y + side.height < results.y);
     }
     assert.deepEqual(errors, []);
     console.log(

@@ -294,3 +294,131 @@ test('long range sources contain distinct returns, rare conjunctions and eclipse
   });
   assert.deepEqual(long.perihelia(table), ['2061-07-28T06:00:00.000Z']);
 });
+
+require('../docs/js/observation-filters');
+test('observer constraints use local time across midnight, both clock changes and the north boundary', () => {
+  const f = { time: [390, 1080], alt: [30, 90], directions: [0, 1, 2, 3] };
+  const accepts = (t, alt = 30, az = 359.9, zone = hh.timezone) =>
+    ObservationFilters.matches({ at: Date.parse(t), alt, az }, f, zone);
+  assert.ok(accepts('2026-12-27T17:30:00Z'));
+  assert.ok(!accepts('2026-12-27T17:29:00Z'));
+  assert.ok(accepts('2026-12-27T23:00:00Z', 90, 45));
+  assert.ok(accepts('2026-12-28T04:59:59Z', 50, 135));
+  assert.ok(!accepts('2026-12-28T05:00:00Z'));
+  assert.ok(!accepts('2026-12-27T17:30:00Z', 30, 20, 'America/New_York'));
+  assert.ok(!accepts('2026-12-27T18:00:00Z', 29.99));
+  assert.ok(!accepts('2026-12-27T18:00:00Z', 31, 157.5));
+  assert.ok(accepts('2026-12-27T18:00:00Z', 31, 337.5));
+  assert.ok(!ObservationFilters.matches(null, f, hh.timezone));
+  f.time = [840, 900];
+  for (const hour of ['00', '01']) assert.ok(accepts('2026-10-25T' + hour + ':30:00Z'));
+  assert.ok(!accepts('2026-03-29T01:30:00Z'));
+  assert.equal(
+    ObservationFilters.cutoff(Date.parse('2026-10-25T01:40Z'), f, hh.timezone),
+    Date.parse('2026-10-25T02:00Z'),
+  );
+});
+
+test('filter reselects an actual Apophis position and exports only the matching reminder', () => {
+  const p = Catalog.find((c) => c.title === 'Berlin'),
+    localSky = Ephemeris.create(p);
+  const event = catalog.events.find((e) => e.des === '99942');
+  const get = (limits) => EventCalendar.derive({ events: [event] }, p, localSky, now, null, limits);
+  const f = { time: [630, 645], alt: [30, 90], directions: [4] };
+  const [unrestricted] = get();
+  const [row] = get(f);
+  assert.notEqual(row.at, unrestricted.at);
+  assert.equal(NightTime.label(row.at, p.timezone), '22:44');
+  assert.ok(row.track.every((c) => ObservationFilters.matches(c, f, p.timezone)));
+  assert.equal(get({ ...f, alt: [40, 90] }).length, 0);
+  assert.equal(get({ ...f, directions: [0] }).length, 0);
+  const ics = EventCalendar.ics([row], p.timezone, p.title, now);
+  assert.match(ics, /DTSTART:20290413T204400Z/);
+  assert.match(ics, /DTEND:20290413T204500Z/);
+  assert.equal(get()[0].at, unrestricted.at);
+});
+test('a time-limited eclipse searches beyond the best minute without changing the unfiltered cache', () => {
+  const eclipse = catalog.events.find((e) => e.kind === 'solar' && e.at.startsWith('2027-08-02'));
+  const original = SkyEvents.local(eclipse, hh, sky, now).peak;
+  const minute = NightTime.parts(original.at, hh.timezone);
+  const begin = Math.floor((((minute.h + 12) % 24) * 60 + minute.m) / 15) * 15 + 15;
+  const f = { ...ObservationFilters.defaults(), time: [begin, begin + 15] };
+  const [r] = EventCalendar.derive({ events: [eclipse] }, hh, sky, now, null, f);
+  assert.ok(r.peak.at > original.at);
+  for (const at of [r.peak.start, r.peak.at, r.peak.end])
+    assert.ok(ObservationFilters.matches({ ...r.peak, at }, f, hh.timezone));
+  assert.equal(SkyEvents.local(eclipse, hh, sky, now).peak, original);
+});
+
+require('../docs/js/live-events');
+test('Datastro resolves a new star encounter from J2000 coordinates in the browser', async () => {
+  const star = {
+    iau_name: 'Porrima',
+    designation: 'HR 4825',
+    ra_j2000: 190.415181,
+    dec_j2000: -1.449373,
+    vmag: 2.74,
+  };
+  assert.throws(() => LiveEvents.stars([{ ...star, dec_j2000: 99 }]));
+  const stars = LiveEvents.stars([star, { ...star, iau_name: '<script>' }]);
+  assert.equal(stars.length, 1);
+  const a = Date.UTC(2029, 0, 15),
+    b = Date.UTC(2029, 0, 25);
+  const events = await LiveEvents.encounters(stars, a, b, new AbortController().signal);
+  const hit = events.find((e) => e.target === 'Mars' && e.other === 'Porrima');
+  assert.match(hit.at, /^2029-01-20/);
+  const [event] = LiveEvents.combine([], [hit], null, '2026-12-27T00:00:00Z');
+  const [local] = EventCalendar.derive({ events: [event] }, hh, sky, now);
+  assert.ok(local.peak.gap < 0.2 && local.peak.alt > 10);
+  assert.match(EventCalendar.ics([local], hh.timezone, hh.title, now).replace(/\r\n /g, ''), /HR 4825/);
+  const series = LiveEvents.saros([
+    { calendar_year: 2027, calendar_month: 'Aug', calendar_day: 2, saros_num: 136 },
+  ]);
+  const solar = catalog.events.find((e) => e.kind === 'solar' && e.at.startsWith('2027-08'));
+  const [annotated] = LiveEvents.combine([solar], [], series, '2026-12-27T00:00:00Z');
+  assert.equal(annotated.saros, 136);
+  assert.equal(annotated.id, solar.id);
+  assert.equal(solar.saros, undefined);
+});
+
+test('Telescopius accepts UTC, merges reversed conjunctions and keeps unsupported targets out', () => {
+  const { from, until } = LiveEvents.period('2027');
+  const item = {
+    type: 'TWO_OBJECTS_CONJUNCTION',
+    objects: ['Moon', 'Jupiter'],
+    deg: 1.4,
+    datetime: '2027-01-23T23:21:16.200Z',
+  };
+  const rows = LiveEvents.telescopius(
+    {
+      events: [
+        item,
+        { ...item, datetime: '2027-01-24T05:30:00' },
+        { ...item, deg: 6 },
+        { ...item, objects: ['Sun', 'Venus'] },
+        { ...item, objects: ['Mars', 'Not a target'] },
+        { ...item, type: 'MOON_PHASE' },
+        { ...item, datetime: '2028-01-01T00:00:00Z' },
+        {
+          type: 'METEOR_SHOWER',
+          id: 'quadrantids',
+          datetime: '2027-01-03T18:37:17.337Z',
+          radiant: { ra: 15.33, dec: 49 },
+          parent_body: '2003 EH1',
+        },
+      ],
+    },
+    from,
+    until,
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].radiant[0], 15.33 * 15);
+  assert.equal(rows[1].parent, '2003 EH1');
+  const pair = catalog.events.find((e) => e.id === 'pair-Jupiter-Moon-2027-01-24');
+  const all = LiveEvents.combine([pair], rows, null, '2026-12-27T13:00:00Z');
+  assert.equal(all.length, 2);
+  assert.equal(all[1].id, pair.id);
+  assert.ok(all[1].sources.includes('telescopius'));
+  assert.ok(!pair.sources.includes('telescopius'));
+  assert.throws(() => LiveEvents.telescopius({ error: true }, from, until));
+});

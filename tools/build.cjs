@@ -37,6 +37,8 @@ const modules = [
   'de',
   'event-data',
   'sky-events',
+  'observation-filters',
+  'live-events',
   'event-calendar',
   'app',
 ];

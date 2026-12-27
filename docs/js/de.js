@@ -67,7 +67,7 @@ globalThis.German = (() => {
   const skyKind = (value) =>
     value == null
       ? 'unknown'
-      : value <= 12.5
+      : value <= Ranking.limits.clear
         ? 'clear'
         : value <= 50
           ? 'partial'

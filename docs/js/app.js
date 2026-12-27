@@ -416,7 +416,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && e.target.closest('#eventLocation')) close();
-    if ($('dialog').open || e.target.closest('#eventSidebar, input, textarea, select')) return;
+    if ($('dialog').open || e.target.closest('#special, input, textarea, select')) return;
     if (e.key === 'Escape' && document.body.classList.contains('full')) expand();
     if (['ArrowRight', 'ArrowLeft'].includes(e.key) && !e.altKey && !e.metaKey) {
       e.preventDefault();

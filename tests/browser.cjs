@@ -50,6 +50,8 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     const click = (s) => page.locator(s).first().click({ timeout: 4000 });
     const read = (s) => page.locator(s).first().innerText({ timeout: 4000 });
     const wait = async (s) => page.locator(s).first().waitFor({ timeout: 4000 });
+    const calendarReady = () =>
+      page.waitForSelector('#eventRows[aria-busy="false"]', { state: 'attached', timeout: 12000 });
     const choose = async (title) => {
       await click('#location');
       await page.fill('#search', title);
@@ -181,7 +183,12 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await click('#share');
     assert.match(await page.inputValue('#url'), /^https:\/\/.*index\.html\?ort=berlin/);
     await click('#close');
-    await wait('#eventRows .eventRow');
+    await calendarReady();
+    assert.equal(await page.getAttribute('#onlyLocal', 'aria-pressed'), 'true');
+    assert.match(await read('#weatherNotice'), /fehlen aktuelle Wetterdaten/);
+    assert.equal(await read('[data-grade=good] b'), '–');
+    assert.equal(await page.locator('#eventRows .eventHours').count(), 0);
+    await click('#allEvents');
     assert.equal(await page.locator('#eventRows .eventRow').count(), 18);
     await click('#moreEvents');
     assert.equal(await page.locator('#eventRows .eventRow').count(), 42);
@@ -195,7 +202,7 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await page.fill('#eventSearch', '');
     await page.selectOption('#eventYear', '');
     await page.selectOption('#eventMonth', '');
-    await page.check('#onlyWeather');
+    await click('#onlyWeather');
     await click('[data-pick="Apophis"]');
     assert.equal(await page.locator('#eventRows .eventRow').count(), 1);
     assert.match(await read('#eventRows'), /Apophis.*Planungszeit.*Bahn am Himmel/s);
@@ -212,7 +219,7 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     assert.match(await read('#eventRows'), /Apophis/);
     await page.fill('#eventSearch', '');
     await page.selectOption('#category', 'solar,lunar');
-    await page.check('#onlyLocal');
+    await click('#onlyLocal');
     await wait('#eventRows .saveEvent');
     assert.equal(await read('#eventTown'), 'Berlin');
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= 390));
@@ -230,8 +237,9 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await click('#results [data-place]');
     await wait('#eventTown:has-text("Hamburg")');
     assert.ok(await page.isHidden('#eventLocation'));
+    await calendarReady();
     await wait('#eventRows .saveEvent');
-    await page.uncheck('#onlyLocal');
+    await click('#allEvents');
     await page.selectOption('#category', 'comet');
     await wait('#eventRows .eventRow');
     await click('#eventRows details summary');
@@ -274,12 +282,16 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await wait('#strip .bestRun');
     assert.equal(await page.locator('.cell .weatherIcon:not(.clear):not(.unknown)').count(), 0);
     assert.ok((await page.locator('.cell .weatherIcon.clear').count()) > 0);
-    await page.check('#onlyWeather');
-    await wait('#eventRows .possible, #eventRows .emptyEvents');
-    assert.equal(await page.locator('.eventRow:not(.possible)').count(), 0);
+    await click('#onlyWeather');
+    await calendarReady();
+    assert.equal(await page.locator('.eventRow:not(.possible):not(.futurePlan)').count(), 0);
     await input({ ...clearSky, timeseries: clearSky.timeseries.map((row) => ({ ...row, RR1c: 1 })) });
     await wait('#answer:has-text("Niederschlag erschwert")');
-    await wait('#eventRows .emptyEvents');
+    await calendarReady();
+    await wait('#weatherNotice:has-text("liegen außerhalb der Wettervorhersage")');
+    assert.equal(await page.locator('#eventRows .eventRow:not(.futurePlan)').count(), 0);
+    assert.ok((await page.locator('#eventRows .futurePlan').count()) > 0);
+    assert.ok(await page.isDisabled('#exportEvents'));
     assert.equal(await page.locator('#strip .bestRun').count(), 0);
     assert.ok(await page.isDisabled('#calendar'));
     await page.clock.setFixedTime(new Date(retrieved + 13 * H));

@@ -1,5 +1,6 @@
 globalThis.icon = (name, size = 20) => {
   const paths = {
+    telescope: 'M2 12l3 5 5-3-3-5-5 3ZM7 9l11-6 4 7-12 5M12 14v3m-4 5 4-5 4 5',
     filters:
       'M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M7 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0m7 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0m-1 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0',
     reset: 'M3 4v6h6M3.5 10a9 9 0 1 1 1.5 7',

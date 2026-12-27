@@ -70,6 +70,7 @@ const gecko = process.env.BROWSER === 'firefox';
     await p.goto(base + '?ort=berlin#special');
     await p.waitForSelector('#liveStatus:has-text("Saros-Nummer")');
     await ready();
+    await p.click('#allEvents');
     assert.equal(astro.length, 2);
     assert.equal(tele.length, 0);
     await p.fill('#eventSearch', 'Saros 136');

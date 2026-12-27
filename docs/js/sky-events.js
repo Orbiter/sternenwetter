@@ -77,7 +77,7 @@ globalThis.SkyEvents = (() => {
     return saved.local;
   }
   function transit(e, obs, sky, now) {
-    const choice = { candidates: [] };
+    const choice = { candidates: [], step: 60000 };
     // Geocentric contact times only bound the search. Check topocentric
     // apparent disk overlap and daylight separately at each minute.
     const start = Math.ceil(Math.max(now, Date.parse(e.start) - 1800000) / 60000) * 60000;
@@ -143,6 +143,7 @@ globalThis.SkyEvents = (() => {
     if (kind === 'transit') return transit(e, obs, sky, now);
     const distant = !detailed && t > now + planning;
     if (kind === 'solar') {
+      choice.step = 60000;
       const local = localSolar(sky, obs, t);
       if (!local || Math.abs(local.peak.time.date - t) > day) return choice;
       const start = +local.partial_begin.time.date,
@@ -172,6 +173,7 @@ globalThis.SkyEvents = (() => {
       return choice;
     }
     if (kind === 'lunar') {
+      choice.step = 60000;
       const l = A.SearchLunarEclipse(new Date(t - day));
       const span = l.sd_penum * 60000;
       for (const i of offsets(span / 60000, distant)) {
@@ -194,6 +196,7 @@ globalThis.SkyEvents = (() => {
     if (['comet', 'asteroid', 'minor'].includes(kind)) {
       if (!e.samples?.length || e.target.startsWith('D/')) return { reason: 'unknown' };
       const step = kind === 'asteroid' ? 600000 : detailed ? H / 4 : H;
+      choice.step = step;
       for (let i = 0; i < e.samples.length - 1; i++) {
         const a = e.samples[i],
           b = e.samples[i + 1];
@@ -231,6 +234,7 @@ globalThis.SkyEvents = (() => {
             ? 10
             : 30;
     const stride = detailed ? Math.min(step, 15) : step;
+    choice.step = stride * 60000;
     const centers = kind === 'trail' ? [t, Date.parse(e.alternate)] : [t];
     const radius = kind === 'trail' ? e.minutes : span * 60;
     for (const center of centers)

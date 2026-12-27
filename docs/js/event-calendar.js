@@ -299,18 +299,22 @@ globalThis.EventCalendar = (() => {
     }
     return { info, label };
   }
-  function advice(row, z, visual = false) {
+  function advice(row, z, compact = false) {
     const w = row.weather;
     if (!row.peak) return '';
     if (!w || w.t == null) {
       const why = {
-        outside: 'Noch außerhalb der Wetterprognose',
+        outside: 'Termin außerhalb der Wetterprognose',
+        before: 'Termin vor Beginn der Vorhersage',
+        offline: 'Wetterdaten nicht erreichbar',
+        invalid: 'Fehlerhafte Wetterdaten',
         missing: 'Lücke in den Wetterdaten',
         stale: 'Vorhersage veraltet',
         far: 'Station zu weit entfernt',
         loading: 'Wetter wird geladen',
       };
-      return 'Nur astronomisch · ' + (why[w?.reason] || 'Wetter offen');
+      const note = why[w?.reason] || 'Wetter offen';
+      return compact && EventWeather.outsideForecast(row) ? note : 'Nur astronomisch · ' + note;
     }
     const label = {
       good: 'Empfohlen',
@@ -320,8 +324,6 @@ globalThis.EventCalendar = (() => {
       poor: 'Ungünstig',
     };
     const time = T.label(w.t, z, true) + '–' + T.label(w.t + H, z, true) + ' Uhr';
-    if (visual)
-      return label[w.reason] + ' · ' + German.weatherName(w) + ' · ' + n(w.rain, 2) + ' mm (' + time + ')';
     return (
       label[w.reason] +
       ' · ' +
@@ -345,7 +347,7 @@ globalThis.EventCalendar = (() => {
     while (times.has(end + step)) end += step;
     return { ...peak, start, end };
   }
-  function derive(catalog, p, sky, now, context, limits = null) {
+  function derive(catalog, p, sky, now, context, limits = null, clearOnly = false) {
     const rows = [];
     const zone = context?.zone ?? p.timezone;
     for (const e of catalog.events) {
@@ -356,10 +358,13 @@ globalThis.EventCalendar = (() => {
       // Distant eclipses usually stop at their peak. A restricted search
       // needs all phases. Narrow time ranges also need sub-hourly samples.
       const detailed =
-        !!limits &&
-        (['solar', 'lunar'].includes(e.kind) ||
-          (limits.time[1] - limits.time[0] < 60 &&
-            ['minor', 'comet', 'meteor', 'opposition', 'fullmoon'].includes(e.kind)));
+        (['minor', 'comet'].includes(e.kind) &&
+          context?.status === 'fresh' &&
+          e.samples?.[0]?.[0] < context.forecast.end) ||
+        (!!limits &&
+          (['solar', 'lunar'].includes(e.kind) ||
+            (limits.time[1] - limits.time[0] < 60 &&
+              ['minor', 'comet', 'meteor', 'opposition', 'fullmoon'].includes(e.kind))));
       const result = SkyEvents.local(e, p, sky, now, detailed);
       if (!result.peak && at < now && e.kind !== 'starlink') continue;
       if (e.kind === 'starlink' && !e.launched) {
@@ -384,7 +389,7 @@ globalThis.EventCalendar = (() => {
           }
         }
         const plan = context
-          ? Ranking.event(e.kind, geometry, candidates, context, original)
+          ? Ranking.event(e.kind, geometry, candidates, context, original, { clearOnly, step: result.step })
           : { peak: geometry };
         if (limits && ['solar', 'transit'].includes(e.kind))
           plan.peak = boundedPhase(candidates, plan.peak);
@@ -399,6 +404,12 @@ globalThis.EventCalendar = (() => {
             : undefined;
         rows.push({
           e,
+          phase:
+            original?.start != null
+              ? { start: original.start, end: original.end }
+              : e.kind === 'lunar' && result.candidates?.length > 1
+                ? { start: result.candidates[0].at, end: result.candidates.at(-1).at }
+                : undefined,
           track,
           cutoff,
           passStart: e.kind === 'starlink' ? original?.start : undefined,
@@ -424,9 +435,9 @@ globalThis.EventCalendar = (() => {
         { label, info } = description(r, z);
       const uid = e.id + (e.kind === 'starlink' ? '-' + (r.passStart ?? v.start) : '');
       const timed = r.recommended && !['starlink', 'mutual'].includes(e.kind);
-      const start = timed ? v.at : (v.start ?? v.at);
+      const start = timed ? (r.weatherWindow?.start ?? v.at) : (v.start ?? v.at);
       const finish = timed
-        ? Math.min(v.at + 30 * 60000, r.weather.t + H, v.end ?? Infinity)
+        ? (r.weatherWindow?.end ?? Math.min(v.at + 30 * 60000, r.weather.t + H, v.end ?? Infinity))
         : (v.end ?? v.at + 30 * 60000);
       const end = Math.min(finish, r.cutoff ?? Infinity);
       lines.push(
@@ -438,7 +449,8 @@ globalThis.EventCalendar = (() => {
         'SUMMARY:' + field(titles(e) + ' · ' + place),
         'DESCRIPTION:' +
           field(
-            advice(r, z) +
+            (r.weatherWindow ? 'Beste Zeit ' + T.label(v.at, z) + ' Uhr · ' : '') +
+              advice(r, z) +
               ' · ' +
               label +
               ' · ' +
@@ -468,10 +480,12 @@ globalThis.EventCalendar = (() => {
       })
       .join('\r\n');
   }
-  let livePeriod,
+  let weatherView,
+    livePeriod,
     entries,
     rows = [],
     filtered = [],
+    exportable = [],
     limits = null,
     limit = 18,
     observer,
@@ -567,29 +581,25 @@ globalThis.EventCalendar = (() => {
         String(
           (!limits || !!pick) &&
             !month &&
-            !$('onlyLocal').checked &&
-            !$('onlyWeather').checked &&
+            weatherView.all &&
             year === (btn.dataset.year || '') &&
             (pick === 'rare' ? kinds === 'rare' && !query : !kinds && query === pick.toLowerCase()),
         ),
       );
     }
-    filtered = rows.filter(
+    const matching = rows.filter(
       (r) =>
         (kinds === 'rare' ? rare(r) : !kinds || kinds.split(',').includes(r.e.kind)) &&
         (!year || T.parts(r.at, z).year === +year) &&
         (!month || T.parts(r.at, z).month === +month) &&
-        matchesSearch(r.e, query) &&
-        (!$('onlyLocal').checked || (r.peak && !r.blocked)) &&
-        (!$('onlyWeather').checked || r.recommended),
+        matchesSearch(r.e, query),
     );
-    const visible = filtered.filter((r) => r.peak && !r.blocked).length;
-    const recommended = filtered.filter((r) => r.recommended).length;
+    const view = weatherView.render(matching, model, titles);
+    filtered = view.filtered;
+    exportable = view.exportRows;
     $('eventTotal').textContent = filtered.length === 1 ? '1 Eintrag' : n(filtered.length) + ' Einträge';
     $('eventJumpCount').textContent = n(filtered.length) + ' Treffer';
-    $('eventBreakdown').textContent =
-      visible + ' mit Beobachtungszeit · ' + recommended + ' mit Wetterfenster · ' + z;
-    $('exportEvents').disabled = !visible;
+    $('exportEvents').disabled = !exportable.some((r) => r.peak && !r.blocked);
     $('eventRows').innerHTML =
       filtered
         .slice(0, limit)
@@ -615,12 +625,17 @@ globalThis.EventCalendar = (() => {
                 EventData.sources.find((s) => s.key === key),
             )
             .filter(Boolean);
-          return `<article class="eventRow ${r.recommended ? 'possible' : r.blocked ? 'unsuitable' : ''}">
+          const outside = EventWeather.outsideForecast(r);
+          const section =
+            i === view.splitAt
+              ? `<h3 class="planHeading">${icon('clock', 18)}Termine außerhalb der Wetterprognose</h3>`
+              : '';
+          return `${section}<article class="eventRow ${r.recommended ? 'possible' : r.blocked ? 'unsuitable' : outside ? 'futurePlan' : ''}">
        <div class="dateBlock"><span>${d.day}. ${month}</span> <small>${d.year}</small></div>
        <div class="eventCopy"><h3>${esc(titles(e))}</h3>
-         <div class="eventTime">${r.blocked ? 'Nicht empfohlen · ' : r.recommended ? 'Beobachten um ' : v && !e.launched ? 'Planungszeit ' : ''}${when} · ${esc(label)}</div>
-         ${v ? `<div class="eventForecast ${r.weather?.reason || ''}">${r.weather?.t == null ? icon('clock', 16) : German.weatherSymbol({ ...r.weather, sun: ['solar', 'transit'].includes(e.kind) ? 1 : -1 })} ${esc(advice(r, z, true))}</div>` : ''}
-         ${v?.start ? `<small>${e.kind === 'mutual' ? exact(v.start, z) : T.label(v.start, z)}–${e.kind === 'mutual' ? exact(v.end, z) : T.label(v.end, z)} Uhr</small>` : ''}
+         <div class="eventTime">${r.blocked ? 'Nicht empfohlen · ' : r.recommended ? 'Beobachten um ' : outside ? 'Astronomische Planungszeit ' : v && !e.launched ? 'Planungszeit ' : ''}${when} · ${esc(label)}</div>
+         ${EventWeather.row(r, model, advice)}
+         ${v?.start && !r.weatherHours ? `<small>${e.kind === 'mutual' ? exact(v.start, z) : T.label(v.start, z)}–${e.kind === 'mutual' ? exact(v.end, z) : T.label(v.end, z)} Uhr</small>` : ''}
          ${trackMarkup(r, z)}
          <p>${esc(info)}</p>
          <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => source(s)).join(' · ')}<br>${e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? ' · Live-Abruf ' + fmt(Date.parse(e.retrieved), z) : ''}</details>
@@ -629,7 +644,9 @@ globalThis.EventCalendar = (() => {
      </article>`;
         })
         .join('') ||
-      '<p class="emptyEvents">Keine passenden Einträge. Ändere die Filter oder prüfe den nächsten Datenstand.</p>';
+      (matching.length
+        ? ''
+        : '<p class="emptyEvents">Keine passenden Einträge. Ändere die Filter oder prüfe den nächsten Datenstand.</p>');
     $('moreEvents').hidden = filtered.length <= limit;
     $('moreEvents').textContent = 'Weitere Ereignisse (' + Math.max(0, filtered.length - limit) + ')';
   }
@@ -651,17 +668,14 @@ globalThis.EventCalendar = (() => {
     $('eventRows').inert = true;
     $('moreEvents').hidden = true;
     $('exportEvents').disabled = true;
-    $('eventWeather').textContent =
-      status === 'fresh'
-        ? 'Laufwetter-Prognose bis ' + fmt(forecast.end, m.zone) + ' · Danach sind die Zeiten vorläufig.'
-        : status === 'loading'
-          ? 'Wetterdaten werden geladen …'
-          : 'Keine aktuelle Wetterprognose für diesen Standort. Alle Zeiten sind vorläufig.';
+    $('forecastTitle').textContent = 'Sternenwetter für ' + m.place.title;
+    $('eventWeather').textContent = EventWeather.forecastText(m);
     const first = !observer;
     observer = m.e;
     minute = Math.floor(m.now / 60000);
     if (first) {
       entries = EventData.events;
+      weatherView = EventWeather.init(filterChanged);
       livePeriod = LiveEvents.init((events) => {
         entries = events;
         update(model, true);
@@ -695,20 +709,22 @@ globalThis.EventCalendar = (() => {
           $('eventMonth').value = '';
           $('category').value = pick === 'rare' ? 'rare' : '';
           $('eventSearch').value = pick === 'rare' ? '' : pick;
-          $('onlyLocal').checked = $('onlyWeather').checked = false;
+          const redo = weatherView.reset();
           if (!pick && limits) {
             $('clearObservation').click();
             return;
           }
-          filterChanged();
+          filterChanged(redo);
         };
       }
       $('moreEvents').onclick = () => {
         limit += 24;
         render();
       };
-      $('exportEvents').onclick = () => exportRows(filtered);
+      $('exportEvents').onclick = () => exportRows(exportable);
       $('eventRows').onclick = (ev) => {
+        const hour = ev.target.closest('.eventHours button');
+        if (hour) EventWeather.inspect(hour);
         const btn = ev.target.closest('[data-eventindex]');
         if (btn) exportRows([filtered[+btn.dataset.eventindex]]);
       };
@@ -727,8 +743,16 @@ globalThis.EventCalendar = (() => {
     if (!first && !force) {
       rows = [];
       filtered = [];
+      exportable = [];
       $('exportEvents').disabled = true;
       $('eventRows').replaceChildren();
+      $('laterPlans').hidden = $('nextWeather').hidden = $('weatherNotice').hidden = true;
+      $('weatherGrades').hidden = false;
+      for (const button of $('weatherGrades').children) {
+        button.disabled = true;
+        button.querySelector('b').textContent = '–';
+      }
+      for (const button of $('weatherModes').children) button.querySelector('b').textContent = '–';
       $('eventJumpCount').textContent = 'Zur Liste';
       $('eventTotal').textContent = 'Berechne Ortszeiten …';
       $('eventBreakdown').textContent = '';
@@ -744,7 +768,7 @@ globalThis.EventCalendar = (() => {
           const tick = performance.now();
           do {
             const events = entries.slice(cursor, cursor + 6);
-            collected.push(...derive({ events }, m.place, m.e, m.now, m, limits));
+            collected.push(...derive({ events }, m.place, m.e, m.now, m, limits, weatherView.clearOnly));
             cursor += events.length;
           } while (cursor < entries.length && performance.now() - tick < 18);
           if (cursor < entries.length) {

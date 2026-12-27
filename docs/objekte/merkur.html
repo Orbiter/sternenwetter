@@ -25,6 +25,7 @@
 <script defer src="../js/sky-events.js"></script>
 <script defer src="../js/observation-filters.js"></script>
 <script defer src="../js/live-events.js"></script>
+<script defer src="../js/event-weather.js"></script>
 <script defer src="../js/event-calendar.js"></script>
 <script defer src="../js/app.js"></script>
 </head>
@@ -97,6 +98,19 @@
 <button data-pick="" title="Alle Filter zurücksetzen"><i data-icon="reset"></i>Alle anzeigen</button>
 </div>
 <div id="eventLocation" hidden></div>
+<div id="weatherModes" role="group" aria-label="Beobachtungsbedingungen">
+<button id="onlyWeather" data-scope="weather"><i data-sky="clear"></i><span id="weatherModeLabel">Mit Wetterfenster</span><b>–</b></button>
+<button id="onlyLocal" data-scope="local"><i data-icon="telescope"></i>Astronomisch sichtbar<b>–</b></button>
+<button id="allEvents" data-scope="all"><i data-icon="calendar"></i>Alle Ereignisse<b>–</b></button>
+</div>
+<div class="weatherPreferences">
+<h3 id="preferenceTitle">Wetteranspruch</h3>
+<div id="skyPreference" role="group" aria-labelledby="preferenceTitle">
+<button data-sky-choice="clear" title="Nur gute Zeiten mit klarem Himmel"><i data-sky="clear"></i>Klarer Himmel</button>
+<button data-sky-choice="gaps" title="Gute und eingeschränkt geeignete Zeiten"><i data-sky="partial"></i>Wolkenlücken</button>
+<button data-sky-choice="any" title="Alle bewerteten Termine, auch bei ungünstigem Wetter"><i data-sky="overcast"></i>Alle Wetterlagen</button>
+</div>
+</div>
 <div id="eventFilters">
 <input type="search" id="eventSearch" aria-label="Ereignisse suchen" placeholder="Ereignis suchen, z. B. Apophis">
 <select id="category" aria-label="Ereignisart">
@@ -110,8 +124,6 @@
 </select>
 <select id="eventYear" aria-label="Kalenderjahr"><option value="">Alle Jahre</option></select>
 <select id="eventMonth" aria-label="Kalendermonat"><option value="">Alle Monate</option></select>
-<label><input id="onlyLocal" type="checkbox"> Nur mit Beobachtungszeit</label>
-<label><input id="onlyWeather" type="checkbox"> Nur mit Wetterfenster</label>
 </div>
 <div class="observationControls">
 <section>
@@ -172,11 +184,22 @@
 </details>
 </aside>
 <div id="eventResults" role="region" aria-label="Gefilterte Ereignisse" tabindex="-1">
+<section id="weatherOverview" aria-labelledby="forecastTitle">
+<h3 id="forecastTitle">Sternenwetter</h3>
+<p id="eventWeather"></p>
+<div id="weatherGrades" role="group" aria-label="Wetterbewertung filtern">
+<button data-grade="good"><i data-sky="clear"></i><b>–</b><span>Gut</span></button>
+<button data-grade="marginal"><i data-sky="partial"></i><b>–</b><span>Möglich</span></button>
+<button data-grade="bad"><i data-sky="overcast"></i><b>–</b><span>Ungünstig</span></button>
+</div>
+<button id="laterPlans" aria-controls="eventRows" hidden><i data-icon="clock"></i><span></span><small></small></button>
+<div id="nextWeather" hidden><i data-icon="clock"></i><div><b></b><span></span></div></div>
+<p id="weatherNotice" role="status" hidden></p>
+</section>
 <div class="head">
 <div id="eventCount" role="status"><h3 id="eventTotal">Berechne Ortszeiten …</h3><small id="eventBreakdown"></small></div>
-<button id="exportEvents" disabled><i data-icon="calendar"></i>Termine speichern</button>
+<button id="exportEvents" disabled><i data-icon="calendar"></i><span id="exportLabel">Termine speichern</span></button>
 </div>
-<p id="eventWeather"></p>
 <div class="liveInfo"><small id="liveStatus" role="status">Mitgelieferter Kalender</small>
 <a id="telCredit" hidden href="https://telescopius.com/" target="_blank" rel="noreferrer">Powered by Telescopius.com</a></div>
 <a class="calendarJump" href="#special"><i data-icon="filters"></i>Zu den Filtern</a>
@@ -185,6 +208,9 @@
 </div>
 </div>
 <details id="eventMethod"><summary>Wie entstehen diese Termine?</summary>
+<p>„Mit Wetterfenster“ zeigt zuerst passende Termine mit aktueller Vorhersage. Gibt es beim Öffnen keinen Treffer, siehst du die astronomisch sichtbaren Termine. „Klarer Himmel“ verlangt eine gute Wertung und das Symbol für klaren Himmel. „Wolkenlücken“ schließt eingeschränkt geeignete Zeiten ein. „Alle Wetterlagen“ zeigt auch ungünstige Termine mit Prognose. „Astronomisch sichtbar“ berücksichtigt alle vom gewählten Ort möglichen Beobachtungen, unabhängig vom Wetter. „Alle Ereignisse“ enthält zusätzlich die von hier aus unsichtbaren Termine.</p>
+<p>Termine außerhalb der Wettervorhersage erkennst du am Uhrsymbol. Auch bei aktivem Wetterfilter bleiben sie als eigene Gruppe sichtbar. Ihre Planungszeit ergibt sich allein aus der Himmelsposition. Über „Nur diese“ kannst du diese Planungszeiten getrennt ansehen und speichern. „Wetterfenster speichern“ übernimmt nur die empfohlenen Zeiten mit Wetterdaten.</p>
+<p>Die drei Wetterfelder zählen die Ereignisse deiner Suche nach ihrer besten bewerteten Zeit. Tippe auf ein Feld, um die bewerteten Termine zu filtern. Im Stundenverlauf steht Grün für gut, Gelb für möglich und Rot für ungünstig. Grau bedeutet, dass es in dieser Stunde keine passende Beobachtungszeit oder keine vollständigen Wetterdaten gibt. Der Rahmen markiert die gewählte Stunde. Tippe auf eine Stunde für Details. Ein weißer Strich zeigt die Dauer eines zeitlich festgelegten Ereignisses. Das Wetterfenster umfasst aufeinanderfolgende Beobachtungszeiten derselben Qualität. Beim Speichern wird dieses Zeitfenster übernommen.</p>
 <p>Der Kalender sortiert nach der vorgeschlagenen Ortszeit, sonst nach dem Ereignis selbst. Innerhalb der aktuellen Laufwetter-Prognose vergleichen wir die geeigneten Zeiten nach Bewölkung, Niederschlag und Himmelsposition. Bei 85 % Wolken, 0,1 mm Niederschlag pro Stunde oder weniger als 35 Punkten entfällt die Empfehlung. Der Zeitpunkt eines Satellitenüberflugs bleibt fest. Termine außerhalb der Prognose sind nur astronomische Planungszeiten. Wetterbedingt ungeeignete Zeiten entfallen beim Export.</p>
 <p>Uhrzeit, Höhe und Azimut grenzen die möglichen Beobachtungszeiten ein. Wir wählen für jedes Ereignis die beste passende Zeit am gewählten Ort. Ohne passende Position entfällt der Eintrag. Bei Sternschnuppen gilt die Richtung des Radianten, bei Begegnungen die des ersten genannten Objekts. Der Kompass im Filter zeigt Osten rechts. Die Himmelskarte zeigt den Blick nach oben mit Osten links. Die Angaben sind Näherungen aus zeitlichen Stichproben.</p>
 <p>Die Jahreskalender reichen drei Jahre voraus. Darüber hinaus zeigen wir Finsternisse, enge Planetentreffen und ausgewählte kleine Himmelskörper bis 2100 sowie einzelne Kometen und Planetendurchgänge bis 2126. Die Auswahl „Seltene Ereignisse“ bündelt Asteroiden in Erdnähe, besondere Kometen, Durchgänge, enge Planetentreffen, mögliche Meteorausbrüche und hier totale oder ringförmige Sonnenfinsternisse. Bahnen, Helligkeiten und künftige Ortszeiten können sich ändern. Prüfe den Termin vor der Beobachtung erneut.</p>

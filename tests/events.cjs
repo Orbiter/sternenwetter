@@ -166,6 +166,29 @@ test('calendar never recommends times from gaps, stale data, heavy cloud or outs
   forecast.rows.delete(forecast.start);
   assert.equal(Ranking.event('comet', point, [], ctx).weather.reason, 'missing');
 });
+test('the actual hour bounds distinguish later plans from gaps and keep earlier valid observing times', () => {
+  const H = NightTime.H;
+  const start = Date.parse('2026-12-27T18:00Z');
+  const end = start + 2 * H;
+  const rows = new Map([0, 1, 2].map((i) => [start + i * H, { N: 0, RR1c: 0 }]));
+  const ctx = { now: start - H, status: 'fresh', forecast: { issue: start - H, start, end, rows } };
+  const point = (at) => ({ at, weight: 10, alt: 65 });
+  const evaluate = (at, other = []) => Ranking.event('comet', point(at), [point(at), ...other], ctx);
+  assert.equal(evaluate(start - 1).weather.reason, 'before');
+  assert.equal(evaluate(start).weather.reason, 'good');
+  assert.equal(evaluate(end - 1).weather.reason, 'good');
+  assert.equal(evaluate(end).weather.reason, 'outside');
+  assert.equal(evaluate(end, [point(end - 1)]).peak.at, end - 1);
+  rows.delete(start + H);
+  assert.equal(evaluate(end - 1).weather.reason, 'missing');
+  assert.equal(evaluate(end, [point(end - 1)]).weather.reason, 'outside');
+  const distant = point(start + 365 * 24 * H);
+  assert.equal(
+    Ranking.event('comet', distant, [], { now: start, status: 'offline' }).weather.reason,
+    'outside',
+  );
+});
+
 test('all bundled stations match the reviewed catalog and retain source timestamps', () => {
   const fs = require('node:fs');
   for (const p of Catalog) {
@@ -198,6 +221,14 @@ test('Jupiter moon events keep their UTC contacts, ignore source site data and c
   const ics = EventCalendar.ics([row], hh.timezone, hh.title, now);
   assert.match(ics, /DTSTART:20261230T235036Z/);
   assert.match(ics, /DTEND:20261231T001231Z/);
+  const H = NightTime.H,
+    start = Date.parse('2026-12-30T23:00Z');
+  const rows = new Map([0, 1, 2].map((i) => [start + i * H, { N: 0, RR1c: i === 2 ? 1 : 0 }]));
+  const ctx = { now: start, status: 'fresh', forecast: { issue: start, start, end: start + 2 * H, rows } };
+  const [timed] = EventCalendar.derive({ events: [e] }, hh, sky, start, ctx);
+  assert.equal(timed.at, row.peak.at);
+  assert.equal(timed.weatherHours.get(start + H).reason, 'rain');
+  assert.deepEqual(timed.phase, { start: row.peak.start, end: row.peak.end });
   const far = { lat: -34, lon: 151, elevation: 0 };
   assert.ok(!SkyEvents.local(e, far, Ephemeris.create(far), now).peak);
   assert.equal(EventCalendar.derive({ events: [e] }, hh, sky, row.peak.end).length, 0);
@@ -421,4 +452,82 @@ test('Telescopius accepts UTC, merges reversed conjunctions and keeps unsupporte
   assert.ok(all[1].sources.includes('telescopius'));
   assert.ok(!pair.sources.includes('telescopius'));
   assert.throws(() => LiveEvents.telescopius({ error: true }, from, until));
+});
+
+require('../docs/js/event-weather');
+test('weather modes distinguish explicit filters from the automatic fallback and count events once', () => {
+  const good = { peak: {}, recommended: true, weather: { reason: 'good', cloud: 12.5 } };
+  const scattered = { ...good, weather: { reason: 'good', cloud: 13 } };
+  const marginal = { ...good, weather: { reason: 'marginal', cloud: 10 } };
+  const rain = { peak: {}, blocked: true, weather: { reason: 'rain', cloud: 0 } };
+  const later = { peak: {}, weather: { reason: 'outside' } };
+  const invisible = {};
+  const rows = [good, scattered, marginal, rain, later, invisible];
+  const initial = EventWeather.select(rows, null, 'gaps');
+  assert.equal(initial.mode, 'weather');
+  assert.deepEqual(initial.matches, [good, scattered, marginal]);
+  assert.deepEqual(initial.filtered, [good, scattered, marginal, later]);
+  assert.equal(initial.splitAt, 3);
+  assert.deepEqual(initial.outside, [later]);
+  assert.deepEqual(initial.groups, { good: [good, scattered], marginal: [marginal], bad: [rain] });
+  assert.deepEqual(EventWeather.select(rows, 'weather', 'clear').filtered, [good, later]);
+  assert.deepEqual(EventWeather.select(rows, 'weather', 'any').filtered, [
+    good,
+    scattered,
+    marginal,
+    rain,
+    later,
+  ]);
+  assert.deepEqual(EventWeather.select(rows, 'weather', 'any', 'bad').filtered, [rain, later]);
+  const noWindow = [rain, later, invisible];
+  assert.deepEqual(EventWeather.select(noWindow, null, 'gaps').filtered, [rain, later]);
+  assert.deepEqual(EventWeather.select(noWindow, 'weather', 'gaps').filtered, [later]);
+  assert.deepEqual(EventWeather.select(rows, 'local', 'gaps', 'outside').filtered, [later]);
+  assert.deepEqual(EventWeather.select(rows, 'all', 'gaps').filtered, rows);
+  const early = { peak: {}, weather: { reason: 'before' } };
+  assert.deepEqual(EventWeather.select([early, good, later], 'weather', 'gaps').filtered, [
+    good,
+    early,
+    later,
+  ]);
+  const local = EventWeather.select([early, good, later], 'local', 'gaps');
+  assert.deepEqual(local.filtered, [early, good, later]);
+  assert.equal(local.splitAt, 2);
+  const unavailable = ['missing', 'stale', 'far', 'offline'].map((reason) => ({
+    peak: {},
+    weather: { reason },
+  }));
+  assert.deepEqual(EventWeather.select(unavailable, 'weather', 'gaps').filtered, []);
+  assert.deepEqual(EventWeather.select([invisible], null, 'gaps').filtered, [invisible]);
+  assert.deepEqual(EventWeather.select([invisible], 'local', 'gaps').filtered, []);
+});
+
+test('hourly ratings and exported intervals follow the chosen weather, respecting sample gaps and rain', () => {
+  const H = NightTime.H,
+    start = Date.parse('2026-12-27T18:00Z'),
+    step = H / 4;
+  const rows = new Map([20, 20, 0, 0, 0].map((N, i) => [start + i * H, { N, RR1c: i === 4 ? 1 : 0 }]));
+  const ctx = { now: start, status: 'fresh', forecast: { issue: start, start, end: start + 4 * H, rows } };
+  const samples = [0, 1, 3, 7, 8, 9, 12].map((i) => ({
+    at: start + i * step,
+    alt: 65,
+    az: 38,
+    weight: i < 4 ? 50 : i === 7 ? 30 : i === 8 ? 37 : 38,
+    moon: { alt: -10, fraction: 1 },
+  }));
+  const plan = (clearOnly) =>
+    Ranking.event('meteor', samples[0], samples, ctx, samples[0], { clearOnly, step });
+  const first = plan(false);
+  assert.deepEqual(
+    [...first.weatherHours.values()].map((w) => w.reason),
+    ['good', 'marginal', 'good', 'rain'],
+  );
+  assert.deepEqual(first.weatherWindow, { start, end: start + step });
+  const strict = plan(true);
+  assert.equal(strict.peak.at, start + 9 * step);
+  assert.deepEqual(strict.weatherWindow, { start: start + 8 * step, end: start + 9 * step });
+  const e = { id: 'meteor-fixture', at: '2026-12-27T21:30:00Z', kind: 'meteor', target: 'Quadrantid' };
+  const exported = EventCalendar.ics([{ e, ...strict }], hh.timezone, hh.title, ctx.now);
+  assert.match(exported, /DTSTART:20261227T200000Z\r\nDTEND:20261227T201500Z/);
+  assert.match(exported, /Beste Zeit 21:15 Uhr/);
 });

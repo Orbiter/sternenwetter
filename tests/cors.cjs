@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   try {
     const page = await browser.newPage();
     page.on('console', (m) => console.log(m.text()));
-    await page.goto(process.argv[2] || 'http://127.0.0.1:8473/');
+    await page.goto(process.argv[2] || 'http://localhost:8473/');
     console.log(
       await page.evaluate(async () => {
         const base = 'https://laufwetter.de/api/';

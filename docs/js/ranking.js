@@ -1,6 +1,6 @@
 globalThis.Ranking = (() => {
   const clip = (x) => Math.min(1, Math.max(0, x));
-  const limits = { cloud: 85, rain: 0.1, good: 60, marginal: 35 };
+  const limits = { clear: 12.5, cloud: 85, rain: 0.1, good: 60, marginal: 35 };
   function evaluate(body, sky, weather, status = 'fresh') {
     const { sun: s, moon: m, fraction: f, alt: h } = sky;
     let g;
@@ -72,30 +72,36 @@ globalThis.Ranking = (() => {
           .sort((a, b) => (reason === 'light' ? a.sun - b.sun : b.alt - a.alt))[0];
     return { geometry, windows, reason: example?.reason ?? reason, example };
   }
+  const clear = (weather) => weather?.reason === 'good' && weather.cloud <= limits.clear;
   // Event candidates already satisfy their own visibility constraints. Keep
   // true event times, but associate each with the containing MOSMIX interval.
-  function event(kind, geometry, candidates, context, optimum = geometry) {
+  function event(
+    kind,
+    geometry,
+    candidates,
+    context,
+    optimum = geometry,
+    { clearOnly = false, step } = {},
+  ) {
     if (!geometry) return {};
     const { forecast, status, now } = context;
     const pending = (reason) => ({ peak: geometry, weather: { reason } });
-    // A long-term plan stays outside forecast coverage even if the cached
-    // weather for this week is stale or the station is offline.
-    const horizon = Math.max(forecast?.end ?? 0, now + 14 * 24 * NightTime.H);
-    if (geometry.at > horizon && !candidates?.some((c) => c.at <= horizon)) return pending('outside');
-    if (status !== 'fresh') return pending(status);
-    if (!Laufwetter.fresh(forecast, now)) return pending('stale');
+    // Without a current station forecast, keep distant plans distinct
+    // from a temporary outage. With a forecast use its actual UTC bounds.
+    if (status !== 'fresh' || !Laufwetter.fresh(forecast, now)) {
+      if (geometry.at >= now + 14 * 24 * NightTime.H) return pending('outside');
+      return pending(status === 'fresh' ? 'stale' : status);
+    }
     const H = NightTime.H;
+    if (geometry.at >= forecast.end && !candidates?.some((c) => c.at < forecast.end && c.at >= now))
+      return pending('outside');
     const options = [];
-    let missing = false;
     for (const point of candidates?.length ? candidates : [geometry]) {
       if (point.at < now) continue;
       const t = Math.floor(point.at / H) * H;
       if (t < forecast.start || t + H > forecast.end) continue;
       const values = Laufwetter.slot(forecast, t);
-      if (values.cloud == null || values.rain == null) {
-        missing = true;
-        continue;
-      }
+      if (values.cloud == null || values.rain == null) continue;
       // Reduce the value of times farther from the astronomical optimum.
       // Weight units differ for angular encounters, eclipse phases and extended events.
       const scale = ['pair', 'trio', 'star'].includes(kind)
@@ -112,16 +118,56 @@ globalThis.Ranking = (() => {
       const result = scoreWeather(relative * altitude * moon, values);
       options.push({ peak: point, weather: { ...result, ...values, t } });
     }
-    const best = options
+    // Keep the strongest visible sample in every forecast hour. No sample
+    // means the sky position, local light or the observer's filters rule it out.
+    const weatherHours = new Map();
+    for (const { weather } of options) {
+      const current = weatherHours.get(weather.t);
+      if (!current || (weather.score ?? -1) > (current.score ?? -1)) weatherHours.set(weather.t, weather);
+    }
+    // A fixed pass or contact can cross an hourly boundary. Show the
+    // weather on both sides without moving its scheduled time.
+    if (['mutual', 'starlink'].includes(kind) && options.length) {
+      const first = Math.floor(geometry.start / H) * H;
+      for (let t = first; t < geometry.end; t += H) {
+        if (weatherHours.has(t)) continue;
+        const values = Laufwetter.slot(forecast, t);
+        if (values.cloud == null || values.rain == null) continue;
+        weatherHours.set(t, { ...scoreWeather(options[0].weather.g, values), ...values, t });
+      }
+    }
+    const ranked = options
       .filter((x) => x.weather.score >= limits.marginal)
       .sort(
         (a, b) =>
           b.weather.score - a.weather.score || b.peak.weight - a.peak.weight || a.peak.at - b.peak.at,
-      )[0];
-    if (best) return { ...best, recommended: true };
+      );
+    const preferred = clearOnly && ranked.find((x) => clear(x.weather));
+    const best = preferred || ranked[0];
+    if (best) {
+      const plan = { ...best, weatherHours, recommended: true, clearOnly: !!preferred };
+      // Only join consecutive real samples of the same quality. The ends
+      // never extend to unobserved parts of their containing weather hours.
+      if (step > 0) {
+        const times = new Set(
+          ranked
+            .filter((x) => x.weather.reason === best.weather.reason && (!preferred || clear(x.weather)))
+            .map((x) => x.peak.at),
+        );
+        let start = best.peak.at,
+          end = start;
+        while (times.has(start - step)) start -= step;
+        while (times.has(end + step)) end += step;
+        if (end > start) plan.weatherWindow = { start, end };
+      }
+      return plan;
+    }
     const rejected = options.find((o) => o.peak.at === geometry.at);
-    if (rejected) return { ...rejected, blocked: true };
-    return pending(missing ? 'missing' : 'outside');
+    if (rejected) return { ...rejected, weatherHours, blocked: true };
+    // Classify the displayed time, even when other samples had data gaps.
+    if (geometry.at >= forecast.end) return pending('outside');
+    if (geometry.at < forecast.start) return pending('before');
+    return pending('missing');
   }
-  return { limits, evaluate, choose, event };
+  return { limits, evaluate, choose, clear, event };
 })();

@@ -16,7 +16,7 @@ The generator renders the entry point, nine city pages with seasonal darkness ca
 
 ## Live weather status
 
-**Chrome successfully read both public endpoints on 26 December 2026 at 07:44 UTC.** Credential-free GETs with redirects rejected returned readable JSON from `http://127.0.0.1:8473` after the sponsor enabled CORS. The live Hamburg forecast was issued at 06:00 UTC, with 240 samples starting at 07:00 UTC. The live station also worked when opening `docs/index.html` from disk.
+Chrome read both public endpoints on 27 December 2026 from `http://localhost:8473` with credential-free GETs and redirects rejected. The Hamburg forecast was issued at 19:00 UTC. Use `localhost` to preview live weather. Laufwetter currently checks the browser origin. Both the station index and Berlin forecast allowed `https://sternenwetter.de` and `http://localhost:8473`. Neither response included CORS permission for `http://127.0.0.1:8473`, `https://orbiter.github.io` or the null origin of a file URL. The astronomy, bundled forecasts and manual import also work from disk.
 
 | Request | Independent HTTP check | Browser result |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ node tools/update-weather.cjs --catalog
 node tools/update-weather.cjs hamburg berlin
 ```
 
-The public API sends `Access-Control-Allow-Origin: *` on the tested JSON endpoints. Rerun `node tests/cors.cjs https://your-site.example/` after any change. Expect two readable 200 JSON responses, a matching station and a recent issue or retrieval time. No proxy or opaque responses are used. Synthetic weather is restricted to tests outside the publishable root.
+When changing the published origin, check its CORS permissions with `node tests/cors.cjs https://your-site.example/` after any change. Expect two readable 200 JSON responses, a matching station and a recent issue or retrieval time. No proxy or opaque responses are used. Synthetic weather is restricted to tests outside the publishable root.
 
 ## Observer, forecast and scoring
 
@@ -55,7 +55,19 @@ The bottom navigation jumps to the overview, sky map, night strip or calendar. *
 
 ## Rare events and source updates
 
-Open the **Kalender** link, or choose **Himmelskalender** in the menu on a phone. Choose a location, category, year and month, or search for a name such as Plejaden, Ganymed or Apophis. Use **Seltene Ereignisse** to find close approaches, selected comet returns, planetary transits, close planetary encounters, possible meteor outbursts and locally total or annular solar eclipses. Named shortcuts keep your time, altitude and direction settings. **Alle anzeigen** clears all filters. A link such as `index.html?ort=berlin&ereignis=Apophis#special` starts with a search. The first page contains up to 18 results. Each click on **Weitere Ereignisse** adds up to 24 more. Select **Nur mit Beobachtungszeit** to exclude unobservable events and launch notices. **Nur mit Wetterfenster** limits the list to local recommendations with fresh, complete hourly weather. The calendar scores visible times against the weather in each containing UTC hour, considering altitude, distance from the astronomical optimum and Moon interference for meteors. Satellite passes and mutual phenomena of Jupiter’s moons keep their scheduled times. A blocked event cannot be exported. Times beyond forecast coverage are provisional and identified as astronomical only. Individual calendar buttons download one local event. **Termine speichern** exports all eligible entries matching the filters, including those beyond the first page. Export times are UTC. A 30-minute calendar reminder for a point event is a planning interval. A satellite pass uses its sampled interval. A weather recommendation starts at the selected time and ends within the assessed hour. A provisional solar eclipse uses local contacts.
+Open the **Kalender** link, or choose **Himmelskalender** in the menu on a phone. Choose a location, category, year and month, or search for a name such as Plejaden, Ganymed or Apophis. Use **Seltene Ereignisse** to find close approaches, selected comet returns, planetary transits, close planetary encounters, possible meteor outbursts and locally total or annular solar eclipses. Named shortcuts keep your time, altitude and direction settings. **Alle anzeigen** clears all filters. A link such as `index.html?ort=berlin&ereignis=Apophis#special` starts with a search. The first page contains up to 18 results. Each click on **Weitere Ereignisse** adds up to 24 more.
+
+The initial view **Mit Wetterfenster** uses fresh, complete Laufwetter data. With no recommendation the calendar switches to **Astronomisch sichtbar** or, if no local observation is possible, **Alle Ereignisse**. A message explains the fallback. When the forecast is available, a local time before its first sample or at or after its last sample is outside the forecast. A gap within this interval has its own status. With no current forecast, the calendar uses a 14-day planning horizon to distinguish distant events from temporary data problems.
+
+Weather filters keep locally observable events outside the forecast in a separate group after the assessed matches. These entries show a clock and an astronomical planning time. The three weather counts and **Wetterfenster speichern** cover assessed matches only. Use **Nur diese** in the clock row to review and export the provisional plans separately. If all local times lie outside the forecast, the calendar shows a planning notice in place of the three ratings.
+
+- **Klarer Himmel** selects good times with at most 12.5% cloud cover, using the same threshold as the clear sky icon. It searches other samples when the best overall time fails that test.
+- **Wolkenlücken** includes good and marginal observations. This is the default.
+- **Alle Wetterlagen** includes blocked events with valid forecasts. A blocked event cannot be exported.
+
+**Sternenwetter** shows the local forecast horizon, the next opportunity and three selectable counts for the current search. Each event or pass counts once, according to its best assessed time. Visible samples are scored in their containing UTC hour using cloud cover, precipitation, altitude, distance from the astronomical optimum and Moon interference for meteors. Tap a forecast hour for details. The outline marks the chosen hour. A grey bar means no matching time or incomplete data. A thin white line identifies the period of a fixed event. Satellite passes and mutual phenomena of Jupiter’s moons keep their scheduled times.
+
+Individual calendar buttons download one local event. **Termine speichern** exports all eligible entries matching the filters, including those beyond the first page. Export times are UTC. A weather window contains consecutive samples of the selected quality. The calendar exports that interval with the best local time in the description. An isolated recommendation uses a reminder of up to 30 minutes within the assessed hour. A satellite pass uses its sampled interval. A provisional solar eclipse uses local contacts.
 
 The calendar sidebar contains the location picker, search, filters and shortcuts. The results appear on the right. On screens up to 760 px wide, the controls sit above the results. Tap the match count to jump to the list and **Zu den Filtern** to go back.
 
@@ -115,11 +127,13 @@ Run the deterministic unit, fixture and static link checks with `node --test tes
 node tests/browser.cjs http://127.0.0.1:8473/
 node tests/mobile.cjs http://127.0.0.1:8473/
 BROWSER=firefox node tests/mobile.cjs http://127.0.0.1:8473/
-node tests/cors.cjs http://127.0.0.1:8473/
+node tests/calendar-weather.cjs
+BROWSER=firefox node tests/calendar-weather.cjs
+node tests/cors.cjs http://localhost:8473/
 uv run --with ephem==4.2.1 python tests/reference.py
 ```
 
-The core and event tests passed. Chrome with Playwright 1.62.1 passed browser tests with a fixed clock, a different device timezone, intercepted fixture responses, cache expiry on resume, rapid city switches, corrupt data, denied geolocation, network failure, calendar export, sharing, favourites, keyboard controls, red full-screen mode, sponsor links and offline file access. The browser regression suite intercepts external requests. The live calendar test (`node tests/live-events.cjs`) uses provider fixtures and an intercepted test key to cover merging, filtering, failed authentication and disconnection. Real Datastro requests were also checked in Chrome and Firefox. An authenticated Telescopius browser session has not been tested. All 18 pages loaded. Layout checks covered 320, 390, 768, 1024 and 1440 px, and the print preview fit one A4 page. The additional touch checks use Playwright with Chrome and Firefox, including a long town name, rotation while the map is expanded, the map explanation, hour selection and calendar shortcuts. The horizontal swipe check uses Chrome's touch input protocol. Set FIREFOX_PATH to override the bundled Playwright Firefox path. Physical devices and Safari have not been tested.
+The core and event tests passed. Chrome with Playwright 1.62.1 passed browser tests with a fixed clock, a different device timezone, intercepted fixture responses, cache expiry on resume, rapid city switches, corrupt data, denied geolocation, network failure, calendar export, sharing, favourites, keyboard controls, red full-screen mode, sponsor links and offline file access. The browser regression suite intercepts external requests. The calendar weather test uses a fixed Berlin forecast with all three ratings. It checks the touch chart, strict sky filter, local times, blocked exports and the long-range Apophis entry in Chrome and Firefox. The live calendar test (`node tests/live-events.cjs`) uses provider fixtures and an intercepted test key to cover merging, filtering, failed authentication and disconnection. Real Datastro requests were also checked in Chrome and Firefox. An authenticated Telescopius browser session has not been tested. All 18 pages loaded. Layout checks covered 320, 390, 768, 1024 and 1440 px, and the print preview fit one A4 page. The additional touch checks use Playwright with Chrome and Firefox, including a long town name, rotation while the map is expanded, the map explanation, hour selection and calendar shortcuts. The horizontal swipe check uses Chrome's touch input protocol. Set FIREFOX_PATH to override the bundled Playwright Firefox path. Physical devices and Safari have not been tested.
 
 ### Independent astronomy check
 

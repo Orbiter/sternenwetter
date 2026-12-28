@@ -240,13 +240,14 @@
     url.searchParams.set('zeit', m.t);
     V.share(url.href, m.manual);
   }
-  function calendar() {
+  function calendar(reminderMinutes = 15) {
     const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.000/g, '');
     const chosen = m.t === m.n.peak?.t;
     const start = chosen ? m.n.startTime : m.t;
     const text = V.event(m)
       .replace(/[\r\n]/g, ' ')
       .replace(/([,;\\])/g, '\\$1');
+    const minutes = Number.isFinite(reminderMinutes) && reminderMinutes > 0 ? Math.round(reminderMinutes) : 0;
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -257,12 +258,38 @@
       'DTSTART:' + iso(start),
       'DTEND:' + iso(chosen ? m.n.endTime : m.t + H),
       'SUMMARY:' + text,
+      ...(minutes
+        ? [
+            'BEGIN:VALARM',
+            'ACTION:DISPLAY',
+            'TRIGGER:-PT' + minutes + 'M',
+            'DESCRIPTION:Erinnerung: ' + text,
+            'END:VALARM',
+          ]
+        : []),
       'END:VEVENT',
       'END:VCALENDAR',
       '',
     ];
+    const enc = new TextEncoder();
+    const folded = lines
+      .map((line) => {
+        let result = '',
+          size = 0;
+        for (const c of line) {
+          const len = enc.encode(c).length;
+          if (size + len > 75) {
+            result += '\r\n ';
+            size = 1;
+          }
+          result += c;
+          size += len;
+        }
+        return result;
+      })
+      .join('\r\n');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([folded], { type: 'text/calendar;charset=utf-8' }));
     a.download = 'sternenwetter.ics';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);

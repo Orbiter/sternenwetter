@@ -1,0 +1,155 @@
+// Check the complete, isolated output before it can become a Pages artifact.
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { Script } = require('node:vm');
+const { card } = require('./event-cards.cjs');
+
+function verifySite(root, registry, catalog, report, base) {
+  const errors = new Set();
+  const files = new Set();
+  const digest = createHash('sha256');
+  const expectedFiles = {};
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+  for (const file of fs.readdirSync(root, { recursive: true }).sort()) {
+    const name = path.join(root, file);
+    const stat = fs.lstatSync(name);
+    if (stat.isDirectory()) continue;
+    if (!stat.isFile() || !stat.size) {
+      errors.add(file + ' missing content or not a regular file');
+      continue;
+    }
+    files.add(file);
+    const bytes = fs.readFileSync(name);
+    digest.update(JSON.stringify([file, bytes.length])).update(bytes);
+    // Keep the exact documents checked against this month's entries for the post-deploy check.
+    if (file.endsWith('.html') || file === 'sitemap.xml' || file === 'js/event-pages.js' ||
+        (file.startsWith('ereignisse/') && file.endsWith('.jpg')))
+      expectedFiles[file] = createHash('sha256').update(bytes).digest('hex');
+    if (file.endsWith('.js')) {
+      try {
+        new Script(bytes.toString(), { filename: file });
+      } catch (error) {
+        errors.add(file + ' ' + error.message);
+      }
+    }
+  }
+
+  function requireFile(file, from) {
+    if (files.has(file)) return true;
+    errors.add(from + ' → ' + file + ' missing');
+    return false;
+  }
+  function links(file, matches) {
+    for (const [, url] of matches) {
+      if (/^(?:#|https?:|data:)/.test(url)) continue;
+      const link = path.posix.join(path.posix.dirname(file), url.split(/[?#]/)[0]);
+      requireFile(link, file);
+    }
+  }
+  function assignment(file, name) {
+    const prefix = 'globalThis.' + name + ' = ';
+    const text = read(file).trim();
+    if (text.startsWith(prefix) && text.endsWith(';')) {
+      try {
+        return JSON.parse(text.slice(prefix.length, -1));
+      } catch {}
+    }
+    throw Error(file + ' invalid generated data');
+  }
+  for (const station of assignment('js/catalog.js', 'Catalog'))
+    requireFile('weather/' + station.stationId + '.js', 'js/catalog.js');
+  requireFile('js/satellite-worker.js', 'js/satellite-panel.js');
+  for (const ext of ['css', 'js'])
+    requireFile('vendor/maplibre/maplibre-gl.' + ext, 'js/observation-basemap.js');
+  const pages = assignment('js/event-pages.js', 'EventPages');
+  if (Object.keys(pages).length !== registry.events.length) errors.add('js/event-pages.js incorrect page count');
+  if (read('js/event-data.js') !== 'globalThis.EventData = ' + JSON.stringify(catalog) + ';\n')
+    errors.add('js/event-data.js differs from events/catalog.json');
+
+  // Compute expected documents and index eligibility from the report, independently of the HTML.
+  const expected = new Map();
+  const groups = new Map([['ereignisse/index.html', new Map()]]);
+  for (const [month, list] of Object.entries(report.months)) {
+    const entries = [...list.open, ...list.unconfirmed, ...list.archived];
+    for (const key of ['', month.slice(0, 4) + '/', month + '/']) {
+      const file = 'ereignisse/' + key + 'index.html';
+      if (!groups.has(file)) groups.set(file, new Map());
+      for (const entry of entries) {
+        groups.get(file).set(entry.id, entry);
+        expected.set(entry.path, entry.state);
+      }
+    }
+    for (const { path } of list.moved) expected.set(path, 'moved');
+  }
+  for (const [file, group] of groups) {
+    const states = [...group.values()].map((item) => item.state);
+    expected.set(file, states.some((s) => ['upcoming', 'ongoing'].includes(s)) ? 'current'
+      : states.includes('unconfirmed') ? 'unconfirmed' : 'archived');
+  }
+  for (const file of expected.keys()) requireFile(file, 'events/published.json');
+  for (const p of registry.events) {
+    if (!files.has(p.path)) continue;
+    const html = read(p.path);
+    const page = pages[p.catalogIds[0]];
+    const active = ['upcoming', 'ongoing'].includes(expected.get(p.path));
+    if (page?.id !== p.id || page.path !== p.path || page.verified !== active || !html.includes('data-event="' + p.id + '"'))
+      errors.add(p.path + ' disagrees with js/event-pages.js');
+    if (active && !html.includes('unavailable_after: ' + p.windows.at(-1).endsAt))
+      errors.add(p.path + ' incorrect expiry');
+    if (html.includes('id="eventSource"') !== active)
+      errors.add(p.path + ' inconsistent planning data');
+    const image = card(p).file;
+    if (requireFile(image, p.path)) {
+      const jpeg = fs.readFileSync(path.join(root, image));
+      const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+      if (frame < 2 || frame + 9 > jpeg.length || jpeg.readUInt16BE() !== 0xffd8 ||
+          jpeg.readUInt16BE(frame + 5) !== 630 || jpeg.readUInt16BE(frame + 7) !== 1200 ||
+          jpeg.readUInt16BE(jpeg.length - 2) !== 0xffd9) errors.add(image + ' invalid preview card');
+    }
+    for (const [key, file] of [['url', p.path], ['image', image]])
+      if (!html.includes(`property="og:${key}" content="${new URL(file, base).href}"`))
+        errors.add(p.path + ' incorrect og:' + key);
+    for (const old of p.previousPaths) {
+      if (files.has(old) && !read(old).includes('href="' + path.posix.relative(path.posix.dirname(old), p.path) + '"'))
+        errors.add(old + ' must link to ' + p.path);
+    }
+  }
+
+  const urls = new Set();
+  requireFile('index.html', 'site');
+  for (const file of files) {
+    if (file.endsWith('.css')) links(file, read(file).matchAll(/url\(['"]?([^)'"]+)['"]?\)/g));
+    if (!file.endsWith('.html')) continue;
+    const html = read(file);
+    const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
+    const state = expected.get(file);
+    const active = !state || ['current', 'upcoming', 'ongoing'].includes(state);
+    if (active) urls.add(canonical);
+    if (html.includes('@@') || html.match(/<h1>/g)?.length !== 1 || !html.trimEnd().endsWith('</html>'))
+      errors.add(file + ' incomplete HTML');
+    if (html.match(/rel="canonical"/g)?.length !== 1 || !html.includes('rel="canonical" href="' + canonical + '"'))
+      errors.add(file + ' incorrect canonical URL');
+    if (file.startsWith('ereignisse/') && (!state || !html.includes('<body data-state="' + state + '">')))
+      errors.add(file + ' unexpected event state');
+    if (html.includes('content="noindex"') === active) errors.add(file + ' incorrect robots directive');
+    if (groups.has(file)) {
+      const group = groups.get(file);
+      if ((html.match(/data-entry="/g) || []).length !== group.size) errors.add(file + ' incorrect entry count');
+      const prefix = '../'.repeat(file.split('/').length - 1);
+      for (const item of group.values())
+        if (!html.includes(`data-state="${item.state}" data-entry="${item.id}" href="${prefix}${item.path}"`))
+          errors.add(file + ' incorrect entry for ' + item.path);
+    }
+    links(file, html.matchAll(/(?:src|href)="([^"]+)"/g));
+  }
+  const sitemap = read('sitemap.xml');
+  if (!sitemap.trimEnd().endsWith('</urlset>')) errors.add('sitemap.xml incomplete');
+  for (const [, url] of sitemap.matchAll(/<loc>(.*?)<\/loc>/g))
+    if (!urls.delete(url)) errors.add('sitemap.xml unexpected or repeated ' + url);
+  for (const url of urls) errors.add('sitemap.xml missing ' + url);
+  if (errors.size) throw Error([...errors].join('\n'));
+  return { digest: digest.digest('hex'), expectedFiles };
+}
+
+module.exports = { verifySite };

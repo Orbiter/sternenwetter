@@ -1,13 +1,29 @@
 // Optional static publishing step, Node 20+. No network access.
 const fs = require('node:fs'),
   path = require('node:path');
+const { reportIssues, escapeHTML: attribute } = require('./event-paths.cjs');
 process.chdir(path.join(__dirname, '..'));
+const args = require.main === module ? process.argv.slice(2) : [];
+const preview = args.length > 0;
+const now = args[0] === '--at' ? require('../docs/js/event-status.js').utc(args[1]) : Date.now();
+if (preview && !((args.length === 2 && args[0] === '--at' && Number.isFinite(now)) ||
+    (args.length === 1 && args[0] === '--preview')))
+  throw Error('Usage: node tools/build.cjs [--preview | --at 2027-08-02T12:00:00Z]');
+const output = preview ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sternenwetter-')) : 'docs';
+if (preview) {
+  // Start with just the static assets. A preview must not inherit pages from another release.
+  fs.cpSync('docs', output, {
+    recursive: true,
+    filter: (file) => !file.endsWith('.html') && !['sitemap.xml', '.DS_Store'].includes(path.basename(file)),
+  });
+}
 global.Astronomy = require('../docs/vendor/astronomy.js');
 const catalog = JSON.parse(fs.readFileSync('events/catalog.json', 'utf8'));
-fs.writeFileSync('docs/js/event-data.js', 'globalThis.EventData = ' + JSON.stringify(catalog) + ';\n');
+const published = JSON.parse(fs.readFileSync('events/published.json', 'utf8'));
+reportIssues(published, catalog, now);
+fs.writeFileSync(path.join(output, 'js/event-data.js'), 'globalThis.EventData = ' + JSON.stringify(catalog) + ';\n');
 const registry = JSON.parse(fs.readFileSync('events/sources.json', 'utf8'));
 const spaceSources = registry.filter((s) => s.space);
-const attribute = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 const spaceGroups = [
   ['Automatisch geladene Termine', spaceSources.filter((s) => s.feed)],
   ['Kanäle und Liveberichte', spaceSources.filter((s) => s.channel)],
@@ -59,7 +75,7 @@ const report = [
   'Jupiter moon events from IOTA/ES, Niko Wünsche, calculated by Service-Espace, Laboratoire Temps Espace, Observatoire de Paris.',
   '',
 ];
-fs.writeFileSync('events/LINKS.md', report.join('\n'));
+if (!preview) fs.writeFileSync('events/LINKS.md', report.join('\n'));
 const modules = [
   'catalog',
   'time',
@@ -71,6 +87,9 @@ const modules = [
   'icons',
   'de',
   'event-data',
+  'event-pages',
+  'event-status',
+  'event-runtime',
   'sky-events',
   'iss',
   'satellite-sources',
@@ -93,7 +112,9 @@ const modules = [
   'observation-map',
   'app',
 ];
-for (const name of modules.slice(0, -1)) require('../docs/js/' + name);
+// The browser uses the generated catalogs. The offline render reads its inputs directly.
+for (const name of modules.slice(0, -1))
+  if (!['event-data', 'event-pages', 'event-runtime'].includes(name)) require('../docs/js/' + name);
 const base = new URL(process.env.SITE_URL || 'https://sternenwetter.de/');
 const template = fs.readFileSync('tools/template.html', 'utf8');
 const pages = [];
@@ -114,38 +135,26 @@ const sponsor =
 const guideURL = 'wissen/astronomische-daemmerung.html';
 const description =
   'Wann lohnt sich der Blick nach oben? Finde Planeten, Mond und Sterne an deinem Ort und vergleiche die kommenden Nächte.';
+const rootFor = (file) => '../'.repeat(file.split('/').length - 1) || './';
+function writePage(file, source, fields, indexable = true) {
+  const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
+  const values = { root: rootFor(file), canonical: attribute(canonical), ...fields };
+  const tokens = new RegExp('@@(' + Object.keys(values).join('|') + ')', 'g');
+  const html = source.replace(tokens, (_, key) => values[key]);
+  fs.mkdirSync(path.join(output, path.dirname(file)), { recursive: true });
+  fs.writeFileSync(path.join(output, file), html);
+  if (indexable) pages.push(canonical);
+}
 function page(file, title, description, guide, place = '', body = '', town = 'Hamburg') {
-  const root = file.includes('/') ? '../' : './';
-  const canonical = new URL(file === 'index.html' ? '' : file, base).href;
+  const root = rootFor(file);
   const scripts = ['vendor/astronomy', 'vendor/stars', 'vendor/satellite', ...modules.map((m) => 'js/' + m)]
     .map((m) => `<script defer src="${root}${m}.js"></script>`)
     .join('\n');
   const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
     <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
-    <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>`;
-  const values = {
-    root,
-    canonical,
-    title,
-    description,
-    scripts,
-    place,
-    body,
-    town,
-    sponsor,
-    links,
-    guide,
-    spaceLinks,
-  };
-  fs.mkdirSync('docs/' + path.dirname(file), { recursive: true });
-  fs.writeFileSync(
-    'docs/' + file,
-    template.replace(
-      /@@(root|canonical|title|description|scripts|place|body|town|sponsor|links|guide|spaceLinks)/g,
-      (_, key) => values[key],
-    ),
-  );
-  pages.push(canonical);
+    <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>
+    <a href="${root}ereignisse/index.html">Himmelsereignisse nach Monat</a>`;
+  writePage(file, template, { title, description, scripts, place, body, town, sponsor, links, guide, spaceLinks });
 }
 page(
   'index.html',
@@ -204,9 +213,11 @@ page(
   <p>Im Norden Deutschlands sinkt die Sonne rund um die Sommersonnenwende selbst um Mitternacht oft nicht tief genug für eine astronomisch dunkle Nacht. Helle Planeten können trotzdem zu sehen sein.</p>
   <a href="https://aa.usno.navy.mil/faq/RST_defs">Definitionen des US Naval Observatory</a>`,
 );
+require('./build-events.cjs')({ published, catalog, now, cities, rootFor, writePage, output, base });
 fs.writeFileSync(
-  'docs/sitemap.xml',
+  path.join(output, 'sitemap.xml'),
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    pages.map((url) => '<url><loc>' + url + '</loc></url>').join('\n') +
+    pages.map((url) => '<url><loc>' + attribute(url) + '</loc></url>').join('\n') +
     '\n</urlset>\n',
 );
+if (preview) console.log(output);

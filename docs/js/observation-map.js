@@ -21,12 +21,7 @@ globalThis.ObservationMap = (() => {
     version = 0,
     refreshApp,
     adoptPlace;
-  const loadProfiles = () => {
-    const saved = Places.read('profiles', []);
-    return Array.isArray(saved) ? saved.filter((x) => Places.valid(x?.place)) : [];
-  };
-  const settings = (p) =>
-    inputs.get(P.key(p)) || loadProfiles().find((x) => P.key(x.place) === P.key(p))?.prefs;
+  const settings = (p) => inputs.get(P.key(p)) || P.settings(p);
   const lightLabel = (s) => P.names[s.group] || 'Licht unbekannt';
   function summary(s) {
     if (s.prefs.bortle) return 'Bortle ' + s.prefs.bortle + ' · eigene Einschätzung';
@@ -86,6 +81,7 @@ globalThis.ObservationMap = (() => {
     );
   }
   function sync() {
+    if (view?.row && !EventRuntime.eligible(view.e, Date.now())) close(false);
     const p = model.place;
     if (!model.site || model.site.place !== p) {
       const changed = !model.site || P.key(model.site.place) !== P.key(p);
@@ -199,6 +195,7 @@ globalThis.ObservationMap = (() => {
     previous = null,
     when = null,
   ) {
+    if (r && !EventRuntime.eligible(r.e, Date.now(), when ?? r.at)) return;
     if (view) close(false);
     version++;
     const e = previous?.e || r?.e || { target: model.body, kind: 'night' };
@@ -332,7 +329,7 @@ globalThis.ObservationMap = (() => {
     $('obsLon').value = +p.lon.toFixed(6);
     $('obsHeight').value = p.elevation;
     const sites = [
-      ...loadProfiles().map((x) => ({ ...x.place, title: '★ ' + x.place.title })),
+      ...P.saved().map((x) => ({ ...x.place, title: '★ ' + x.place.title })),
       ...model.list,
     ];
     $('obsTown').replaceChildren(
@@ -346,7 +343,7 @@ globalThis.ObservationMap = (() => {
   function save(remove = false) {
     const { place: p, site: s } = entries[selected].c;
     const k = P.key(p);
-    const rest = loadProfiles().filter((x) => P.key(x.place) !== k);
+    const rest = P.saved().filter((x) => P.key(x.place) !== k);
     if (remove) edit((prefs) => Object.assign(prefs, P.clean()));
     else
       rest.unshift({

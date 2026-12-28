@@ -2,6 +2,11 @@
 // never to the closest forecast station or an entire grid cell.
 globalThis.SiteProfile = (() => {
   const key = (p) => p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
+  function saved() {
+    const list = Places.read('profiles', []);
+    return Array.isArray(list) ? list.filter((x) => Places.valid(x?.place)) : [];
+  }
+  const settings = (place) => saved().find((item) => key(item.place) === key(place))?.prefs;
   const names = ['Sehr dunkel', 'Dunkel', 'Aufgehellt', 'Stark aufgehellt'];
   const band = (m) => (!Number.isFinite(m) ? null : m >= 21.69 ? 0 : m >= 20.49 ? 1 : m >= 18.94 ? 2 : 3);
   const manualBand = (b) => (b <= 3 ? 0 : b === 4 ? 1 : b <= 6 ? 2 : 3);
@@ -111,5 +116,5 @@ globalThis.SiteProfile = (() => {
     }
     return edge;
   }
-  return { create, key, clean, validSector, names, band, edge };
+  return { create, key, saved, settings, clean, validSector, names, band, edge };
 })();

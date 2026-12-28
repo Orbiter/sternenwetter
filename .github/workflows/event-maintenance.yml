@@ -1,0 +1,95 @@
+name: Maintain event pages
+on:
+  schedule:
+    # Each tick checks both the next transition and the 24-hour limit on the last full check.
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sternenwetter-pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: vars.EVENT_PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+      next: ${{ steps.build.outputs.next }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Read last successful check
+        run: node tools/event-release.cjs read > "$RUNNER_TEMP/previous.json"
+      - name: Build and verify when due
+        id: build
+        run: |
+          flags=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then flags+=(--due); fi
+          node tools/maintain-events.cjs --previous "$RUNNER_TEMP/previous.json" \
+            --stage "$RUNNER_TEMP/candidate" "${flags[@]}"
+      - uses: actions/upload-artifact@v7
+        if: steps.build.outputs.changed != ''
+        with:
+          name: event-report
+          path: ${{ runner.temp }}/candidate/report.json
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.build.outputs.changed == 'true'
+        with:
+          path: ${{ runner.temp }}/candidate/site
+
+  publish:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    outputs:
+      published: ${{ steps.time.outputs.published }}
+    steps:
+      - name: Reject a superseded build or a deadline crossed while waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ needs.check.outputs.next }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          node -e 'if (Date.parse(process.env.NEXT) <= Date.now()) throw Error("Rebuild after " + process.env.NEXT)'
+      - uses: actions/deploy-pages@v4
+        id: pages
+      - name: Record Pages acknowledgement time
+        id: time
+        run: echo "published=$(date -u +%FT%T.%3NZ)" >> "$GITHUB_OUTPUT"
+
+  record:
+    needs: [check, publish]
+    if: >-
+      always() && !cancelled() && needs.check.result == 'success' &&
+      (needs.publish.result == 'success' || needs.check.outputs.changed == 'false')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: event-report
+          path: ${{ runner.temp }}
+      - name: Compare public documents with the verified monthly report
+        run: node tools/check-event-release.cjs "$RUNNER_TEMP/report.json"
+      - name: Save report outside the public site
+        env:
+          PUBLISHED: ${{ needs.publish.outputs.published }}
+        run: node tools/event-release.cjs record "$RUNNER_TEMP/report.json" "$PUBLISHED"

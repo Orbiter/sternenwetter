@@ -486,7 +486,37 @@
   });
   const bundled = city(wanted, Catalog);
   setup(bundled || city('hamburg', Catalog), null, !bundled);
-  loadIndex(!bundled);
+  const stationIndex = loadIndex(!bundled);
+  // Map links address one published occurrence. The free-text search remains independent.
+  const occurrence = EventRuntime.byId(query.get('termin'));
+  function openOccurrence() {
+    const now = Date.now();
+    const event = EventData.events.find((e) => EventRuntime.publication(e) === occurrence);
+    const row = event && P.id(m.station) === wanted &&
+      EventCalendar.derive({ events: [event] }, m.place, m.e, now, { ...m, now })[0];
+    if (row?.peak && EventRuntime.eligible(event, now, row.at)) {
+      ObservationMap.open(row, null, false, false, $('eventResults'));
+    } else {
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      const link = document.createElement('a');
+      link.href = root + occurrence.path;
+      link.textContent = occurrence.title;
+      notice.append('Für diesen Termin ist hier keine Beobachtungszeit mehr verfügbar. ', link);
+      $('eventResults').prepend(notice);
+      notice.scrollIntoView({ block: 'center' });
+    }
+  }
+  if (occurrence && location.hash === '#obsPanel') {
+    if (bundled) openOccurrence();
+    else stationIndex.then(openOccurrence);
+  }
+  let phases;
+  EventRuntime.watch((now) => {
+    const next = EventRuntime.signature(now);
+    if (phases != null && phases !== next) update();
+    phases = next;
+  });
   function resume() {
     if (document.hidden) return;
     update();

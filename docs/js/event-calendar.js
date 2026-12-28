@@ -426,6 +426,7 @@ globalThis.EventCalendar = (() => {
     const rows = [];
     const zone = context?.zone ?? p.timezone;
     for (const e of catalog.events) {
+      if (globalThis.EventRuntime && !EventRuntime.eligible(e, now)) continue;
       const at = Date.parse(e.at);
       const sat = e.kind === 'satellite';
       const pass = sat || e.kind === 'iss' || e.kind === 'starlink';
@@ -599,6 +600,8 @@ globalThis.EventCalendar = (() => {
         .replace(/[\r\n]+/g, '\\n');
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sternenwetter//Himmelskalender DE//DE'];
     const parts = rows
+      .map((r) => globalThis.EventRuntime ? EventRuntime.exportWindow(r, now) : r)
+      .filter(Boolean)
       .filter((r) => r.peak && !r.blocked)
       .flatMap((r) =>
         r.segments?.length > 1
@@ -617,7 +620,7 @@ globalThis.EventCalendar = (() => {
       const { peak: v, e } = r,
         { label, info } = description(r, z);
       const uid =
-        e.id +
+        (r.uid || e.id) +
         (['starlink', 'iss', 'satellite'].includes(e.kind) ? '-' + (r.passStart ?? v.start) : '') +
         (r.part ? '-teil-' + r.part : '');
       const timed = r.recommended && !['starlink', 'mutual', 'iss', 'satellite'].includes(e.kind);
@@ -626,6 +629,7 @@ globalThis.EventCalendar = (() => {
         ? (r.weatherWindow?.end ?? Math.min(v.at + 30 * 60000, r.weather.t + H, v.end ?? Infinity))
         : (v.end ?? v.at + 30 * 60000);
       const end = Math.min(finish, r.cutoff ?? Infinity);
+      if (r.uid && end < start + 1000) continue;
       lines.push(
         'BEGIN:VEVENT',
         'UID:' + uid + '@sternenwetter',
@@ -687,18 +691,19 @@ globalThis.EventCalendar = (() => {
     generation = 0,
     pending = false,
     model,
+    phases,
     minute;
-  function exportRows(list) {
+  function download(list, zone, place) {
+    const text = ics(list, zone, place, Date.now());
+    if (!text.includes('BEGIN:VEVENT')) return false;
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(
-      new Blob([ics(list, model.zone, model.place.title, Date.now())], {
-        type: 'text/calendar;charset=utf-8',
-      }),
-    );
+    link.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
     link.download = 'sternenwetter-ereignisse.ics';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    return true;
   }
+  const exportRows = (list) => download(list, model.zone, model.place.title);
   function source(s) {
     return `<a rel="noreferrer" target="_blank" href="${esc(s.url)}">${esc(s.name)} ↗</a>`;
   }
@@ -1012,13 +1017,16 @@ globalThis.EventCalendar = (() => {
         )
         .filter(Boolean);
       const outside = EventWeather.outsideForecast(r);
+      const page = globalThis.EventPages && Object.hasOwn(EventPages, e.id) ? EventPages[e.id] : null;
+      const title = esc(titles(e));
+      const heading = page ? `<a href="${esc(model.root + page.path)}">${title}</a>` : title;
       const section =
         !inBlock && i === view.splitAt
           ? `<h3 class="planHeading">${icon('clock', 18)}Termine außerhalb der Wetterprognose</h3>`
           : '';
       return `${section}<article class="eventRow ${r.recommended ? 'possible' : r.blocked ? 'unsuitable' : outside ? 'futurePlan' : ''}">
        <div class="dateBlock"><span>${d.day}. ${month}</span> <small>${d.year}</small></div>
-       <div class="eventCopy"><h3>${esc(titles(e))}</h3>
+       <div class="eventCopy"><h3>${heading}</h3>
          <div class="eventTime">${r.blocked ? 'Nicht empfohlen · ' : flight ? (r.recommended ? '' : outside ? 'Planungszeit · Wetter noch offen · ' : 'Planungszeit · ') : r.recommended ? 'Beobachten um ' : outside ? 'Astronomische Planungszeit ' : v && !e.launched ? 'Planungszeit ' : ''}${action || when + ' · ' + esc(label)}</div>
          ${EventWeather.row(r, model, advice)}
          ${!flight && v?.start && !r.weatherHours ? `<small>${precise ? exact(v.start, z) : T.label(v.start, z)}–${precise ? exact(v.end, z) : T.label(v.end, z)} Uhr</small>` : ''}
@@ -1026,6 +1034,7 @@ globalThis.EventCalendar = (() => {
          ${ObservationMap.row(r, i)}
          ${e.kind === 'satellite' ? satView.favorite(e.norad) : ''}
          ${flight ? '' : '<p>' + esc(info) + '</p>'}
+         ${page ? `<div class="eventShare" data-page="${esc(e.id)}">${German.eventButtons()}</div>` : ''}
          <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => (s.url ? source(s) : esc(s.name))).join(' · ')}<br>${e.kind === 'satellite' ? 'Bahnepoche ' : e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? (e.kind === 'satellite' ? ' · Geladen ' : ' · Live-Abruf ') + fmt(Date.parse(e.retrieved), z) : ''}</details>
        </div>
        ${v && !r.blocked ? `<button class="square saveEvent" data-eventindex="${i}" title="Termin speichern" aria-label="${esc(titles(e))} speichern">${icon('calendar', 18)}</button>` : ''}
@@ -1055,6 +1064,7 @@ globalThis.EventCalendar = (() => {
   }
   function update(m, force = false) {
     model = m;
+    const nextPhases = EventRuntime.signature(m.now);
     if (!m.site?.hasHorizon) onlyFree = false;
     if (m.site?.group == null) lightMode = 'all';
     if (
@@ -1063,11 +1073,13 @@ globalThis.EventCalendar = (() => {
       observerSite === m.site &&
       observerReserve === m.reserve &&
       forecast === m.forecast &&
+      phases === nextPhases &&
       status === m.status &&
       minute === Math.floor(m.now / 60000)
     )
       return;
     forecast = m.forecast;
+    phases = nextPhases;
     status = m.status;
     const request = ++generation;
     pending = true;
@@ -1165,6 +1177,12 @@ globalThis.EventCalendar = (() => {
       };
       $('exportEvents').onclick = () => exportRows(exportable);
       $('eventRows').onclick = (ev) => {
+        const share = ev.target.closest('[data-share-event]');
+        if (share) {
+          const page = EventPages[share.closest('[data-page]').dataset.page];
+          German.shareEvent({ ...page, path: model.root + page.path }, share.dataset.shareEvent, model.station, model.list);
+          return;
+        }
         satView.click(ev);
         const map = ev.target.closest('[data-observe]');
         if (map) {
@@ -1226,7 +1244,8 @@ globalThis.EventCalendar = (() => {
           pending = false;
           $('eventRows').setAttribute('aria-busy', 'false');
           $('eventRows').inert = false;
-          rows = collected.sort((a, b) => a.at - b.at);
+          const now = Date.now();
+          rows = collected.filter((r) => EventRuntime.eligible(r.e, now)).sort((a, b) => a.at - b.at);
           render();
         }
         chunk();
@@ -1234,5 +1253,5 @@ globalThis.EventCalendar = (() => {
       status === 'loading' ? 750 : 0,
     );
   }
-  return { update, derive, ics, titles, description, safety };
+  return { update, derive, ics, titles, description, advice, safety, download };
 })();

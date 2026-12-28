@@ -1,0 +1,131 @@
+{
+  "events": [
+    {
+      "id": "sw-0001",
+      "slug": "sonnenfinsternis",
+      "catalogIds": [
+        "solar-2027-08-02"
+      ],
+      "previousPaths": [],
+      "path": "ereignisse/2027/08/sonnenfinsternis.html",
+      "archive": {
+        "title": "Sonnenfinsternis",
+        "at": "2027-08-02T10:06:34.636Z",
+        "sources": [
+          {
+            "key": "solar-2021",
+            "name": "NASA GSFC · Sonnenfinsternisse",
+            "url": "https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html"
+          }
+        ]
+      },
+      "windows": [
+        {
+          "startsAt": "2027-08-02T07:59:58.873Z",
+          "endsAt": "2027-08-02T10:23:14.429Z"
+        }
+      ],
+      "reviewAt": null,
+      "checkedAt": "2026-12-26T10:25:44.987Z"
+    },
+    {
+      "id": "sw-0002",
+      "seriesId": "perseiden",
+      "slug": "perseiden",
+      "catalogIds": [
+        "meteor-Perseid-2027-08-13"
+      ],
+      "previousPaths": [],
+      "path": "ereignisse/2027/08/perseiden.html",
+      "archive": {
+        "title": "Perseiden",
+        "at": "2027-08-13T08:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2027",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html"
+          }
+        ]
+      },
+      "windows": [
+        {
+          "startsAt": "2027-08-12T19:29:28.742Z",
+          "endsAt": "2027-08-13T03:16:59.395Z"
+        },
+        {
+          "startsAt": "2027-08-13T19:27:21.237Z",
+          "endsAt": "2027-08-14T03:18:36.449Z"
+        }
+      ],
+      "reviewAt": null,
+      "checkedAt": "2026-12-26T09:07:01.526Z"
+    },
+    {
+      "id": "sw-0003",
+      "seriesId": "perseiden",
+      "slug": "perseiden",
+      "catalogIds": [
+        "meteor-Perseid-2028-08-12"
+      ],
+      "previousPaths": [],
+      "path": "ereignisse/2028/08/perseiden.html",
+      "archive": {
+        "title": "Perseiden",
+        "at": "2028-08-12T14:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2028",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html"
+          }
+        ]
+      },
+      "windows": [
+        {
+          "startsAt": "2028-08-11T19:29:58.506Z",
+          "endsAt": "2028-08-12T03:16:34.045Z"
+        },
+        {
+          "startsAt": "2028-08-12T19:27:51.229Z",
+          "endsAt": "2028-08-13T03:18:11.244Z"
+        }
+      ],
+      "reviewAt": null,
+      "checkedAt": "2026-12-26T10:26:51.729Z"
+    },
+    {
+      "id": "sw-0004",
+      "slug": "apophis",
+      "catalogIds": [
+        "asteroid-99942Apophis2004MN4-2029-04-13"
+      ],
+      "previousPaths": [],
+      "path": "ereignisse/2029/04/apophis.html",
+      "archive": {
+        "title": "Erdbegegnung von (99942) Apophis",
+        "at": "2029-04-13T21:44:55.624Z",
+        "sources": [
+          {
+            "key": "asteroids",
+            "name": "NASA/JPL · Enge Asteroidenpassagen",
+            "url": "https://ssd-api.jpl.nasa.gov/cad.api?dist-max=0.005&h-max=22&date-min=2026-11-21&date-max=2101-01-01&fullname=true"
+          },
+          {
+            "key": "horizons-asteroid-99942-2029-04-13",
+            "name": "NASA/JPL Horizons · Geozentrische Ephemeriden",
+            "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%2799942%3B%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500%40399%27&START_TIME=%272029-04-12+21%3A44%27&STOP_TIME=%272029-04-14+21%3A44%27&STEP_SIZE=%272+m%27&QUANTITIES=%272%2C9%2C20%2C23%27&CSV_FORMAT=%27YES%27&ANG_FORMAT=%27DEG%27&TIME_DIGITS=%27MINUTES%27"
+          }
+        ]
+      },
+      "windows": [
+        {
+          "startsAt": "2029-04-13T18:54:00.000Z",
+          "endsAt": "2029-04-13T22:59:00.000Z"
+        }
+      ],
+      "reviewAt": null,
+      "checkedAt": "2026-12-26T10:27:19.285Z"
+    }
+  ]
+}

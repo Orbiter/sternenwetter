@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>Sternenwetter · Vorschau</title>
+<style>
+@font-face { font-family: DM; src: url(../docs/vendor/dm-sans.woff2); font-weight: 100 1000 }
+* { box-sizing: border-box }
+body { margin: 0; color: #f7f9ff; background: #070e20; font: 600 38px DM, sans-serif }
+canvas { position: absolute; inset: 0; z-index: -1 }
+main { height: 630px; padding: 64px 72px; display: flex; flex-direction: column; align-items: flex-start }
+header { display: flex; align-items: center; gap: 16px; letter-spacing: -.04em }
+time { color: #ffcf86; font-size: 41px; margin-top: auto; font-weight: 630 }
+h1 { margin: 14px 0 34px; font-size: 82px; line-height: 1.07; letter-spacing: -.05em; max-width: 720px; text-wrap: balance }
+</style>
+<canvas width="1200" height="630"></canvas>
+<main>
+<header><img width="58" height="58" src="../docs/logo.svg" alt="">Sternenwetter</header>
+<time></time>
+<h1></h1>
+</main>
+<script>
+function render({ kind, date, title, seed }) {
+  document.querySelector('time').textContent = date;
+  const heading = document.querySelector('h1');
+  heading.textContent = title;
+  for (let size = 82; (heading.scrollWidth > 720 || heading.offsetHeight > 240) && size > 35;)
+    heading.style.fontSize = --size + 'px';
+
+  const ctx = document.querySelector('canvas').getContext('2d');
+  const tau = Math.PI * 2;
+  const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+  function disc(x, y, r, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, tau);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function glow(x, y, radius, stops) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    for (const [at, color] of stops) g.addColorStop(at, color);
+    disc(x, y, radius, g);
+  }
+  function streak(x, y, dx, dy, width) {
+    const g = ctx.createLinearGradient(x, y, x + dx, y + dy);
+    g.addColorStop(0, '#fff7de');
+    g.addColorStop(.28, '#a8d7ff');
+    g.addColorStop(1, '#81a4ff00');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, y - width);
+    ctx.lineTo(x + dx, y + dy);
+    ctx.lineTo(x, y + width);
+    ctx.fill();
+    glow(x, y, width * 19, [[0, '#ffffff'], [.12, '#a3ccff80'], [1, '#558afe00']]);
+  }
+
+  glow(1000, 164, 900, [[0, '#29477b'], [.62, '#101e3d'], [1, '#070e20']]);
+  for (let i = 0; i < 1550; i++) {
+    const x = random() * 1200, y = random() * 630;
+    const r = .3 + Math.pow(random(), 6) * 1.65;
+    ctx.globalAlpha = (.22 + random() * .78) * Math.min(1, x / 780);
+    disc(x, y, r, '#ecf6ff');
+    if (r > 1.7) glow(x, y, 10, [[0, '#bad8ff9c'], [1, '#97ceff00']]);
+  }
+  ctx.globalAlpha = 1;
+  if (kind === 'solar') {
+    glow(920, 264, 419, [[0, '#ffffff'], [.41, '#ffecb8'], [.45, '#ffae52'], [.6, '#ed641f5e'], [1, '#ff761500']]);
+    disc(920, 264, 179, '#ffe8a6');
+    disc(946, 239, 177, '#070e20');
+    glow(769, 360, 92, [[0, '#fff'], [.14, '#fff5cb'], [1, '#ffb33800']]);
+  } else if (kind === 'asteroid') {
+    glow(1490, 896, 760, [[0, '#080d1a'], [.72, '#102447'], [.834, '#347cc3'], [.86, '#aeeaff'], [.865, '#e8ffff'], [.87, '#5fb3ff9c'], [1, '#659fff00']]);
+    ctx.strokeStyle = '#ffdb99';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(1180, 590, 685, 385, -.77, 3.7, 5.7);
+    ctx.stroke();
+    ctx.translate(176, 12);
+    glow(866, 189, 98, [[0, '#ffe7b9cc'], [1, '#ffaf3d00']]);
+    ctx.beginPath();
+    for (let i = 0; i < 35; i++) {
+      const a = i * tau / 35, r = .84 + random() * .16;
+      ctx.lineTo(866 + 64 * r * Math.cos(a), 189 + 48 * r * Math.sin(a));
+    }
+    ctx.closePath();
+    ctx.clip();
+    glow(902, 224, 120, [[0, '#ffe0a6'], [.58, '#937a6e'], [.88, '#282836'], [1, '#151726']]);
+    for (let i = 0; i < 350; i++)
+      disc(804 + random() * 124, 138 + random() * 102, random() * 5, random() > .5 ? '#11172731' : '#fbc58830');
+  } else {
+    glow(1090, 511, 500, [[0, '#ad609894'], [1, '#766cfd00']]);
+    for (let i = 0; i < 19; i++) {
+      const x = 440 + random() * 810, y = random() * 620;
+      if (x > 740 || y < 270) streak(x, y, 80 + random() * 190, -65 - random() * 70, .5 + random() * .9);
+    }
+    streak(756, 314, 496, -334, 3.5);
+    streak(975, 365, 320, -222, 2.4);
+    streak(516, 221, 294, -212, 1.6);
+  }
+}
+</script>
+</html>

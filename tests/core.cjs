@@ -139,16 +139,57 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   const fs = require('node:fs'),
     path = require('node:path');
   const sitemap = fs.readFileSync('docs/sitemap.xml', 'utf8');
-  for (const file of fs.readdirSync('docs', { recursive: true }).filter((f) => f.endsWith('.html'))) {
+  const expected = [];
+  const paths = fs.readdirSync('docs', { recursive: true }).filter((f) => f.endsWith('.html'));
+  const records = require('../events/published.json').events;
+  const base = fs.readFileSync('docs/index.html', 'utf8').match(/rel="canonical" href="([^"]+)"/)[1];
+  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/')).length, 18);
+  assert.ok(paths.includes('ereignisse/index.html'));
+  for (const record of records) {
+    for (const file of [record.path, ...record.previousPaths]) assert.ok(paths.includes(file), file);
+  }
+  for (const file of paths) {
     const html = fs.readFileSync('docs/' + file, 'utf8');
-    assert.ok(!html.includes('@@'));
-    assert.deepEqual(html.match(/<h1>.*?<\/h1>/g), ['<h1>Sternenwetter</h1>']);
-    const [, canonical] = html.match(/rel="canonical" href="([^"]+)"/);
-    assert.ok(sitemap.includes('<loc>' + canonical + '</loc>'));
+    assert.ok(!html.includes('@@'), file);
+    const headings = [...html.matchAll(/<h1>(.*?)<\/h1>/g)].map((m) => m[1]);
+    const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
+    assert.deepEqual([...html.matchAll(/rel="canonical" href="([^"]+)"/g)].map((m) => m[1]), [canonical], file);
+    let indexable = true;
+    if (!file.startsWith('ereignisse/')) {
+      assert.deepEqual(headings, ['Sternenwetter'], file);
+    } else {
+      assert.equal(headings.length, 1, file);
+      const state = html.match(/<body data-state="([^"]+)"/)[1];
+      indexable = ['current', 'upcoming', 'ongoing'].includes(state);
+      if (file.endsWith('/index.html')) {
+        const [, year, month] = file.split('/');
+        if (year === 'index.html') assert.equal(headings[0], 'Himmelsereignisse');
+        else if (month === 'index.html') assert.equal(headings[0], 'Himmelsereignisse ' + year);
+        else assert.equal(headings[0], T.fmt(Date.UTC(+year, +month - 1, 1), z, { month: 'long', year: 'numeric' }));
+        assert.equal(indexable, /class="entry" data-state="(upcoming|ongoing)"/.test(html), file);
+      } else if (state === 'moved') {
+        assert.deepEqual(headings, ['Termin geändert']);
+        assert.ok(records.some((p) => p.previousPaths.includes(file)), file);
+      } else {
+        const record = records.find((p) => p.path === file);
+        assert.ok(record, file);
+        const title = record.archive.title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+        assert.deepEqual(headings, [title + ' ' + file.split('/')[1]]);
+        if (indexable) assert.ok(html.includes('unavailable_after: ' + record.windows.at(-1).endsAt), file);
+      }
+    }
+    assert.equal(html.includes('content="noindex"'), !indexable, file);
+    if (indexable) expected.push(canonical);
     for (const [, link] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-      if (link.startsWith('https:') || link.startsWith('#')) continue;
-      const asset = path.join('docs', path.dirname(file), link.split('#')[0]);
-      assert.ok(fs.existsSync(asset), asset);
+      if (/^https?:/.test(link) || link.startsWith('#')) continue;
+      const asset = path.join('docs', path.dirname(file), link.split(/[?#]/)[0]);
+      assert.ok(fs.statSync(asset).isFile(), asset);
     }
   }
+  const styles = fs.readFileSync('docs/ereignisse.css', 'utf8');
+  for (const [, asset] of styles.matchAll(/url\(([^)]+)\)/g))
+    assert.ok(fs.statSync(path.join('docs', asset)).isFile(), asset);
+  const actual = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(new Set(actual).size, actual.length);
+  assert.deepEqual(actual.sort(), expected.sort());
 });

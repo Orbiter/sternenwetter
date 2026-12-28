@@ -638,19 +638,78 @@ globalThis.German = (() => {
       <label><input id="motion" type="checkbox" ${document.body.classList.contains('still') ? 'checked' : ''}> Bewegung reduzieren</label></div>`,
     );
   }
-  function share(link, manual) {
-    dialog(
-      'Himmel teilen',
-      `<p>${manual ? 'Der Link verwendet den Ort der Wetterstation. Deine Koordinaten bleiben privat.' : 'Der Link enthält Ort, Beobachtungsziel und Stunde.'}</p>
-      <input id="url" aria-label="Link" readonly value="${esc(link)}"><button id="copy">Link kopieren</button>`,
-    );
-    $('copy').onclick = async () => {
-      $('url').select();
+  function copyDialog(title, description, link, options = '') {
+    dialog(title, `<p>${esc(description)}</p>${options}
+      <input id="url" aria-label="Link" readonly value="${esc(link)}">
+      <button id="copy" aria-live="polite">Link kopieren</button>`);
+    const input = $('url'), copy = $('copy');
+    input.onclick = () => input.select();
+    copy.onclick = async () => {
+      input.select();
+      const value = input.value;
       try {
-        await navigator.clipboard.writeText(link);
-        $('copy').textContent = 'Kopiert';
+        await navigator.clipboard.writeText(value);
+        if (input.value === value) copy.textContent = 'Kopiert';
       } catch {
-        $('copy').textContent = 'Link markiert · bitte kopieren';
+        if (input.value === value) copy.textContent = 'Link markiert · bitte kopieren';
+      }
+    };
+  }
+  function share(link, manual) {
+    copyDialog('Himmel teilen', manual
+      ? 'Der Link verwendet den Ort der Wetterstation. Deine Koordinaten bleiben privat.'
+      : 'Der Link enthält Ort, Beobachtungsziel und Stunde.', link);
+  }
+  function eventButtons() {
+    return `<button type="button" data-share-event="plain">${icon('share', 17)}Teilen</button>
+      <button type="button" data-share-event="place" aria-haspopup="dialog">${icon('pin', 17)}Mit Ort teilen</button>`;
+  }
+  async function nativeShare(title, url) {
+    if (!navigator.share) return false;
+    try {
+      await navigator.share({ title, url });
+      return true;
+    } catch (error) {
+      // Dismissing the native sheet is intentional. Other failures need the copy fallback.
+      return error.name === 'AbortError';
+    }
+  }
+  async function shareEvent(page, mode, station, stations = Catalog) {
+    // Resolve from the site's canonical address, including when opened from disk.
+    const url = new URL(page.path, document.querySelector('link[rel=canonical]').href);
+    url.search = url.hash = '';
+    if (mode === 'plain') {
+      if (!await nativeShare(page.title, url.href))
+        copyDialog('Ereignis teilen', page.title + ' · Ohne Ortsangabe', url.href);
+      return;
+    }
+    const choices = new Map(stations.map((p) => [Places.id(p), p.title]));
+    if (station) choices.set(Places.id(station), station.title);
+    const options = [...choices].sort((a, b) => a[1].localeCompare(b[1], 'de'))
+      .map(([id, title]) => `<option value="${esc(id)}">${esc(title)}</option>`).join('');
+    copyDialog('Mit Ort teilen', page.title, '',
+      `<label class="shareStation">Wetterstation
+        <select id="shareStation"><option value="">Ort auswählen</option>${options}</select>
+      </label><p class="sharePrivacy">Nur die Stationskennung wird ergänzt. Deine Koordinaten bleiben privat.</p>`);
+    const select = $('shareStation'), input = $('url'), copy = $('copy');
+    if (navigator.share) copy.insertAdjacentHTML('beforebegin', '<button id="nativeShare">Teilen</button>');
+    const native = $('nativeShare');
+    select.value = station ? Places.id(station) : '';
+    select.onchange = () => {
+      const selected = choices.has(select.value);
+      if (selected) url.searchParams.set('ort', select.value);
+      input.value = selected ? url.href : '';
+      input.hidden = copy.disabled = !selected;
+      if (native) native.disabled = !selected;
+      copy.textContent = 'Link kopieren';
+    };
+    select.onchange();
+    if (native) native.onclick = async () => {
+      if (await nativeShare(page.title, input.value)) {
+        if (native.isConnected) $('dialog').close();
+      } else {
+        native.remove();
+        input.select();
       }
     };
   }
@@ -671,6 +730,8 @@ globalThis.German = (() => {
     results,
     table,
     share,
+    eventButtons,
+    shareEvent,
     importError: () => {
       $('importError').textContent =
         'Bitte wähle eine aktuelle Laufwetter-Datei für diese Station mit Ausgabezeit.';

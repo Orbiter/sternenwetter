@@ -275,7 +275,12 @@ globalThis.SkyEvents = (() => {
     const stride = detailed ? Math.min(step, 15) : step;
     choice.step = stride * 60000;
     const centers = kind === 'trail' ? [t, Date.parse(e.alternate)] : [t];
-    const radius = kind === 'trail' ? e.minutes : span * 60;
+    // Sample all reviewed meteor nights, keeping the grid anchored to the reference time.
+    const nights = kind === 'meteor' && globalThis.EventRuntime?.publication(e)?.windows;
+    const radius = nights
+      ? Math.ceil(Math.max(t - Date.parse(nights[0].startsAt), Date.parse(nights.at(-1).endsAt) - t) /
+          choice.step) * stride
+      : kind === 'trail' ? e.minutes : span * 60;
     for (const center of centers)
       for (let i = -radius; i <= radius; i += stride) {
         const at = center + i * 60000;
@@ -393,6 +398,13 @@ globalThis.SkyEvents = (() => {
   function local(e, p, sky, now, detailed = false) {
     if (e.archived || e.unverified) return { reason: 'unknown' };
     if (e.kind === 'starlink') return trains(e, p, sky, now);
+    const page = globalThis.EventRuntime?.publication(e);
+    if (!page) return geometry(e, p, sky, now, detailed);
+    const current = EventRuntime.status(page, now);
+    if (!current.canPlan || e.withdrawn) return { reason: 'unknown' };
+    return EventRuntime.constrain(geometry(e, p, sky, now, detailed), current);
+  }
+  function geometry(e, p, sky, now, detailed) {
     const store = detailed ? detailedObservers : observers;
     if (!store.has(sky)) store.set(sky, new WeakMap());
     const cache = store.get(sky),

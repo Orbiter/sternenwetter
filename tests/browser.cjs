@@ -14,6 +14,80 @@ const timeseries = Array.from({ length: 240 }, (_, i) => ({
   FF: 2,
 }));
 const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url }));
+
+// Keep sharing tests local, including when a fresh context opens an absolute production URL.
+function copyOnly() {
+  Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true, value: { writeText: async (url) => { window.copied = url; } },
+  });
+}
+async function openSharedEvent(browser, site, url) {
+  const recipient = await browser.newPage({ viewport: { width: 320, height: 760 } });
+  const errors = [];
+  recipient.on('pageerror', (err) => errors.push(err));
+  await recipient.route('**/*', (route) => {
+    const request = route.request().url();
+    if (!request.startsWith(site)) return route.abort();
+    const file = request.slice(site.length).split('?')[0];
+    return route.fulfill({ path: path.resolve('docs', file) });
+  });
+  try {
+    await recipient.addInitScript(copyOnly);
+    await recipient.goto(url);
+    assert.equal(await recipient.innerText('h1'), 'Perseiden 2028');
+    assert.equal(await recipient.getAttribute('meta[property="og:url"]', 'content'), url);
+    assert.equal(await recipient.locator('.sharedStation').count(), 0);
+    await recipient.click('[data-share-event=place]');
+    assert.ok(await recipient.isDisabled('#copy'));
+    await recipient.selectOption('#shareStation', 'berlin');
+    await recipient.click('#copy');
+    const located = await recipient.evaluate(() => window.copied);
+    assert.equal(located, url + '?ort=berlin');
+    assert.ok(await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await recipient.goto(located + '&lat=10.1234&ziel=mond&zeit=123#private');
+    assert.equal(await recipient.innerText('.sharedStation th'), 'Berlin');
+    assert.match(await recipient.getAttribute('.calendar', 'href'), /\?ort=berlin#special$/);
+    await recipient.click('[data-share-event=plain]');
+    await recipient.click('#copy');
+    assert.equal(await recipient.evaluate(() => window.copied), url);
+    await recipient.keyboard.press('Escape');
+    await recipient.evaluate(() => {
+      Object.defineProperty(navigator, 'share', {
+        configurable: true, value: async (payload) => { window.shared = payload; },
+      });
+    });
+    await recipient.click('[data-share-event=plain]');
+    const title = await recipient.getAttribute('meta[property="og:title"]', 'content');
+    assert.deepEqual(await recipient.evaluate(() => window.shared), { title, url });
+    await recipient.click('[data-share-event=place]');
+    assert.equal(await recipient.inputValue('#shareStation'), 'berlin');
+    await recipient.click('#nativeShare');
+    assert.deepEqual(await recipient.evaluate(() => window.shared), { title, url: located });
+    await recipient.evaluate(() => {
+      Object.defineProperty(navigator, 'share', {
+        configurable: true, value: async () => { throw new DOMException('Cancel', 'AbortError'); },
+      });
+    });
+    await recipient.click('[data-share-event=plain]');
+    assert.equal(await recipient.locator('dialog[open]').count(), 0);
+    await recipient.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { value: async () => { throw Error('Unavailable'); } });
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    });
+    await recipient.click('[data-share-event=plain]');
+    await recipient.click('#copy');
+    assert.match(await recipient.innerText('#copy'), /markiert/);
+    assert.ok(await recipient.locator('#url').evaluate((el) => el.selectionEnd - el.selectionStart === el.value.length));
+    await recipient.goto(url + '?ort=10.1234%2C12.4321');
+    await recipient.click('[data-share-event=place]');
+    assert.equal(await recipient.inputValue('#shareStation'), '');
+    assert.ok(await recipient.isDisabled('#copy'));
+    assert.deepEqual(errors, []);
+  } finally {
+    await recipient.context().close();
+  }
+}
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
@@ -154,6 +228,14 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await click('#share');
     assert.ok(!(await page.inputValue('#url')).includes('10.1234'));
     await click('#close');
+    await calendarReady();
+    await click('[data-pick="Apophis"]');
+    await click('#eventRows [data-share-event=place]');
+    const stationUrl = new URL(await page.inputValue('#url'));
+    assert.deepEqual([...stationUrl.searchParams.keys()], ['ort']);
+    assert.ok(Catalog.some((p) => p.url.slice(0, -5).toLowerCase() === stationUrl.searchParams.get('ort')));
+    assert.doesNotMatch(stationUrl.href, /10\.1234|12\.4321/);
+    await click('#close');
     // The local fallback is tested separately at its actual issue time below.
     await page.route('**/weather/*.js*', (route) => route.abort());
     for (const state of ['corrupt', 'offline', 'stale']) {
@@ -198,6 +280,7 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await page.fill('#eventSearch', 'Plejaden');
     await wait('#eventRows h3:has-text("Plejaden")');
     assert.equal(await page.locator('#eventRows .eventRow').count(), 1);
+    assert.equal(await page.locator('#eventRows h3 a, #eventRows .eventShare').count(), 0);
     assert.match(await read('#eventRows .dateBlock'), /Mär.*2027/s);
     await page.fill('#eventSearch', '');
     await page.selectOption('#eventYear', '');
@@ -207,6 +290,29 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     assert.equal(await page.locator('#eventRows .eventRow').count(), 1);
     assert.match(await read('#eventRows'), /Apophis.*Planungszeit.*Bahn am Himmel/s);
     assert.match(await read('#eventRows'), /außerhalb der Wetterprognose/);
+    assert.equal(await page.getAttribute('#eventRows h3 a', 'href'), '../ereignisse/2029/04/apophis.html');
+    await page.evaluate(copyOnly);
+    const site = new URL('../', await page.getAttribute('link[rel=canonical]', 'href')).href;
+    await click('#eventRows [data-share-event=place]');
+    assert.equal(await page.inputValue('#url'), site + 'ereignisse/2029/04/apophis.html?ort=berlin');
+    await click('#close');
+    await page.selectOption('#eventYear', '2028');
+    await page.fill('#eventSearch', 'Perseiden');
+    const meteor = page.locator('#eventRows article:has(h3 a[href$="/2028/08/perseiden.html"])');
+    await meteor.locator('[data-share-event=plain]').click({ timeout: 5000 });
+    await click('#copy');
+    const copied = await page.evaluate(() => window.copied);
+    assert.equal(copied, site + 'ereignisse/2028/08/perseiden.html');
+    await click('#close');
+    const local = await browser.newPage({ offline: true });
+    await local.addInitScript(copyOnly);
+    await local.goto(await meteor.locator('h3 a').evaluate((a) => a.href));
+    assert.ok(local.url().startsWith('file:'));
+    await local.click('[data-share-event=plain]');
+    await local.click('#copy');
+    assert.equal(await local.evaluate(() => window.copied), copied);
+    await local.close();
+    await openSharedEvent(browser, site, copied);
     await click('[data-pick="Halley"]');
     assert.match(await read('#eventRows'), /2061.*Halley/s);
     await click('[data-pick="Merkurtransit"]');
@@ -243,7 +349,8 @@ const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url 
     await page.selectOption('#category', 'comet');
     await wait('#eventRows .eventRow');
     await click('#eventRows details summary');
-    assert.ok((await page.locator('#eventRows a').first().getAttribute('href')).startsWith('https://'));
+    const references = await page.locator('#eventRows details[open] a').evaluateAll((links) => links.map((a) => a.href));
+    assert.ok(references.length && references.every((href) => href.startsWith('https://')));
     assert.ok(
       requests.every(
         (url) =>

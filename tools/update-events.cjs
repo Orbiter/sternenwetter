@@ -15,6 +15,9 @@ const month = (s) => 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '
 function ensure(value, message = 'Unrecognized source format') {
   if (!value) throw Error(message);
 }
+function requireResults(ok) {
+  if (!ok) throw Object.assign(Error('Update failed. Previous catalog retained.'), { code: 'NO_EVENT_DATA' });
+}
 const clean = (s) => s.replace(/<[^>]*>/g, '').trim();
 function almanac(text, year) {
   let mo = -1;
@@ -410,6 +413,8 @@ async function update() {
         .replace(/[^\w-]/g, '');
     if (!byId.has(e.id)) byId.set(e.id, { ...e, updated: iso(now) });
   }
+  // Only this run's responses can establish success. Retained events add older reports below.
+  requireResults(reports.some((r) => r.ok));
   // Preserve recent history and explicitly mark failed source refreshes.
   for (const old of previous.events) {
     if (byId.has(old.id) || Date.parse(old.at) < from) continue;
@@ -420,14 +425,18 @@ async function update() {
         if (!reports.some((r) => r.key === key)) reports.push(previous.sources.find((s) => s.key === key));
     }
   }
-  ensure(byId.size && reports.some((r) => r.ok), 'Update failed. Previous catalog retained.');
+  requireResults(byId.size);
   const result = {
     updated: iso(now),
     sources: reports,
     events: [...byId.values()].sort((a, b) => a.at.localeCompare(b.at)),
   };
+  const { recordChecks, saveRegistry } = require('./event-paths.cjs');
+  const registryFile = path.join(root, 'events/published.json');
+  const publications = recordChecks(JSON.parse(fs.readFileSync(registryFile, 'utf8')), result);
   fs.writeFileSync(file + '.tmp', JSON.stringify(result, null, 2) + '\n');
   fs.renameSync(file + '.tmp', file);
+  saveRegistry(registryFile, publications);
   console.log(result.events.length, 'events', reports.filter((r) => !r.ok).length, 'failed sources');
   return result;
 }

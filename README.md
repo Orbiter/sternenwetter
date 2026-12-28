@@ -4,7 +4,7 @@ Open [docs/index.html](docs/index.html) in a modern browser. No installation, ac
 
 ## Publish
 
-Upload **the contents of `docs/`** to any static HTTPS host. Keep the subdirectories intact. For GitHub Pages select the branch and its `/docs` folder. There are no server functions, scheduled jobs, runtime CDNs or tracking requests. The browser fetches weather from Laufwetter, live calendar data from Datastro and satellite catalogs and orbits from CelesTrak on demand. Telescopius and the spaceflight calendar are opt-in. Opening the observation map starts regional data requests. If you have a content security policy, permit connections to `https://laufwetter.de`, `https://celestrak.org`, `https://www.datastro.eu`, `https://api.telescopius.com`, `https://ll.thespacedevs.com`, `https://everydayastronaut.com`, `https://www.virtualtelescope.eu`, `https://tiles.openfreemap.org`, `https://djlorenz.github.io` and `https://elevation-tiles-prod.s3.amazonaws.com`. Allow local fonts, scripts, images and styles, including inline styles for the chart controls. Use `worker-src 'self' blob:` for the satellite and MapLibre workers. The optional AMSAT fetch buttons also require the two AMSAT origins in `connect-src` and provider support for cross-origin reads. File import works without this permission.
+Upload **the contents of `docs/`** to any static HTTPS host. Keep the subdirectories intact. For manual GitHub Pages releases select the branch and its `/docs` folder. For [automated event maintenance](#event-maintenance) use the GitHub Actions publishing source. The site has no server functions, runtime CDNs or tracking requests. The browser fetches weather from Laufwetter, live calendar data from Datastro and satellite catalogs and orbits from CelesTrak on demand. Telescopius and the spaceflight calendar are opt-in. Opening the observation map starts regional data requests. If you have a content security policy, permit connections to `https://laufwetter.de`, `https://celestrak.org`, `https://www.datastro.eu`, `https://api.telescopius.com`, `https://ll.thespacedevs.com`, `https://everydayastronaut.com`, `https://www.virtualtelescope.eu`, `https://tiles.openfreemap.org`, `https://djlorenz.github.io` and `https://elevation-tiles-prod.s3.amazonaws.com`. Allow local fonts, scripts, images and styles, including inline styles for the chart controls. Use `worker-src 'self' blob:` for the satellite and MapLibre workers. The optional AMSAT fetch buttons also require the two AMSAT origins in `connect-src` and provider support for cross-origin reads. File import works without this permission.
 
 The checked-in canonical links, share links from disk and sitemap assume **https://sternenwetter.de/**. To change the origin or mount path, run the following from the project root using Node 20 or newer. Include the trailing slash. This optional step needs no dependencies or network.
 
@@ -12,7 +12,7 @@ The checked-in canonical links, share links from disk and sitemap assume **https
 SITE_URL=https://example.org/sternenwetter/ node tools/build.cjs
 ```
 
-The generator renders the entry point, nine city pages with seasonal darkness calculations, seven target pages and a twilight guide. Edit the German static shell in `tools/template.html`, page copy in `tools/build.cjs` and interactive copy in `docs/js/de.js`. Regenerate after changing templates, city metadata or page routes. To add more city pages, extend the reviewed list in the generator. The reference year for seasonal tables is 2026.
+The generator renders the entry point, nine city pages with seasonal darkness calculations, seven target pages and a twilight guide. It also builds the [event overviews](docs/ereignisse/index.html), registered occurrences and their archive or correction notices. Edit the German static shell in `tools/template.html`, page copy in `tools/build.cjs` and interactive copy in `docs/js/de.js`. Regenerate after changing templates, city metadata or page routes. To add more city pages, extend the reviewed list in the generator. The reference year for seasonal tables is 2026.
 
 ## Live weather status
 
@@ -131,12 +131,12 @@ Run this release command from the project root with Node 20 or newer. It reads t
 
 ```sh
 node tools/update-events.cjs
-node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs
+node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs
 ```
 
 The [clickable source report](events/LINKS.md) records every concrete URL, retrieval time and result. Review failures, counts and changes to [the global catalog](events/catalog.json) before publishing the refreshed `docs/` directory. The regular `node tools/build.cjs` command only rebuilds from that catalog, so offline builds are reproducible. To change the canonical URL, set SITE_URL for the refresh command as well.
 
-The site does not run a background job. Refresh the release data near launches and again after deployment of the satellites. Check provider request limits before repeating the import. The importer issues JPL requests sequentially. A stale static release stops producing Starlink passes after the element validity window. Calendar files are snapshots, so already imported appointments cannot track later changes automatically.
+The event maintenance schedule never contacts the astronomy providers. Refresh the release data near launches and again after deployment of the satellites. Check provider request limits before repeating the import. The importer issues JPL requests sequentially. A stale static release stops producing Starlink passes after the element validity window. Calendar files are snapshots, so already imported appointments cannot track later changes automatically.
 
 The release registry has one key per static feed or query template. Edit URLs in that registry. New formats need a corresponding parser in [the main importer](tools/update-events.cjs) or [the additional adapters](tools/extra-events.cjs) and tests. Annual sources cover the current year through three years ahead, with up to 35 days of recent history. The [long-range importer](tools/long-events.cjs) runs on every release and extends specific categories through 2100, with selected returns and transits through 2126. These are selection limits. Launch schedules, annual phenomena and new discoveries cannot be projected that far. Availability varies by provider. Stable IDs merge duplicate event records and launch revisions. Failed source checks are recorded, and retained unverified events cannot supply local recommendations. A complete failure leaves the prior catalog intact. Current data only goes to the static host on the next publication.
 
@@ -155,7 +155,120 @@ Each record has an ID, kind, UTC reference date or instant, source keys and upda
 - **Exceptional full moons** use [NASA’s UTC phase archive](https://eclipse.gsfc.nasa.gov/phase/phases2001.html). Astronomy Engine computes the distance for each full moon. Only the nearest and farthest of each year and the second full moon in a UTC month are selected.
 - **Meteor showers and possible outbursts** use the annual almanacs and [IMO 2027, Table 5 and pages 3 and 17](https://www.imo.net/files/meteor-shower/cal2027.pdf). For 24 additional visual streams, solve for the approximate J2000 solar longitude each year and use the listed radiant. Dates in subsequent years are planning estimates. A digest check on the downloaded reference prevents silently applying a changed table. When updating this reference, review the numerical parameters and one-off predictions before updating the digest. The two 2027 dust-trail candidates are never repeated in later years. Their local samples are restricted to ±90 minutes for 252P/LINEAR and ±30 minutes for the Leonid trail around either published model time. All meteor observations require darkness and account for radiant height and moonlight.
 
+### Reserved event addresses
+
+The [publication registry](events/published.json) reserves paths relative to `docs/`. Each occurrence has a permanent `id`. Recurrences such as the two Perseid years share a `seriesId` and have different IDs. The first entry in `catalogIds` is the current binding. Earlier IDs and `previousPaths` stay reserved. The archive keeps the title, reference date or instant and source links independently of the rolling catalog.
+
+Run `node tools/event-paths.cjs` to list the reservations and their current status. The regular build also reports unresolved entries while they are still relevant. Both operations leave the registry unchanged. Check a replacement against its sources and observation windows before applying it.
+
+To register an event or confirm a correction, save a JSON array of changes and run `node tools/event-paths.cjs --apply changes.json`. This example rechecks the existing 2027 Perseids reservation.
+
+```json
+[
+  { "id": "sw-0002", "catalogId": "meteor-Perseid-2027-08-13", "seriesId": "perseiden", "slug": "perseiden", "title": "Perseiden" }
+]
+```
+
+For a new occurrence use a new permanent ID, catalog ID, title and lowercase slug. The series ID is optional. For a corrected occurrence supply its existing permanent ID and the confirmed catalog ID. A change of catalog ID or reference time clears the old observation windows. Supply the reviewed `windows` array with the change to enable planning. The [pilot data](events/pilot-windows.json) shows the format. A correction within a Berlin calendar month keeps the path. A move to another month reserves the old address for a dated `noindex` notice linking directly to the new page.
+
+### Static event previews
+
+Run `node tools/build.cjs` to regenerate the site and sitemap in `docs/` with the current time. The [event generator](tools/build-events.cjs) renders the [event template](tools/event-template.html) from local data. The [August 2027 overview](docs/ereignisse/2027/08/index.html) links to the eclipse and Perseids. Local links include `index.html` for opening from disk. Canonical overview URLs end in a slash. A night crossing a Berlin month boundary appears in both months with the same detail URL.
+
+Each command below prints the path to a separate temporary site. Open `ereignisse/2027/08/index.html` in that directory. The previews leave `docs/`, the source report and registry unchanged. The optional `SITE_URL` controls the origin and mount path as for a release.
+
+```sh
+node tools/build.cjs --preview
+node tools/build.cjs --at 2027-08-02T10:23:14.428Z
+node tools/build.cjs --at 2027-08-02T10:23:14.429Z
+SITE_URL=https://example.org/sternenwetter/ node tools/build.cjs --at 2027-08-14T03:18:36.449Z
+```
+
+The two eclipse previews straddle the last contact by one millisecond. The eclipse moves into the archive and drops out of the sitemap. August stays listed until the final Perseids dawn in the last preview. Archive links lead to the next confirmed occurrence of that series when one exists, otherwise to the calendar.
+
+Active detail pages carry `unavailable_after` with the end of the last window. Archived, moved and unconfirmed pages and overviews with no open confirmed occurrences carry `noindex` and stay out of the sitemap. Open tabs update at the stored deadlines. The HTML, sitemap and social metadata on the host still require a rebuild and publication at each transition.
+
+### Event maintenance
+
+The [pilot release](events/PILOTS.md) covers four public addresses under `/ereignisse/YYYY/MM/`. The [event index](https://sternenwetter.de/ereignisse/) groups them by year and month.
+
+| Occurrence | Permanent link |
+| --- | --- |
+| Solar eclipse, 2 August 2027 | [2027/08/sonnenfinsternis.html](https://sternenwetter.de/ereignisse/2027/08/sonnenfinsternis.html) |
+| Perseids, August 2027 | [2027/08/perseiden.html](https://sternenwetter.de/ereignisse/2027/08/perseiden.html) |
+| Perseids, August 2028 | [2028/08/perseiden.html](https://sternenwetter.de/ereignisse/2028/08/perseiden.html) |
+| Apophis, 13 April 2029 | [2029/04/apophis.html](https://sternenwetter.de/ereignisse/2029/04/apophis.html) |
+
+Run the [maintenance check](tools/maintain-events.cjs) from the project root. With no arguments it prints a JSON report, builds and [checks the whole site](tools/verify-site.cjs) offline and removes the temporary output. Use a fresh directory for `--stage`. Only `site/` is public. The sibling `report.json` stays outside the web root.
+
+```sh
+node tools/maintain-events.cjs
+node tools/maintain-events.cjs --at 2027-08-02T10:23:14.429Z
+work=$(mktemp -d)
+node tools/maintain-events.cjs --stage "$work/candidate"
+node tools/maintain-events.cjs --previous "$work/candidate/report.json" --at 2027-08-15T00:00:00Z
+```
+
+`months` lists open, moved, unconfirmed and archived addresses by Berlin calendar month. A moved address points to its current destination. `nextChangeAt` gives the earliest UTC transition. `missedChangeAt` identifies a deadline that passed since the previous report. The check goes straight to the state at the current clock. `overdueReviews` lists outstanding source checks. A preview cannot set `lastPublishedAt` or use a simulated clock to stage a release.
+
+The optional local command `node tools/maintain-events.cjs --refresh` runs the [importer](tools/update-events.cjs) once before checking. A successful import updates `events/catalog.json` and `events/published.json`. Review the changes, run `node tools/build.cjs` to refresh the local copy and source report, and include the reviewed inputs in the next release. If all feeds fail, the maintenance command logs the outage and continues from the saved inputs. It can still retire pages and suspend overdue reviews. A corrupt or missing input stops the build.
+
+**GitHub Pages activation** is part of the pilot release. The [workflow](.github/workflows/event-maintenance.yml) is gated by the repository variable `EVENT_PAGES_ENABLED`. Select [GitHub Actions as the Pages source](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), allow the `github-pages` environment to deploy from `main` and allow the recording job to write the `event-releases` branch. Set the variable to `true` and run **Maintain event pages** on `main`. The workflow uses the canonical `https://sternenwetter.de/` by default.
+
+- Pushes to `main` and manual runs check the entire site. Every ten minutes the schedule checks for a new revision, a due transition or 24 hours since the last successful check. [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed or dropped. A pending deadline stays due. Open browsers still enforce the recorded deadlines locally.
+- The check validates registered links, page states, robots directives, social cards, local assets, scripts and sitemap entries together. It retries a rejected build once in an empty directory and reports broken paths. Only a changed, verified site goes to Pages as a single artifact. A failed build or deployment leaves the previous report in place for the next run.
+- The [HTTP check](tools/check-event-release.cjs) compares the delivered pages, event directory, preview cards and sitemap with the exact files validated against the monthly report. This runs on the initial deployment, at each transition and on daily checks. The first pilot transition is the start of the eclipse on 2 August 2027 at 07:59:58.873 UTC. At 10:23:14.429 UTC the eclipse enters the archive and August stays listed for the Perseids.
+- The [recording job](tools/event-release.cjs) saves `report.json` on `event-releases` after a successful deployment or an unchanged check. `checkedAt` records the check, while `lastPublishedAt` and `publishedRevision` track the last Pages acknowledgement. The first run has no previous publication. A failed recording job after deployment requires checking the Pages result before rerunning. The next check may repeat that upload.
+- For recovery, fix the reported paths or restore the affected program files from a known good revision on top of current `main`. Keep the latest `events/`, dated JPEGs and `event-releases` history. Rebuild with the current clock. Use `node tools/event-release.cjs read > "$work/previous.json"` and `node tools/maintain-events.cjs --previous "$work/previous.json"` to check against the remote report. Missing or reassigned shared paths block the release. Publish the repair through the same workflow. Restoring old generated HTML would bring expired recommendations back.
+
+To repeat the live checks, read the latest [release report](https://github.com/Orbiter/sternenwetter/blob/event-releases/report.json) from the Git remote. The browser test copies the 2028 Perseids link with Berlin, then copies the plain address. Both open in fresh sessions. The test captures the copy requests without modifying your clipboard.
+
+```sh
+work=$(mktemp -d)
+node tools/event-release.cjs read > "$work/previous.json"
+node tools/check-event-release.cjs "$work/previous.json"
+node tests/released-events.cjs https://sternenwetter.de/
+```
+
+If a check fails after deployment, inspect the named URLs and the latest run of **Maintain event pages**. Its `event-report` artifact contains the expected checksums. The workflow retries propagation delays before failing. An unsuccessful check leaves the previous report on `event-releases`. Check that the source revision is current before retrying. Set `EVENT_PAGES_ENABLED` to `false` to pause automated publication while investigating.
+
+### Sharing event pages
+
+The [calendar](docs/js/event-calendar.js) links the headings of registered events to their dated documents. The build generates the [paths, titles and status inputs](docs/js/event-pages.js) from the current catalog ID for each occurrence. Entries without a page keep their existing controls. The main **Link teilen** button still shares the selected station, sky target and hour.
+
+On a calendar entry or a [detail page](docs/ereignisse/2028/08/perseiden.html), **Teilen** uses the canonical web address, even from a downloaded site. **Mit Ort teilen** adds just the selected station key, for example `?ort=berlin`. The calendar preselects the current weather station, including for manual coordinates. The detail page accepts known station keys, highlights a matching comparison row and passes the station to the calendar. No coordinates, calendar filters, observation time or browser fragment are copied. Devices without native sharing get a copy dialog. If clipboard access fails, the link stays selected for manual copying.
+
+The HTML contains the dated title, description, canonical URL and Open Graph tags without JavaScript. The four 1200 × 630 JPEG cards live next to their event pages. Their filenames depend on the Berlin date and the title. Routine offline builds and archive transitions reuse these files.
+
+After adding an occurrence, moving it, or changing the date or title, run the following in the Playwright and Chrome environment used for [browser checks](#verification). The [card renderer](tools/event-cards.cjs) uses a local [template](tools/event-card.html), logo and font. The normal build remains dependency-free.
+
+```sh
+node tools/event-cards.cjs
+node tools/build.cjs
+node --test tests/build-events.cjs
+```
+
+Include the generated JPEGs in the release. A missing matching card produces a build warning and leaves the image tags out until the card is rendered. The event page and its archive still build with the corrected date.
+
+### Local event planning
+
+On a confirmed [event page](docs/ereignisse/2027/08/perseiden.html), choose a station under **Deine Beobachtung**. A shared `?ort=` key takes priority, followed by the saved city and Hamburg. If a shared station is missing from the bundled list, the page tries the live directory and requests a new selection if necessary. Saved horizon settings apply only at the same location.
+
+The [planner](docs/js/event-plan.js) uses the calendar’s local geometry, weather ranking and hourly display. It checks station weather within 14 days of the next window and can use a fresh saved or bundled forecast. Times beyond forecast coverage are astronomical planning times. A blocked weather rating prevents export. **Beobachtungskarte** opens the existing map for that occurrence and station, for example `index.html?ort=berlin&termin=sw-0003#obsPanel`. This opens the 2028 Perseids. The free-text search `?ereignis=Perseiden` continues to find multiple years. The ICS file uses the permanent occurrence ID and stays within the selected observing interval.
+
+The [browser checks](docs/js/event-runtime.js) use the publication snapshot at page load, on return to a tab, at the next transition and just before export. Completed nights, closed events and overdue reviews lose their recommendations. Late weather responses cannot restore a previous station or a retired plan. Overviews regroup the entries and archive links follow only confirmed, open occurrences. The browser can apply deadlines it already knows. New dates, corrected sources and additional occurrences require an updated release.
+
+Run `node tests/event-pages.cjs` with the browser test environment to simulate the transitions without changing the published files. The test uses a temporary subpath, fixture forecasts, a controlled clock, keyboard navigation, a fresh map visit and a local file download. It also checks the dated HTML with scripts disabled.
+
+### Observation windows and source checks
+
+The [shared status function](docs/js/event-status.js) uses a snapshot from [the registry tool](tools/event-paths.cjs) and an explicit time in Unix milliseconds. Each UTC interval includes `startsAt` and excludes `endsAt`. An event is `upcoming` before the next interval, including between Perseid nights, and `ongoing` inside one. The final end always takes precedence and produces `archived`, even if the importer has dropped the event. Missing, ambiguous, changed, withdrawn or unverified entries are `unconfirmed` until resolved or expired. Both blocked states return no planning or export times. Local visibility and weather rules still apply to eligible times.
+
+The release importer records `checkedAt` from the oldest successful check among all required sources. A partial failure preserves the previous successful timestamp for affected events. A total failure preserves both files. To request a one-time recheck, supply `reviewAt` as a UTC timestamp in the change file. At that instant planning pauses until all required sources have succeeded at or after the deadline. A successful import clears the satisfied deadline. A static rebuild never advances a check or clears a deadline. The four pilots have no fixed review deadline. Set `withdrawn` to `true` to suspend a reservation independently of source availability.
+
 ### Reference checks
+
+The [four pilot event pages](events/PILOTS.md) have reviewed observation windows for the 180 bundled locations. Run `node --test tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs` to check the [UTC intervals](events/pilot-windows.json), reservations, status transitions, import recovery and static previews offline.
 
 The 2026-12-26 release checked 213 URLs from 23 source definitions. There are 1,055 global records including recent history. All 584 previous entries remain. The 471 additions comprise 51 asteroid approaches, 19 comet events, 65 planetary encounters, 15 transits and 321 eclipses. At 09:10 UTC on 26 December, a comparison using just the astronomical criteria found 525 local times in Hamburg, 565 in Munich and 563 in Vienna. Weather limits reduce these counts. The source report distinguishes input records from events surviving the filters. The browser computes in small batches and reuses local results until a candidate expires or the observer changes.
 
@@ -165,16 +278,18 @@ The local calculation for 2P/Encke over Hamburg on 2027-01-17 at 17:00 UTC yield
 
 ## Verification
 
-Run the deterministic unit, fixture and static link checks with `node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs`. For browser checks, use an existing environment with Playwright and Google Chrome. Serve `docs/` with any static file preview, for example `python3 -m http.server 8473 --bind 127.0.0.1 --directory docs`. No development server is included in this project.
+Run the deterministic unit, fixture and static link checks with `node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs tests/event-maintenance.cjs`. For browser checks, use an existing environment with Playwright and Google Chrome. Serve `docs/` with any static file preview, for example `python3 -m http.server 8473 --bind 127.0.0.1 --directory docs`. No development server is included in this project.
 
 ```sh
 node tests/browser.cjs http://127.0.0.1:8473/
+node tests/event-pages.cjs
 node tests/mobile.cjs http://127.0.0.1:8473/
 BROWSER=firefox node tests/mobile.cjs http://127.0.0.1:8473/
 node tests/calendar-weather.cjs
 node tests/targets.cjs
 node tests/satellites-browser.cjs
 node tests/spaceflight.cjs
+node tests/live-events.cjs
 node tests/observation-browser.cjs
 BROWSER=firefox node tests/observation-browser.cjs
 BROWSER=firefox node tests/calendar-weather.cjs
@@ -182,7 +297,7 @@ node tests/cors.cjs http://127.0.0.1:8473/
 uv run --with ephem==4.2.1 python tests/reference.py
 ```
 
-The core and event tests passed. Chrome with Playwright 1.62.1 passed browser tests with a fixed clock, a different device timezone, intercepted fixture responses, cache expiry on resume, rapid city switches, corrupt data, denied geolocation, network failure, calendar export, sharing, favourites, keyboard controls, red full-screen mode, sponsor links and offline file access. The browser regression suite intercepts external requests. The calendar weather test uses a fixed Berlin forecast with all three ratings. It checks the touch chart, strict sky filter, local times, blocked exports and the long-range Apophis entry in Chrome and Firefox. The live calendar test (`node tests/live-events.cjs`) uses provider fixtures and an intercepted test key to cover merging, filtering, failed authentication and disconnection. Real Datastro requests were also checked in Chrome and Firefox. An authenticated Telescopius browser session has not been tested. All 18 pages loaded. Layout checks covered 320, 390, 768, 1024 and 1440 px, and the print preview fit one A4 page. The additional touch checks use Playwright with Chrome and Firefox, including a long town name, rotation while the map is expanded, the map explanation, hour selection and calendar shortcuts. The horizontal swipe check uses Chrome's touch input protocol. Set FIREFOX_PATH to override the bundled Playwright Firefox path. Physical devices and Safari have not been tested.
+The core and event tests passed. Chrome with Playwright 1.62.1 passed browser tests with a fixed clock, a different device timezone, intercepted fixture responses, cache expiry on resume, rapid city switches, corrupt data, denied geolocation, network failure, calendar export, sharing, favourites, keyboard controls, red full-screen mode, sponsor links and offline file access. The browser regression suite intercepts external requests. The calendar weather test uses a fixed Berlin forecast with all three ratings. It checks the touch chart, strict sky filter, local times, blocked exports and the long-range Apophis entry in Chrome and Firefox. The live calendar test (`node tests/live-events.cjs`) uses provider fixtures and an intercepted test key to cover merging, filtering, failed authentication and disconnection. Real Datastro requests were also checked in Chrome and Firefox. An authenticated Telescopius browser session has not been tested. All 18 original pages loaded. Chrome also loaded the 11 static event pages and overviews with JavaScript disabled from disk and at an HTTP subpath. Checks covered widths from 320 to 1440 px. Layout checks covered 320, 390, 768, 1024 and 1440 px, and the print preview fit one A4 page. The additional touch checks use Playwright with Chrome and Firefox, including a long town name, rotation while the map is expanded, the map explanation, hour selection and calendar shortcuts. The horizontal swipe check uses Chrome's touch input protocol. Set FIREFOX_PATH to override the bundled Playwright Firefox path. Physical devices and Safari have not been tested.
 
 ### Independent astronomy check
 

@@ -8,7 +8,9 @@ const git = (args, input) => execFileSync('git', args, { input, encoding: 'utf8'
 
 function latest() {
   if (!git(['ls-remote', '--refs', 'origin', ref])) return { report: null };
-  git(['fetch', '--quiet', '--no-tags', '--depth=1', 'origin', ref]);
+  // Keep the disposable Actions checkout small without turning a full local clone into a shallow one.
+  const depth = git(['rev-parse', '--is-shallow-repository']) === 'true' ? ['--depth=1'] : [];
+  git(['fetch', '--quiet', '--no-tags', ...depth, 'origin', ref]);
   const head = git(['rev-parse', 'FETCH_HEAD']);
   const report = JSON.parse(git(['show', head + ':report.json']));
   if (!Number.isFinite(utc(report?.lastPublishedAt)) || !report.digest || !report.owners)

@@ -2,7 +2,7 @@
 
 [Zum Konzept](Ereignisse.md) · [Bestehender Kalender](../docs/index.html#special) · [Veröffentlichung der Website](../README.md#publish)
 
-**Stand vom 28. Dezember 2026.** Die vier Pilotseiten und die [automatische Pflege](../README.md#event-maintenance) haben die lokalen Freigabetests bestanden. Der [Vergleich mit der veröffentlichten Website](../tools/check-event-release.cjs) gehört zu jedem Fristwechsel.
+**Stand vom 28. Dezember 2026.** Die vier [Pilotseiten](https://sternenwetter.de/ereignisse/) sind veröffentlicht und die [automatische Pflege](../README.md#event-maintenance) ist aktiv. Der erste echte Fristwechsel steht am 2. August 2027 an.
 
 | Etappe | Schritte | Ergebnis |
 | --- | --- | --- |
@@ -105,10 +105,12 @@ Mit der früheren HTML-Vorlage und dem aktuellen Verzeichnis entstand nach dem l
 | Quelle bestätigt den Termin erneut | Derselbe Pfad wird wieder aktiv, sofern das Ende noch aussteht |
 
 - [x] Die [bestehenden Tests](../README.md#verification) und die neuen Prüfungen ausführen. Die Pfade, den Wartungslauf und das Vorgehen bei Fehlern in der README dokumentieren.
-- [ ] Die vier Seiten veröffentlichen. Anschließend die ausgelieferten HTML-Dateien, die Sitemap und einen kopierten Link mit und ohne Ort prüfen.
+- [x] Die vier Seiten veröffentlichen. Anschließend die ausgelieferten HTML-Dateien, die Sitemap und einen kopierten Link mit und ohne Ort prüfen.
 - [ ] Beim ersten echten Fristwechsel den Monatsbericht mit der veröffentlichten Website vergleichen. Der [Zeitplan](../.github/workflows/event-maintenance.yml) führt diesen Vergleich nach der Auslieferung automatisch aus.
 
 **Freigabeprobe am 28. Dezember 2026** · Die [Vorschautests](../tests/build-events.cjs) und die [Wartungsfälle](../tests/event-maintenance.cjs) prüfen alle fünf Fälle. Im simulierten August 2027 blieben nach dem Ende der Finsternis 28 Adressen in der Sitemap. Nach der zweiten Perseidennacht waren es 25. Die [Probe mit kopierten Links](../tests/released-events.cjs) öffnet die Ausgabe 2028 mit und ohne Berlin in getrennten Sitzungen.
+
+**Veröffentlicht am 28. Dezember 2026 um 21:03 UTC** · Der [erste Veröffentlichungslauf](https://github.com/Orbiter/sternenwetter/actions/runs/52384908970) bestätigte alle 35 geprüften Dateien. Die 29 HTML-Seiten, die vier Vorschaubilder, die Zuordnung der Kalenderlinks und die [Sitemap](https://sternenwetter.de/sitemap.xml) stimmten mit der geprüften Ausgabe überein. Im [Monatsbericht](https://github.com/Orbiter/sternenwetter/blob/event-releases/report.json) waren zwei Termine im August 2027, einer im August 2028 und einer im April 2029 offen. Die kopierten Links [ohne Ort](https://sternenwetter.de/ereignisse/2028/08/perseiden.html) und [mit Berlin](https://sternenwetter.de/ereignisse/2028/08/perseiden.html?ort=berlin) öffneten dieselbe Seite. Nur die zweite Adresse markierte Berlin.
 
 Der erste echte Wechsel ist der Beginn der Finsternis am 2. August 2027 um 07:59:58,873 UTC. Die Augustübersicht muss weiterhin zwei offene Termine zeigen. Erst am Ende um 10:23:14,429 UTC wechselt die Finsternis ins Archiv. [Anleitung zur öffentlichen Prüfung](../README.md#event-maintenance)
 

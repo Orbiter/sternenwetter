@@ -1,6 +1,6 @@
 # Sternenwetter · Teilbare Ereignisse nach Jahr und Monat
 
-**Konzept vom 28. Dezember 2026 · [Lokale Vorschau](../docs/ereignisse/index.html) für vier Termine verfügbar**
+**Stand vom 28. Dezember 2026 · [Vier Termine veröffentlicht](https://sternenwetter.de/ereignisse/)**
 
 [Schritt für Schritt zur ersten Veröffentlichung](Ereignisse-Implementierungsplan.md)
 
@@ -62,7 +62,7 @@ Der [Import](../tools/update-events.cjs) berücksichtigt bis zu 35 Tage Vergange
 
 Der [Wartungslauf](../tools/maintain-events.cjs) baut die Website aus dem gespeicherten Katalog. Sein Monatsbericht enthält die offenen, verschobenen, unbestätigten und archivierten Seiten, die nächste Frist und die überfälligen Quellenprüfungen. Auch bei einem vollständigen Quellenausfall kann er Seiten archivieren. Der letzte erfolgreiche Quellenstand bleibt dabei erhalten.
 
-Nach der Freigabe prüft der [Zeitplan für GitHub Pages](../.github/workflows/event-maintenance.yml) alle zehn Minuten, ob eine Frist erreicht oder die tägliche Nachprüfung fällig ist. Bei einer Verspätung zählt die aktuelle Uhrzeit. Der [Bericht](../README.md#event-maintenance) unterscheidet den letzten Prüflauf von der letzten erfolgreichen Veröffentlichung. Nur eine vollständig geprüfte, geänderte Ausgabe geht an den Host. Bei einer Wiederherstellung bleiben die aktuellen Reservierungen und alle früheren Pfade erhalten.
+Der [Zeitplan für GitHub Pages](../.github/workflows/event-maintenance.yml) prüft alle zehn Minuten, ob eine Frist erreicht oder die tägliche Nachprüfung fällig ist. Bei einer Verspätung zählt die aktuelle Uhrzeit. Der [Bericht](../README.md#event-maintenance) unterscheidet den letzten Prüflauf von der letzten erfolgreichen Veröffentlichung. Nur eine vollständig geprüfte, geänderte Ausgabe geht an den Host. Bei einer Wiederherstellung bleiben die aktuellen Reservierungen und alle früheren Pfade erhalten.
 
 - **Im Browser** prüft die Seite beim Öffnen, bei Rückkehr zum Tab und am Fristwechsel erneut die Uhrzeit. Eine ältere Kopie kann so überholte Aktionen ausblenden. Ohne JavaScript bleiben die datierten Grundinformationen lesbar.
 - **Für Suchmaschinen** enthält eine aktive Seite mit festem Ende bereits bei Veröffentlichung Googles [`unavailable_after`](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag#unavailable-after) mit dem Ablaufzeitpunkt. Beim Archivieren schreibt der Build [`noindex`](https://developers.google.com/search/docs/crawling-indexing/block-indexing) direkt ins HTML. Die Seite bleibt für Crawler erreichbar. Das Entfernen aus der [Sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) allein genügt nicht. Bis Suchmaschinen Änderungen übernehmen, kann Zeit vergehen.

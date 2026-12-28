@@ -130,6 +130,7 @@ test('a late check catches up offline, a failed publication stays due and identi
   assert.equal(daily.checkedAt, next.report.checkedAt);
   assert.match(store('retry', secondTime, false).stderr, /Outdated report/);
   assert.equal(git('branch', '--show-current'), 'main');
+  assert.equal(git('rev-parse', '--is-shallow-repository'), 'false');
   assert.equal(git('ls-tree', '--name-only', 'FETCH_HEAD'), 'report.json');
 });
 

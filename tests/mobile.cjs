@@ -136,7 +136,8 @@ const gecko = process.env.BROWSER === 'firefox';
     await tap('a[href="#eventResults"]');
     assert.ok((await page.locator('#eventResults').boundingBox()).y < 20);
     await tap('#eventResults a[href="#special"]');
-    assert.ok((await page.locator('#eventSidebar').boundingBox()).y < 32);
+    assert.ok((await page.locator('#special > .calendarHeading').boundingBox()).y < 32);
+    assert.equal(await page.locator('#eventSidebar #eventTitle').count(), 0);
     await tap('#clearObservation');
     assert.equal(await text('#azReadout'), 'Alle Richtungen');
     assert.equal(await text('#timeReadout'), '12:00 – 12:00⁺¹');
@@ -160,8 +161,10 @@ const gecko = process.env.BROWSER === 'firefox';
           .map((e) => e.id || e.className || e.tagName),
       );
       assert.deepEqual(overflow, [], String(width));
+      const title = await page.locator('#eventTitle').boundingBox();
       const side = await page.locator('#eventSidebar').boundingBox();
       const results = await page.locator('#eventResults').boundingBox();
+      assert.ok(title.y + title.height <= Math.min(side.y, results.y), 'calendar heading above both columns at ' + width);
       if (width > 760) assert.ok(side.x + side.width < results.x);
       else assert.ok(side.y + side.height < results.y);
     }

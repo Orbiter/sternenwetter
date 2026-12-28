@@ -90,6 +90,7 @@ const modules = [
   'event-pages',
   'event-status',
   'event-runtime',
+  'event-links',
   'sky-events',
   'iss',
   'satellite-sources',
@@ -152,6 +153,7 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
     .join('\n');
   const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
     <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
+    <a href="${root}objekte/iss.html#special">ISS-Überflüge</a>
     <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>
     <a href="${root}wissen/perseiden.html">Perseiden beobachten</a>
     <a href="${root}ereignisse/index.html">Himmelsereignisse nach Monat</a>`;
@@ -205,6 +207,14 @@ for (const b of bodies) {
     German.slug(b),
   );
 }
+page(
+  'objekte/iss.html',
+  'ISS-Überflüge am eigenen Standort',
+  'Wann ist die Internationale Raumstation zu sehen? Prüfe ihre Flugbahn, Blickrichtung und Höhe für deinen Ort.',
+  `<h2>Die ISS am Himmel erkennen</h2>
+  <p>Die Raumstation zieht als heller, gleichmäßig wandernder Punkt über den Himmel. Sie leuchtet im Sonnenlicht und kann mitten im Überflug im Erdschatten verschwinden.</p>
+  <p>Wähle im <a href="#special">ISS-Kalender</a> deinen Ort. Die App berechnet mit JavaScript die Überflüge ab 10° Höhe bei einem Sonnenstand von höchstens −6°. Kurz vor der Beobachtung lohnt sich eine erneute Prüfung der Bahndaten und des Wetters.</p>`,
+);
 page(
   guideURL,
   'Astronomische Dämmerung',

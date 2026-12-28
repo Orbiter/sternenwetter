@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Satelliten · Interaktiver Entwurf · Sternenwetter</title>
+    <style>
+      @font-face {
+        font-family: DM;
+        src: url(../docs/vendor/dm-sans.woff2) format('woff2');
+        font-weight: 100 1000;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: dark;
+        --text: #f2f6ff;
+        --muted: #a9bdd5;
+        --line: #283d59;
+        --panel: #101d31;
+        --gold: #ffcf86;
+        --mint: #87e2c6;
+        --sky: #a6cafe;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        background: radial-gradient(ellipse at 70% 0%, #152941, transparent 58%), #080f1c;
+        font:
+          16px/1.48 DM,
+          system-ui,
+          sans-serif;
+        min-height: 100vh;
+      }
+      main {
+        max-width: 1180px;
+        width: 94%;
+        margin: 0 auto;
+        padding: 24px 0 56px;
+      }
+      header,
+      .head,
+      .title,
+      .between,
+      .tabbar,
+      .line,
+      .chips {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header,
+      .head,
+      .between,
+      .title {
+        justify-content: space-between;
+      }
+      header {
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      header strong {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 21px;
+        letter-spacing: -0.7px;
+      }
+      header img {
+        width: 26px;
+      }
+      header span {
+        font-size: 14px;
+        color: var(--gold);
+        background: #ffcf860c;
+        border: 1px solid #ffcf863d;
+        border-radius: 10px;
+        padding: 7px 12px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(29px, 4vw, 42px);
+        letter-spacing: -0.05em;
+        line-height: 1.08;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.03em;
+      }
+      h3 {
+        font-size: 19px;
+        letter-spacing: -0.02em;
+      }
+      small,
+      .small {
+        display: block;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .title {
+        margin: 27px 0;
+      }
+      .title small {
+        margin-top: 7px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        accent-color: var(--gold);
+      }
+      input[type='search'],
+      select,
+      button {
+        background: #15263e;
+        border: 1px solid #324763;
+        border-radius: 10px;
+        min-height: 44px;
+        padding: 9px 12px;
+        max-width: 100%;
+      }
+      button,
+      select,
+      label,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        font-size: 14px;
+        font-weight: 650;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--gold);
+      }
+      :focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      button[aria-pressed='true'] {
+        color: var(--gold);
+        background: #ffce8010;
+        border-color: #946f42;
+      }
+      .tabbar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 4px;
+        background: #07101f;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+      }
+      .tabbar button {
+        font-size: 16px;
+        padding-inline: 22px;
+        background: none;
+        border-color: transparent;
+      }
+      .tabbar button[aria-pressed='true'] {
+        background: #233854;
+        color: #fff;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 270px 1fr;
+        gap: 25px;
+        align-items: start;
+      }
+      aside,
+      article,
+      .group {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      aside {
+        padding: 17px;
+        display: grid;
+        gap: 18px;
+        position: sticky;
+        top: 14px;
+      }
+      aside .field {
+        display: grid;
+        gap: 7px;
+        min-width: 0;
+      }
+      aside strong,
+      .label {
+        font-weight: 650;
+        font-size: 14px;
+      }
+      aside button {
+        text-align: left;
+      }
+      aside input[type='search'],
+      aside select {
+        min-width: 0;
+        width: 100%;
+        background: #0b1525;
+      }
+      aside .reset {
+        border: 0;
+        padding: 0;
+        min-height: 32px;
+        text-align: center;
+        background: none;
+        color: var(--sky);
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
+        gap: 8px;
+        font-size: 15px;
+      }
+      .check input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+      }
+      #selection {
+        display: grid;
+        gap: 5px;
+      }
+      section {
+        min-width: 0;
+      }
+      .head {
+        margin: 2px 0 10px;
+      }
+      #note {
+        margin-bottom: 16px;
+      }
+      #results {
+        display: grid;
+        gap: 11px;
+      }
+      article {
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      article.good {
+        background: linear-gradient(112deg, #123040, #101d31 64%);
+        border-color: #275565;
+      }
+      article .row {
+        display: grid;
+        grid-template-columns: 97px minmax(0, 1.3fr) minmax(135px, 1fr) 44px;
+        gap: 14px;
+        align-items: center;
+      }
+      article.catalog .row {
+        grid-template-columns: minmax(0, 1.2fr) minmax(150px, 1fr) 44px;
+      }
+      .time {
+        color: var(--gold);
+        font-size: 22px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.04em;
+      }
+      .time small {
+        font-weight: 450;
+        letter-spacing: 0;
+        font-size: 13px;
+      }
+      .star {
+        padding: 0;
+        font-size: 23px;
+        width: 44px;
+        height: 44px;
+        color: var(--muted);
+      }
+      .status {
+        font-size: 14px;
+        font-weight: 620;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .status .weatherIcon {
+        width: 23px;
+        height: 23px;
+        flex-shrink: 0;
+      }
+      .good .status {
+        color: var(--mint);
+      }
+      .future .status {
+        color: var(--sky);
+      }
+      .route {
+        font-size: 14px;
+        color: var(--muted);
+        margin-top: 3px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        margin-top: 13px;
+        padding-top: 8px;
+      }
+      summary {
+        font-size: 14px;
+        color: var(--sky);
+        font-weight: 550;
+        min-height: 30px;
+        padding: 6px 0;
+      }
+      details p {
+        font-size: 15px;
+        line-height: 1.56;
+        margin: 7px 0;
+        color: #ccdaeb;
+      }
+      .trajectory {
+        margin: 8px 0;
+        max-width: 480px;
+      }
+      .trajectory svg {
+        width: 100%;
+        display: block;
+      }
+      .group {
+        padding: 11px 16px;
+      }
+      .group details,
+      details.group {
+        margin: 0;
+      }
+      .group summary {
+        font-size: 16px;
+      }
+      .group article {
+        margin-top: 10px;
+        background: #0d192a;
+      }
+      .divider {
+        display: flex;
+        align-items: center;
+        color: var(--sky);
+        gap: 10px;
+        margin-top: 12px;
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .divider:after {
+        content: '';
+        flex: 1;
+        background: var(--line);
+        height: 1px;
+      }
+      .browse {
+        margin-top: 10px;
+        color: var(--gold);
+      }
+      .empty {
+        border: 1px dashed #415878;
+        border-radius: 12px;
+        padding: 20px;
+      }
+      footer {
+        padding-top: 26px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      a {
+        color: var(--sky);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 980px) {
+        .layout {
+          grid-template-columns: 235px 1fr;
+          gap: 15px;
+        }
+        article:not(.catalog) .row {
+          grid-template-columns: 80px minmax(0, 1fr) 44px;
+          gap: 8px;
+        }
+        article:not(.catalog) .star {
+          grid-column: 3;
+          grid-row: 1;
+        }
+        article:not(.catalog) .verdict {
+          grid-column: 2/4;
+        }
+      }
+      @media (max-width: 730px) {
+        main {
+          padding-top: 14px;
+          width: 92%;
+        }
+        header {
+          gap: 9px;
+          padding-bottom: 12px;
+        }
+        header span {
+          font-size: 13px;
+          padding: 5px 8px;
+        }
+        .title {
+          margin: 18px 0;
+          gap: 14px;
+        }
+        .layout {
+          display: block;
+        }
+        .tabbar {
+          width: 100%;
+        }
+        .tabbar button {
+          padding: 6px;
+        }
+        aside {
+          padding: 12px;
+          position: static;
+          gap: 9px;
+          margin-bottom: 17px;
+        }
+        #selection {
+          display: grid;
+          grid-template-columns: 1fr 1fr 1fr;
+          gap: 4px;
+        }
+        #selection button {
+          padding: 6px 4px;
+          text-align: center;
+          font-size: 13px;
+        }
+        aside .field {
+          gap: 5px;
+        }
+        #checks {
+          display: flex;
+          gap: 3px 12px;
+          flex-wrap: wrap;
+        }
+        #checks .check {
+          font-size: 14px;
+        }
+        article,
+        .group {
+          padding: 12px;
+        }
+        article:not(.catalog) .row {
+          grid-template-columns: 69px minmax(0, 1fr) 44px;
+        }
+        article.catalog .row {
+          grid-template-columns: 1fr 44px;
+          gap: 6px;
+        }
+        .catalog .verdict {
+          grid-column: 1/-1;
+        }
+        .catalog .star {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        h3 {
+          font-size: 17px;
+        }
+        .time {
+          font-size: 19px;
+        }
+        small,
+        .small,
+        .route {
+          font-size: 13px;
+        }
+        #note {
+          margin-bottom: 10px;
+        }
+        .group article {
+          padding: 8px;
+        }
+        #reset {
+          min-height: 38px;
+        }
+      }
+    </style>
+    <script src="../docs/js/icons.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong><img alt="" src="../docs/logo.svg" />Sternenwetter</strong
+        ><span>Entwurf · Fiktive Zeiten und Wetterdaten</span>
+      </header>
+      <div class="title">
+        <div>
+          <h1>Satelliten</h1>
+          <small>Berlin · Beispielnacht · Ortszeit</small>
+        </div>
+        <nav class="tabbar" aria-label="Ansicht">
+          <button id="passes" aria-pressed="true">Überflüge</button
+          ><button id="catalog" aria-pressed="false">Katalog</button>
+        </nav>
+      </div>
+      <div class="layout">
+        <aside aria-label="Auswahl und Filter">
+          <div class="field">
+            <label class="label" for="query">Name oder NORAD-Nummer</label>
+            <input id="query" type="search" placeholder="z. B. ISS oder 101101" />
+          </div>
+          <div class="field" id="presets">
+            <strong>Auswahl</strong>
+            <div id="selection">
+              <button data-set="best">Helle Ziele</button><button data-set="all">Alle</button
+              ><button data-set="saved">Gemerkt</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="category">Gruppe</label>
+            <select id="category">
+              <option value="">Alle Gruppen</option>
+              <option>Raumstationen</option>
+              <option>Forschung</option>
+              <option>Amateurfunk</option>
+              <option>Starlink</option>
+              <option>Raketenstufen</option>
+              <option>Historisch</option>
+            </select>
+          </div>
+          <div id="checks">
+            <label class="check"><input type="checkbox" id="weather" />Nur mit Wetterfenster</label>
+            <label class="check"><input type="checkbox" id="free" />Freie Sicht</label>
+          </div>
+          <label class="check" id="remember" hidden
+            ><input type="checkbox" id="onlySaved" />Nur gemerkte Objekte</label
+          >
+          <button class="reset" id="reset">Filter zurücksetzen</button>
+        </aside>
+        <section aria-label="Treffer">
+          <div class="head">
+            <h2 id="total" aria-live="polite"></h2>
+            <small id="savedCount"></small>
+          </div>
+          <p class="small" id="note"></p>
+          <div id="results"></div>
+        </section>
+      </div>
+      <footer>
+        Bedienbeispiel mit einer kleinen Auswahl. Keine Live-Abfragen oder Vorhersagen. Merksterne gelten
+        nur in diesem Tab. <a href="Satelliten.md">Zum Konzept</a>
+      </footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const objects = [
+        [25544, 'ISS', 'Raumstationen', 'Zarya Internationale Raumstation', 'Erfahrungsgemäß hell'],
+        [48274, 'Tiangong', 'Raumstationen', 'CSS Tianhe', 'Erfahrungsgemäß hell'],
+        [27386, 'Envisat', 'Forschung', 'ESA', 'Heller Kandidat'],
+        [20580, 'Hubble', 'Forschung', 'HST Space Telescope', 'Kein lokaler Überflug'],
+        [7530, 'AO-07', 'Amateurfunk', 'OSCAR 7 AO-7', 'Helligkeit offen'],
+        [101101, 'SO-131', 'Amateurfunk', 'UNNE-1B HADES-E2', 'Bahndaten veraltet'],
+        [44714, 'Starlink-1008', 'Starlink', '', 'Helligkeit offen'],
+        [44718, 'Starlink-1012', 'Starlink', '', 'Helligkeit offen'],
+        [44723, 'Starlink-1017', 'Starlink', '', 'Helligkeit offen'],
+        [733, 'Thor Agena D', 'Raketenstufen', 'R/B', 'Heller Kandidat'],
+        [2, 'Sputnik 1', 'Historisch', 'Sputnik', 'Bereits verglüht'],
+      ].map(([id, name, group, alias, light]) => ({ id, name, group, alias, light }));
+      const rows = [
+        [25544, '19:14', 'W', 'NO', 68, 'clear', true],
+        [44714, '19:22', 'SW', 'O', 48, 'clear', true],
+        [44718, '19:24', 'W', 'NO', 31, 'clear', true],
+        [44723, '19:27', 'NW', 'O', 26, 'partial', null],
+        [7530, '19:41', 'N', 'SO', 44, 'partial', true],
+        [48274, '20:03', 'SW', 'SO', 15, 'clear', false],
+        [27386, '20:16', 'N', 'S', 52, 'rain', true],
+        [733, '20:40', 'W', 'O', 43, 'clear', true],
+        [25544, '20:51', 'W', 'NO', 21, 'partial', true],
+        [27386, '22:10', 'S', 'N', 42, 'later', true],
+      ].map(([id, time, from, to, alt, weather, free]) => ({
+        ...objects.find((o) => o.id === id),
+        time,
+        from,
+        to,
+        alt,
+        weather,
+        free,
+      }));
+      const saved = new Set();
+      let mode = 'best',
+        catalog = false;
+      const compact = (v) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const star = (o) =>
+        '<button class="star" data-save="' +
+        o.id +
+        '" aria-label="' +
+        o.name +
+        ' merken" aria-pressed="' +
+        saved.has(o.id) +
+        '">' +
+        (saved.has(o.id) ? '★' : '☆') +
+        '</button>';
+      const light = (o) => o.light.includes('hell') || o.light === 'Heller Kandidat';
+      const status = (o) =>
+        o.free === false
+          ? 'Hinter der Dachkante'
+          : o.weather === 'rain'
+            ? 'Regen erwartet'
+            : o.weather === 'later'
+              ? 'Wetter noch offen'
+              : o.free === null
+                ? 'Horizont unbekannt'
+                : 'Wetter passt';
+      const suitable = (o) => o.free !== false && ['clear', 'partial'].includes(o.weather);
+      function card(o) {
+        const future = o.weather === 'later',
+          ok = suitable(o) && o.free === true;
+        const symbol = future
+          ? icon('clock', 20)
+          : weatherIcon(o.weather === 'rain' ? 'overcast' : o.weather, o.weather === 'rain' ? 1 : 0);
+        const reason =
+          o.free === false
+            ? 'Die eingetragene Dachkante verdeckt den Bogen. An einem anderen Ort kann der Blick frei sein.'
+            : future
+              ? 'Dieses Beispiel liegt hinter der letzten Vorhersagestunde. Kurz vorher das Wetter erneut prüfen.'
+              : o.weather === 'rain'
+                ? 'Der Satellit ist beleuchtet. Für den Überflug ist Niederschlag vorhergesagt.'
+                : o.free === null
+                  ? 'Das Wetter passt. In dieser Richtung fehlt ein Horizontprofil.'
+                  : 'Der Satellit ist beleuchtet und zieht über die örtliche Horizontkante.';
+        const peak = 96 - o.alt;
+        return (
+          '<article class="' +
+          (future ? 'future' : ok ? 'good' : '') +
+          '"><div class="row"><div class="time">' +
+          o.time +
+          '<small>' +
+          (future ? 'später' : 'heute') +
+          '</small></div><div><h3>' +
+          o.name +
+          '</h3><div class="route">' +
+          o.from +
+          ' → ' +
+          o.to +
+          ' · max. ' +
+          o.alt +
+          '°</div></div><div class="verdict"><span class="status">' +
+          symbol +
+          status(o) +
+          '</span><small>' +
+          o.light +
+          '</small></div>' +
+          star(o) +
+          '</div><details><summary>Flugbahn & Einschätzung</summary><div class="trajectory"><svg viewBox="0 0 330 126" role="img" aria-label="Schematische Bahn von ' +
+          o.from +
+          ' nach ' +
+          o.to +
+          '"><path fill="none" stroke="#516983" stroke-dasharray="4 5" d="M18 45H310M18 71H310"/><path stroke="#b3c5db" d="M18 96H310"/><path d="M18 96 Q86 ' +
+          peak +
+          ' 164 ' +
+          peak +
+          ' T310 96" fill="none" stroke="#ffcf86" stroke-width="2.5"/><path fill="#455e7b" opacity=".8" d="M18 96V' +
+          (o.free === false ? 73 : 90) +
+          'H310V96Z"/><circle fill="#ffcf86" cx="164" cy="' +
+          peak +
+          '" r="4"/><g fill="#e1edff" font-size="13"><text x="14" y="116">' +
+          o.from +
+          '</text><text x="312" y="116" text-anchor="end">' +
+          o.to +
+          '</text><text x="164" y="' +
+          (peak - 9) +
+          '" text-anchor="middle">' +
+          o.alt +
+          '°</text></g></svg></div><p>' +
+          reason +
+          '</p><small>NORAD ' +
+          o.id +
+          ' · ' +
+          o.group +
+          ' · schematische Bahn</small></details></article>'
+        );
+      }
+      function catalogCard(o) {
+        const n = rows.filter((q) => q.id === o.id).length;
+        return (
+          '<article class="catalog"><div class="row"><div><h3>' +
+          o.name +
+          '</h3><small>NORAD ' +
+          o.id +
+          ' · ' +
+          o.group +
+          '</small></div><div class="verdict">' +
+          (n
+            ? '<button data-open="' +
+              o.id +
+              '">' +
+              n +
+              (n === 1 ? ' Überflug' : ' Überflüge') +
+              ' ansehen</button>'
+            : '<small>' + o.light + '</small>') +
+          '</div>' +
+          star(o) +
+          '</div></article>'
+        );
+      }
+      function render() {
+        $('passes').setAttribute('aria-pressed', String(!catalog));
+        $('catalog').setAttribute('aria-pressed', String(catalog));
+        $('presets').hidden = $('checks').hidden = catalog;
+        $('remember').hidden = !catalog;
+        for (const btn of document.querySelectorAll('[data-set]'))
+          btn.setAttribute('aria-pressed', String(btn.dataset.set === mode));
+        $('savedCount').textContent = saved.size + ' gemerkt';
+        const text = compact($('query').value),
+          category = $('category').value;
+        const matches = (o) =>
+          (!category || o.group === category) &&
+          (!text || [o.name, o.id.toString(), o.alias].some((v) => compact(v).includes(text)));
+        const all = objects.filter(matches);
+        if (catalog) {
+          const list = all.filter((o) => !$('onlySaved').checked || saved.has(o.id));
+          $('total').textContent = list.length + (list.length === 1 ? ' Objekt' : ' Objekte');
+          $('note').textContent =
+            'Der Katalog enthält auch Objekte ohne aktuelle Bahn oder lokalen Überflug.';
+          $('results').innerHTML =
+            list.map(catalogCard).join('') ||
+            '<p class="empty">Kein passendes Objekt im Beispielkatalog.</p>';
+          return;
+        }
+        const list = rows.filter(
+          (o) =>
+            matches(o) &&
+            (mode === 'saved'
+              ? saved.has(o.id)
+              : mode === 'all' || (light(o) && o.group !== 'Raketenstufen' && o.free !== false)) &&
+            (!$('free').checked || o.free === true) &&
+            (!$('weather').checked || suitable(o) || o.weather === 'later'),
+        );
+        const today = list.filter((o) => o.weather !== 'later'),
+          future = list.filter((o) => o.weather === 'later');
+        $('total').textContent =
+          today.length +
+          (today.length === 1 ? ' Überflug' : ' Überflüge') +
+          ' · ' +
+          new Set(today.map((o) => o.id)).size +
+          (new Set(today.map((o) => o.id)).size === 1 ? ' Objekt' : ' Objekte');
+        $('note').textContent =
+          (mode === 'best'
+            ? 'Helle Kandidaten mit möglicher Sicht. '
+            : mode === 'saved'
+              ? 'Deine gemerkten Objekte. '
+              : 'Alle passenden Bahnen im Beispiel. ') +
+          ($('weather').checked
+            ? 'Spätere Termine zählen separat.'
+            : 'Das Wettersymbol gilt für die Überflugzeit.');
+        const links = today.filter((o) => o.group === 'Starlink');
+        let grouped = false,
+          html = '';
+        for (const o of today) {
+          if (o.group === 'Starlink' && links.length > 1) {
+            if (grouped) continue;
+            grouped = true;
+            html +=
+              '<details class="group"><summary>Starlink · ' +
+              links.length +
+              ' einzelne Überflüge · ' +
+              links[0].time +
+              '–' +
+              links.at(-1).time +
+              '</summary><p>Nach Zeit gruppiert. Für einen Sky Train fehlt der Nachweis einer gemeinsamen Kette.</p>' +
+              links.map(card).join('') +
+              '</details>';
+          } else html += card(o);
+        }
+        if (future.length)
+          html +=
+            '<h3 class="divider">Außerhalb der Prognose · ' +
+            future.length +
+            '</h3>' +
+            future.map(card).join('');
+        $('results').innerHTML =
+          html ||
+          '<div class="empty">' +
+            (mode === 'saved' && !saved.size
+              ? 'Mit ☆ kannst du Satelliten im Katalog merken.'
+              : 'Keine passenden Überflüge. Im Katalog siehst du auch Objekte ohne nutzbare Bahn.') +
+            '<br><button data-to-catalog class="browse">Katalog ansehen</button></div>';
+      }
+      function reset() {
+        $('query').value = $('category').value = '';
+        $('weather').checked = $('free').checked = $('onlySaved').checked = false;
+        mode = 'best';
+        render();
+      }
+      $('passes').onclick = () => {
+        catalog = false;
+        render();
+      };
+      $('catalog').onclick = () => {
+        catalog = true;
+        render();
+      };
+      $('reset').onclick = reset;
+      $('query').oninput = () => {
+        if (mode === 'best' && $('query').value) mode = 'all';
+        render();
+      };
+      $('category').onchange = () => {
+        if (mode === 'best' && $('category').value) mode = 'all';
+        render();
+      };
+      for (const id of ['free', 'weather', 'onlySaved']) $(id).onchange = render;
+      for (const btn of document.querySelectorAll('[data-set]'))
+        btn.onclick = () => {
+          mode = btn.dataset.set;
+          render();
+        };
+      $('results').onclick = (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.hasAttribute('data-save')) {
+          const id = Number(b.dataset.save);
+          if (saved.has(id)) saved.delete(id);
+          else saved.add(id);
+          if ((mode === 'saved' && !catalog) || (catalog && $('onlySaved').checked)) {
+            render();
+            return;
+          }
+          for (const star of document.querySelectorAll('[data-save="' + id + '"]')) {
+            star.setAttribute('aria-pressed', String(saved.has(id)));
+            star.textContent = saved.has(id) ? '★' : '☆';
+          }
+          $('savedCount').textContent = saved.size + ' gemerkt';
+        } else if (b.hasAttribute('data-open')) {
+          catalog = false;
+          mode = 'all';
+          $('query').value = b.dataset.open;
+          $('free').checked = $('weather').checked = false;
+          render();
+        } else if (b.hasAttribute('data-to-catalog')) {
+          catalog = true;
+          render();
+        }
+      };
+      render();
+    </script>
+  </body>
+</html>

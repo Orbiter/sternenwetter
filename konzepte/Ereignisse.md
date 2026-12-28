@@ -8,6 +8,8 @@ Jeder veröffentlichte Termin bekommt eine eigene HTML-Seite unter **`/ereigniss
 
 Wer einen alten Link öffnet, sieht sofort, um welches Ereignis es geht und ob sich die Beobachtung noch planen lässt.
 
+Die [Regeln für die Ergebnisliste](Ereignislinks.md) unterscheiden sieben Linkklassen. Für [einzelne ISS-Überflüge](ISS-Sichtungen.md) berechnet die App die Sichtung beim Öffnen für die verlinkte Station und die gewählten Filter. Die Passage erhält keinen Eintrag im Monatsarchiv.
+
 ## 1. Ein Kalender mit eigenen Adressen
 
 | Adresse | Inhalt |

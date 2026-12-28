@@ -254,14 +254,17 @@ globalThis.EventWeather = (() => {
       get clearOnly() {
         return preference === 'clear';
       },
+      get sharedPreference() {
+        return scope === 'weather' ? preference : null;
+      },
       get all() {
         return scope === 'all';
       },
-      reset(next = 'all') {
+      reset(next = 'all', nextPreference = 'gaps') {
         const redo = preference === 'clear';
         scope = next;
         quality = null;
-        preference = 'gaps';
+        preference = nextPreference;
         return redo;
       },
       render,

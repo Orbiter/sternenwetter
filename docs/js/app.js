@@ -8,13 +8,19 @@
   const { root, place, body } = document.body.dataset;
   const query = new URLSearchParams(location.search);
   const targets = ['Stars', ...Ephemeris.bodies];
-  const wanted = query.get('ort') || place || P.read('city', 'hamburg');
+  const sharedEvent = EventLinks.read(new URL(location.href));
+  // Opening a second pass in the same tab can be a fragment-only navigation.
+  window.addEventListener('hashchange', () => {
+    if (/^#(iss|satellit|zug)\?/.test(location.hash)) location.reload();
+  });
+  const wanted = sharedEvent?.ort || query.get('ort') || place || P.read('city', 'hamburg');
   const requested = query.get('ziel') || body;
   const city = (id, list) => list.find((p) => P.id(p) === id);
   const m = {
     root,
     targets,
     list: Catalog,
+    sharedEvent,
     body: targets.find((b) => V.slug(b) === requested) || 'Jupiter',
     fav: P.read('favorites', []),
     page: 0,
@@ -25,7 +31,7 @@
   let controller,
     revision = 0,
     automatic = true,
-    requestedTime = Number(query.get('zeit')),
+    requestedTime = sharedEvent ? Math.floor(sharedEvent.at / H) * H : Number(query.get('zeit')),
     initial = true;
   const lookup = (t, b = m.body) => {
     const sky = m.e.sample(b, t + H / 2);

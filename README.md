@@ -14,6 +14,8 @@ SITE_URL=https://example.org/sternenwetter/ node tools/build.cjs
 
 The generator renders the entry point, nine city pages with seasonal darkness calculations, seven target pages and a twilight guide. It also builds the [event overviews](docs/ereignisse/index.html), registered occurrences and their archive or correction notices. Edit the German static shell in `tools/template.html`, page copy in `tools/build.cjs` and interactive copy in `docs/js/de.js`. Regenerate after changing templates, city metadata or page routes. To add more city pages, extend the reviewed list in the generator. The reference year for seasonal tables is 2026.
 
+The site ships a static [web app manifest](docs/manifest.webmanifest) with standalone display, dark splash colours (`#080f1c`), standard and maskable PNG icons, Android app-icon shortcuts and install screenshots in `docs/icons/`. Relative manifest URLs keep subpath deployments working without rewriting. To regenerate the checked-in PNG icons and install screenshots locally using Chromium, run `node tools/pwa-assets.cjs`.
+
 ## Live weather status
 
 Chrome and Firefox loaded the station index and real forecasts for Berlin, Potsdam and Fürstenwalde from `http://127.0.0.1:8473` on 28 December 2026. All returned HTTP 200 with a matching CORS origin. The observation map used all three forecasts for the 25 km area around Berlin. The separate Chrome check of Hamburg read 240 hourly samples from the 00:00 UTC issue. Laufwetter also allowed `https://sternenwetter.de` and `http://localhost:8473` during testing. The astronomy, bundled forecasts and manual import also work from disk.

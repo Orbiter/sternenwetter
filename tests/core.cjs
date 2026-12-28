@@ -200,3 +200,30 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.sort(), expected.sort());
 });
+test('web app manifest declares standalone icons, shortcuts and screenshots with matching PNG assets', () => {
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const { pngDimensions } = require('../tools/pwa-assets.cjs');
+  const manifest = JSON.parse(fs.readFileSync('docs/manifest.webmanifest', 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.background_color, '#080f1c');
+  assert.equal(manifest.theme_color, '#080f1c');
+  assert.ok(manifest.icons.some((i) => i.purpose === 'any' && i.sizes === '192x192'));
+  assert.ok(manifest.icons.some((i) => i.purpose === 'any' && i.sizes === '512x512'));
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.sizes === '512x512'));
+  assert.ok(manifest.shortcuts.length >= 3);
+  assert.ok(manifest.screenshots.some((s) => s.form_factor === 'narrow'));
+  assert.ok(manifest.screenshots.some((s) => s.form_factor === 'wide'));
+  const checkPath = (rel) => {
+    const file = path.join('docs', rel.split(/[?#]/)[0]);
+    assert.ok(fs.statSync(file).isFile(), file);
+    return file;
+  };
+  checkPath(manifest.start_url);
+  for (const item of [...manifest.icons, ...manifest.screenshots, ...manifest.shortcuts.flatMap((s) => s.icons || [])]) {
+    const file = checkPath(item.src);
+    const [width, height] = item.sizes.split('x').map(Number);
+    assert.deepEqual(pngDimensions(file), { width, height }, item.src);
+  }
+  for (const shortcut of manifest.shortcuts) checkPath(shortcut.url);
+});

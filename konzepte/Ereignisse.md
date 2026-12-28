@@ -1,6 +1,6 @@
 # Sternenwetter · Teilbare Ereignisse nach Jahr und Monat
 
-**Stand vom 28. Dezember 2026 · [Vier Termine veröffentlicht](https://sternenwetter.de/ereignisse/)**
+**Stand vom 28. Dezember 2026 · [19 Termine in 16 Monaten](https://sternenwetter.de/ereignisse/)**
 
 [Schritt für Schritt zur ersten Veröffentlichung](Ereignisse-Implementierungsplan.md)
 
@@ -45,7 +45,7 @@ Die App ergänzt lokale Sichtbarkeit, Karte, Wetter und Kalenderexport, solange 
 > Der hier beschriebene Beobachtungszeitraum ist vorbei.<br>
 > **Perseiden im August 2028 ansehen** · **Zum aktuellen Himmelskalender**
 
-Der Folgelink erscheint nur bei einem bestätigten, noch offenen Termin. Ein alter Link wechselt nie automatisch zum nächsten Jahr. Für dauerhaft nützliche Inhalte gibt es den Ratgeber unter `/wissen/`.
+Der Folgelink erscheint nur bei einem bestätigten, noch offenen Termin. Ein alter Link wechselt nie automatisch zum nächsten Jahr. Für dauerhaft nützliche Inhalte gibt es den Ratgeber unter `/wissen/`. Die acht [Ratgeber](../tools/event-guides.cjs) verlinken den nächsten bestätigten Beobachtungszeitraum ihrer Reihe. Ohne offenen Termin geht es von dort zum Himmelskalender. So bleibt etwa der [Perseiden-Ratgeber](../docs/wissen/perseiden.html) auch nach der letzten geplanten Ausgabe nützlich.
 
 ## 3. Pflege bei jedem Veröffentlichungslauf
 
@@ -60,7 +60,7 @@ Der [Import](../tools/update-events.cjs) berücksichtigt bis zu 35 Tage Vergange
 
 ## 4. Wenn eine Veröffentlichung ausbleibt
 
-Der [Wartungslauf](../tools/maintain-events.cjs) baut die Website aus dem gespeicherten Katalog. Sein Monatsbericht enthält die offenen, verschobenen, unbestätigten und archivierten Seiten, die nächste Frist und die überfälligen Quellenprüfungen. Auch bei einem vollständigen Quellenausfall kann er Seiten archivieren. Der letzte erfolgreiche Quellenstand bleibt dabei erhalten.
+Der [Wartungslauf](../tools/maintain-events.cjs) baut die Website aus dem gespeicherten Katalog. Sein Monatsbericht enthält die offenen, verschobenen, unbestätigten und archivierten Seiten, die nächste Frist und die überfälligen Quellenprüfungen. Auch bei einem vollständigen Quellenausfall kann er Seiten archivieren. Der letzte erfolgreiche Quellenstand bleibt dabei erhalten. Die Monatsänderungen nennen hinzugenommene Adressen, geänderte Angaben, abgelaufene Fenster und Ziele verschobener Termine.
 
 Der [Zeitplan für GitHub Pages](../.github/workflows/event-maintenance.yml) prüft alle zehn Minuten, ob eine Frist erreicht oder die tägliche Nachprüfung fällig ist. Bei einer Verspätung zählt die aktuelle Uhrzeit. Der [Bericht](../README.md#event-maintenance) unterscheidet den letzten Prüflauf von der letzten erfolgreichen Veröffentlichung. Nur eine vollständig geprüfte, geänderte Ausgabe geht an den Host. Bei einer Wiederherstellung bleiben die aktuellen Reservierungen und alle früheren Pfade erhalten.
 

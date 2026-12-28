@@ -190,7 +190,7 @@ Active detail pages carry `unavailable_after` with the end of the last window. A
 
 ### Event maintenance
 
-The [pilot release](events/PILOTS.md) covers four public addresses under `/ereignisse/YYYY/MM/`. The [event index](https://sternenwetter.de/ereignisse/) groups them by year and month.
+The [event index](https://sternenwetter.de/ereignisse/) covers 19 occurrences in 16 Berlin calendar months under `/ereignisse/YYYY/MM/`. The [four pilot links](events/PILOTS.md) remain reserved.
 
 | Occurrence | Permanent link |
 | --- | --- |
@@ -198,6 +198,10 @@ The [pilot release](events/PILOTS.md) covers four public addresses under `/ereig
 | Perseids, August 2027 | [2027/08/perseiden.html](https://sternenwetter.de/ereignisse/2027/08/perseiden.html) |
 | Perseids, August 2028 | [2028/08/perseiden.html](https://sternenwetter.de/ereignisse/2028/08/perseiden.html) |
 | Apophis, 13 April 2029 | [2029/04/apophis.html](https://sternenwetter.de/ereignisse/2029/04/apophis.html) |
+
+**Coverage after the pilot.** The 2027 and 2028 seasons each have Quadrantids, Lyrids, Perseids, Orionids, Leonids and Geminids. The eclipse selection includes the February 2027 penumbral eclipse, the January and July 2028 partial lunar eclipses, the December 2028 total lunar eclipse and the June 2030 solar eclipse. These are selected observing opportunities. Satellite passes and browser-only discoveries stay in the interactive calendar.
+
+The eight [evergreen guides](tools/event-guides.cjs) use `/wissen/<seriesId>.html`. For example, [Perseids](https://sternenwetter.de/wissen/perseiden.html) and [lunar eclipses](https://sternenwetter.de/wissen/mondfinsternis.html) point to the earliest confirmed remaining observing window of their series. The static links work without scripts. An open guide also updates at deadlines and on returning to the tab. When the series has no confirmed upcoming or ongoing event the link opens the calendar. The guide keeps its own canonical URL and remains in the sitemap.
 
 Run the [maintenance check](tools/maintain-events.cjs) from the project root. With no arguments it prints a JSON report, builds and [checks the whole site](tools/verify-site.cjs) offline and removes the temporary output. Use a fresh directory for `--stage`. Only `site/` is public. The sibling `report.json` stays outside the web root.
 
@@ -209,7 +213,7 @@ node tools/maintain-events.cjs --stage "$work/candidate"
 node tools/maintain-events.cjs --previous "$work/candidate/report.json" --at 2027-08-15T00:00:00Z
 ```
 
-`months` lists open, moved, unconfirmed and archived addresses by Berlin calendar month. A moved address points to its current destination. `nextChangeAt` gives the earliest UTC transition. `missedChangeAt` identifies a deadline that passed since the previous report. The check goes straight to the state at the current clock. `overdueReviews` lists outstanding source checks. A preview cannot set `lastPublishedAt` or use a simulated clock to stage a release.
+`months` lists open, moved, unconfirmed and archived addresses by Berlin calendar month. A moved address points to its current destination. `nextChangeAt` gives the earliest UTC transition. `missedChangeAt` identifies a deadline that passed since the previous report. The check goes straight to the state at the current clock. `overdueReviews` lists outstanding source checks. A preview cannot set `lastPublishedAt` or use a simulated clock to stage a release. The `changes` section compares each month with the previous release. A new path has `from: null`. Corrections list the changed fields, a move includes its destination, and an expired page has `to: "archived"`. An unchanged daily check retains the last published changes. `guides` maps permanent guides to their current destinations.
 
 The optional local command `node tools/maintain-events.cjs --refresh` runs the [importer](tools/update-events.cjs) once before checking. A successful import updates `events/catalog.json` and `events/published.json`. Review the changes, run `node tools/build.cjs` to refresh the local copy and source report, and include the reviewed inputs in the next release. If all feeds fail, the maintenance command logs the outage and continues from the saved inputs. It can still retire pages and suspend overdue reviews. A corrupt or missing input stops the build.
 
@@ -217,7 +221,7 @@ The optional local command `node tools/maintain-events.cjs --refresh` runs the [
 
 - Pushes to `main` and manual runs check the entire site. Every ten minutes the schedule checks for a new revision, a due transition or 24 hours since the last successful check. [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed or dropped. A pending deadline stays due. Open browsers still enforce the recorded deadlines locally.
 - The check validates registered links, page states, robots directives, social cards, local assets, scripts and sitemap entries together. It retries a rejected build once in an empty directory and reports broken paths. Only a changed, verified site goes to Pages as a single artifact. A failed build or deployment leaves the previous report in place for the next run.
-- The [HTTP check](tools/check-event-release.cjs) compares the delivered pages, event directory, preview cards and sitemap with the exact files validated against the monthly report. This runs on the initial deployment, at each transition and on daily checks. The first pilot transition is the start of the eclipse on 2 August 2027 at 07:59:58.873 UTC. At 10:23:14.429 UTC the eclipse enters the archive and August stays listed for the Perseids.
+- The [HTTP check](tools/check-event-release.cjs) compares the delivered pages, event directory, preview cards and sitemap with the exact files validated against the monthly report. This runs on the initial deployment, at each transition and on daily checks. The first scheduled transition in the expanded release is the start of the Quadrantid night at 16:23:51.987 UTC on 3 January 2027. At 06:29:02.445 UTC on 4 January, the 2027 page enters the archive and the [Quadrantids guide](https://sternenwetter.de/wissen/quadrantiden.html) points to January 2028.
 - The [recording job](tools/event-release.cjs) saves `report.json` on `event-releases` after a successful deployment or an unchanged check. `checkedAt` records the check, while `lastPublishedAt` and `publishedRevision` track the last Pages acknowledgement. The first run has no previous publication. A failed recording job after deployment requires checking the Pages result before rerunning. The next check may repeat that upload.
 - For recovery, fix the reported paths or restore the affected program files from a known good revision on top of current `main`. Keep the latest `events/`, dated JPEGs and `event-releases` history. Rebuild with the current clock. Use `node tools/event-release.cjs read > "$work/previous.json"` and `node tools/maintain-events.cjs --previous "$work/previous.json"` to check against the remote report. Missing or reassigned shared paths block the release. Publish the repair through the same workflow. Restoring old generated HTML would bring expired recommendations back.
 
@@ -238,7 +242,7 @@ The [calendar](docs/js/event-calendar.js) links the headings of registered event
 
 On a calendar entry or a [detail page](docs/ereignisse/2028/08/perseiden.html), **Teilen** uses the canonical web address, even from a downloaded site. **Mit Ort teilen** adds just the selected station key, for example `?ort=berlin`. The calendar preselects the current weather station, including for manual coordinates. The detail page accepts known station keys, highlights a matching comparison row and passes the station to the calendar. No coordinates, calendar filters, observation time or browser fragment are copied. Devices without native sharing get a copy dialog. If clipboard access fails, the link stays selected for manual copying.
 
-The HTML contains the dated title, description, canonical URL and Open Graph tags without JavaScript. The four 1200 × 630 JPEG cards live next to their event pages. Their filenames depend on the Berlin date and the title. Routine offline builds and archive transitions reuse these files.
+The HTML contains the dated title, description, canonical URL and Open Graph tags without JavaScript. The 1200 × 630 JPEG cards live next to their event pages. Their filenames depend on the Berlin date and the title. Routine offline builds and archive transitions reuse these files.
 
 After adding an occurrence, moving it, or changing the date or title, run the following in the Playwright and Chrome environment used for [browser checks](#verification). The [card renderer](tools/event-cards.cjs) uses a local [template](tools/event-card.html), logo and font. The normal build remains dependency-free.
 
@@ -262,13 +266,23 @@ Run `node tests/event-pages.cjs` with the browser test environment to simulate t
 
 ### Observation windows and source checks
 
+Use the [offline window calculator](tools/event-windows.cjs) to propose UTC intervals for one or more reviewed catalog IDs. It prints proposals and leaves the registry untouched. Inspect the sources, reference date and local circumstances before reserving an address with `tools/event-paths.cjs --apply`. Generate missing dated cards using `node tools/event-cards.cjs --missing` in the Chrome test environment, then run the offline build and maintenance check.
+
+```sh
+node tools/event-windows.cjs meteor-Quadrantid-2027-01-04 lunar-2028-07-06 solar-2030-06-01
+```
+
+- **Meteor showers.** For the two nights adjacent to the Berlin reference date, bound each night by the earliest evening and latest morning crossing of −12° solar altitude across the 180 stations. If the estimated peak falls inside a night, use that night. Otherwise retain both. The reference times come from the AstroPixels [2027](https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html) and [2028](https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html) almanacs.
+- **Lunar eclipses.** Check the type and date against the [NASA catalog](https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html). Intersect the modeled penumbral contacts with each station’s visible interval. Apparent Moon altitude must be at least 1° and geometric Sun altitude at most 0°. Refine the visibility boundaries, then combine the overlapping station windows. The last visible end is exclusive. In [July 2028](https://sternenwetter.de/ereignisse/2028/07/mondfinsternis.html), the regional window starts after maximum.
+- **Solar eclipses.** The selection requires visible local contacts across the station list. The latest local end determines expiry. The [NASA overview](https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html) gives the global type. Each station uses its own modeled contacts. Near-horizon events require separate review.
+
 The [shared status function](docs/js/event-status.js) uses a snapshot from [the registry tool](tools/event-paths.cjs) and an explicit time in Unix milliseconds. Each UTC interval includes `startsAt` and excludes `endsAt`. An event is `upcoming` before the next interval, including between Perseid nights, and `ongoing` inside one. The final end always takes precedence and produces `archived`, even if the importer has dropped the event. Missing, ambiguous, changed, withdrawn or unverified entries are `unconfirmed` until resolved or expired. Both blocked states return no planning or export times. Local visibility and weather rules still apply to eligible times.
 
 The release importer records `checkedAt` from the oldest successful check among all required sources. A partial failure preserves the previous successful timestamp for affected events. A total failure preserves both files. To request a one-time recheck, supply `reviewAt` as a UTC timestamp in the change file. At that instant planning pauses until all required sources have succeeded at or after the deadline. A successful import clears the satisfied deadline. A static rebuild never advances a check or clears a deadline. The four pilots have no fixed review deadline. Set `withdrawn` to `true` to suspend a reservation independently of source availability.
 
 ### Reference checks
 
-The [four pilot event pages](events/PILOTS.md) have reviewed observation windows for the 180 bundled locations. Run `node --test tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs` to check the [UTC intervals](events/pilot-windows.json), reservations, status transitions, import recovery and static previews offline.
+The [pilots](events/PILOTS.md) and the additional event pages have reviewed observation windows for the 180 bundled locations. Run `node --test tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs` to check the [pilot intervals](events/pilot-windows.json), the additional [regional windows](events/published.json), reservations, status transitions, import recovery and static previews offline.
 
 The 2026-12-26 release checked 213 URLs from 23 source definitions. There are 1,055 global records including recent history. All 584 previous entries remain. The 471 additions comprise 51 asteroid approaches, 19 comet events, 65 planetary encounters, 15 transits and 321 eclipses. At 09:10 UTC on 26 December, a comparison using just the astronomical criteria found 525 local times in Hamburg, 565 in Munich and 563 in Vienna. Weather limits reduce these counts. The source report distinguishes input records from events surviving the filters. The browser computes in small batches and reuses local results until a candidate expires or the observer changes.
 

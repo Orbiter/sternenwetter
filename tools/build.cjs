@@ -153,6 +153,7 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
   const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
     <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
     <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>
+    <a href="${root}wissen/perseiden.html">Perseiden beobachten</a>
     <a href="${root}ereignisse/index.html">Himmelsereignisse nach Monat</a>`;
   writePage(file, template, { title, description, scripts, place, body, town, sponsor, links, guide, spaceLinks });
 }

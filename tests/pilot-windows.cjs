@@ -3,6 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const catalog = require('../events/catalog.json');
 const pilots = require('../events/pilot-windows.json');
+const registry = require('../events/published.json');
+const { windowsFor } = require('../tools/event-windows.cjs');
+const { evaluate } = require('../docs/js/event-status.js');
+const { snapshot } = require('../tools/event-paths.cjs');
 const fixtures = require('./fixtures/event-maintenance.json');
 global.Astronomy = require('../docs/vendor/astronomy.js');
 for (const name of ['catalog', 'time', 'ephemeris', 'sky-events']) require('../docs/js/' + name);
@@ -83,6 +87,52 @@ test('Apophis covers the encounter night within the two-minute Horizons series',
     assert.ok(SkyEvents.position(event, p, sky, Date.parse(windows[0].endsAt)).alt < 10, p.title);
   }
   assert.deepEqual(windows, [bounds(starts, ends)]);
+});
+
+test('all additional reservations have reviewed regional windows and explicit ends', () => {
+  const extra = registry.events.filter((p) => !pilots.events.some((entry) => entry.catalogId === p.catalogIds[0]));
+  const groups = {};
+  for (const p of extra) {
+    const event = catalog.events.find((e) => e.id === p.catalogIds[0]);
+    const data = snapshot(p, catalog);
+    assert.ok(data.verified, p.id);
+    assert.ok(p.seriesId);
+    assert.deepEqual(windowsFor(event), p.windows, p.id);
+    groups[event.kind] = (groups[event.kind] || 0) + 1;
+    for (const window of p.windows) {
+      const start = Date.parse(window.startsAt), end = Date.parse(window.endsAt);
+      assert.equal(evaluate(data, start).state, 'ongoing');
+      assert.equal(evaluate(data, end - 1).canExport, true);
+      assert.equal(evaluate(data, end).state, window === p.windows.at(-1) ? 'archived' : 'upcoming');
+      if (event.kind === 'meteor') {
+        const peak = Date.parse(event.at);
+        assert.equal(start <= peak && peak < end, p.windows.length === 1);
+        const berlin = Catalog.find((place) => place.title === 'Berlin');
+        const { candidates } = SkyEvents.local(event, berlin, Ephemeris.create(berlin), start);
+        assert.ok(candidates.some((c) => c.at >= start && c.at < end), p.id);
+      }
+    }
+  }
+  assert.deepEqual(groups, { meteor: 10, lunar: 4, solar: 1 });
+  assert.throws(() => windowsFor({ kind: 'starlink', id: 'flyby' }), /No reviewed observing rule/);
+});
+
+test('lunar planning respects penumbral contacts and local horizons even after maximum', () => {
+  for (const event of catalog.events.filter((e) => e.kind === 'lunar' &&
+    registry.events.some((p) => p.catalogIds[0] === e.id))) {
+    const peak = Date.parse(event.at);
+    const eclipse = Astronomy.SearchLunarEclipse(new Date(peak - 86400000));
+    const radius = Math.round(eclipse.sd_penum * 60000);
+    for (const place of Catalog) {
+      const sky = Ephemeris.create(place);
+      const { start, end } = SkyEvents.lunarWindow(event, sky);
+      const visible = (t) => t >= +eclipse.peak.date - radius && t < +eclipse.peak.date + radius &&
+        sky.position('Moon', t).alt >= 1 && sky.position('Sun', t).geometric <= 0;
+      assert.ok(start < end && visible(start) && visible(end - 1), place.title);
+      assert.ok(!visible(start - 1) && !visible(end), place.title);
+      if (event.id === 'lunar-2028-07-06') assert.ok(start > peak, place.title);
+    }
+  }
 });
 
 test('maintenance fixtures are synthetic and straddle the intended boundaries', () => {

@@ -2,6 +2,7 @@
   "events": [
     {
       "id": "sw-0001",
+      "seriesId": "sonnenfinsternis",
       "slug": "sonnenfinsternis",
       "catalogIds": [
         "solar-2027-08-02"
@@ -126,6 +127,446 @@
       ],
       "reviewAt": null,
       "checkedAt": "2026-12-26T10:27:19.285Z"
+    },
+    {
+      "id": "sw-0005",
+      "seriesId": "quadrantiden",
+      "slug": "quadrantiden",
+      "catalogIds": [
+        "meteor-Quadrantid-2027-01-04"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T09:07:01.526Z",
+      "windows": [
+        {
+          "startsAt": "2027-01-03T16:23:51.987Z",
+          "endsAt": "2027-01-04T06:29:02.445Z"
+        }
+      ],
+      "path": "ereignisse/2027/01/quadrantiden.html",
+      "archive": {
+        "title": "Quadrantiden",
+        "at": "2027-01-04T04:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2027",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0006",
+      "seriesId": "mondfinsternis",
+      "slug": "mondfinsternis",
+      "catalogIds": [
+        "lunar-2027-02-20"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:25:46.125Z",
+      "windows": [
+        {
+          "startsAt": "2027-02-20T21:11:52.110Z",
+          "endsAt": "2027-02-21T01:13:36.174Z"
+        }
+      ],
+      "path": "ereignisse/2027/02/mondfinsternis.html",
+      "archive": {
+        "title": "Halbschatten-Mondfinsternis",
+        "at": "2027-02-20T23:12:44.142Z",
+        "sources": [
+          {
+            "key": "lunar-2021",
+            "name": "NASA GSFC · Mondfinsternisse",
+            "url": "https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0007",
+      "seriesId": "lyriden",
+      "slug": "lyriden",
+      "catalogIds": [
+        "meteor-Lyrid-2027-04-23"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T09:07:01.526Z",
+      "windows": [
+        {
+          "startsAt": "2027-04-22T19:07:14.887Z",
+          "endsAt": "2027-04-23T03:23:41.540Z"
+        }
+      ],
+      "path": "ereignisse/2027/04/lyriden.html",
+      "archive": {
+        "title": "Lyriden",
+        "at": "2027-04-23T01:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2027",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0008",
+      "seriesId": "orioniden",
+      "slug": "orioniden",
+      "catalogIds": [
+        "meteor-Orionid-2027-10-22"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T09:07:01.526Z",
+      "windows": [
+        {
+          "startsAt": "2027-10-21T17:01:15.335Z",
+          "endsAt": "2027-10-22T05:09:22.680Z"
+        }
+      ],
+      "path": "ereignisse/2027/10/orioniden.html",
+      "archive": {
+        "title": "Orioniden",
+        "at": "2027-10-22T00:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2027",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0009",
+      "seriesId": "leoniden",
+      "slug": "leoniden",
+      "catalogIds": [
+        "meteor-Leonid-2027-11-18"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T09:07:01.526Z",
+      "windows": [
+        {
+          "startsAt": "2027-11-17T16:25:06.143Z",
+          "endsAt": "2027-11-18T05:50:47.199Z"
+        },
+        {
+          "startsAt": "2027-11-18T16:24:13.323Z",
+          "endsAt": "2027-11-19T05:52:12.577Z"
+        }
+      ],
+      "path": "ereignisse/2027/11/leoniden.html",
+      "archive": {
+        "title": "Leoniden",
+        "at": "2027-11-18T06:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2027",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0010",
+      "seriesId": "geminiden",
+      "slug": "geminiden",
+      "catalogIds": [
+        "meteor-Geminid-2027-12-14"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T09:07:01.526Z",
+      "windows": [
+        {
+          "startsAt": "2027-12-14T16:11:25.743Z",
+          "endsAt": "2027-12-15T06:21:56.907Z"
+        }
+      ],
+      "path": "ereignisse/2027/12/geminiden.html",
+      "archive": {
+        "title": "Geminiden",
+        "at": "2027-12-14T20:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2027",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2027gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0011",
+      "seriesId": "quadrantiden",
+      "slug": "quadrantiden",
+      "catalogIds": [
+        "meteor-Quadrantid-2028-01-04"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:26:51.729Z",
+      "windows": [
+        {
+          "startsAt": "2028-01-03T16:23:37.657Z",
+          "endsAt": "2028-01-04T06:29:04.071Z"
+        },
+        {
+          "startsAt": "2028-01-04T16:24:41.987Z",
+          "endsAt": "2028-01-05T06:28:57.527Z"
+        }
+      ],
+      "path": "ereignisse/2028/01/quadrantiden.html",
+      "archive": {
+        "title": "Quadrantiden",
+        "at": "2028-01-04T10:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2028",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0012",
+      "seriesId": "mondfinsternis",
+      "slug": "mondfinsternis",
+      "catalogIds": [
+        "lunar-2028-01-12"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:25:46.125Z",
+      "windows": [
+        {
+          "startsAt": "2028-01-12T02:07:16.967Z",
+          "endsAt": "2028-01-12T06:18:44.751Z"
+        }
+      ],
+      "path": "ereignisse/2028/01/mondfinsternis.html",
+      "archive": {
+        "title": "Partielle Mondfinsternis",
+        "at": "2028-01-12T04:13:00.859Z",
+        "sources": [
+          {
+            "key": "lunar-2021",
+            "name": "NASA GSFC · Mondfinsternisse",
+            "url": "https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0013",
+      "seriesId": "lyriden",
+      "slug": "lyriden",
+      "catalogIds": [
+        "meteor-Lyrid-2028-04-22"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:26:51.729Z",
+      "windows": [
+        {
+          "startsAt": "2028-04-21T19:06:48.115Z",
+          "endsAt": "2028-04-22T03:24:10.930Z"
+        },
+        {
+          "startsAt": "2028-04-22T19:08:36.397Z",
+          "endsAt": "2028-04-23T03:22:09.289Z"
+        }
+      ],
+      "path": "ereignisse/2028/04/lyriden.html",
+      "archive": {
+        "title": "Lyriden",
+        "at": "2028-04-22T07:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2028",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0014",
+      "seriesId": "mondfinsternis",
+      "slug": "mondfinsternis",
+      "catalogIds": [
+        "lunar-2028-07-06"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:25:46.125Z",
+      "windows": [
+        {
+          "startsAt": "2028-07-06T19:04:38.909Z",
+          "endsAt": "2028-07-06T20:55:21.336Z"
+        }
+      ],
+      "path": "ereignisse/2028/07/mondfinsternis.html",
+      "archive": {
+        "title": "Partielle Mondfinsternis",
+        "at": "2028-07-06T18:19:38.378Z",
+        "sources": [
+          {
+            "key": "lunar-2021",
+            "name": "NASA GSFC · Mondfinsternisse",
+            "url": "https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0015",
+      "seriesId": "orioniden",
+      "slug": "orioniden",
+      "catalogIds": [
+        "meteor-Orionid-2028-10-21"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:26:51.729Z",
+      "windows": [
+        {
+          "startsAt": "2028-10-20T17:01:40.900Z",
+          "endsAt": "2028-10-21T05:09:00.983Z"
+        },
+        {
+          "startsAt": "2028-10-21T16:59:58.464Z",
+          "endsAt": "2028-10-22T05:10:36.485Z"
+        }
+      ],
+      "path": "ereignisse/2028/10/orioniden.html",
+      "archive": {
+        "title": "Orioniden",
+        "at": "2028-10-21T07:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2028",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0016",
+      "seriesId": "leoniden",
+      "slug": "leoniden",
+      "catalogIds": [
+        "meteor-Leonid-2028-11-17"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:26:51.729Z",
+      "windows": [
+        {
+          "startsAt": "2028-11-16T16:25:20.234Z",
+          "endsAt": "2028-11-17T05:50:27.765Z"
+        },
+        {
+          "startsAt": "2028-11-17T16:24:27.010Z",
+          "endsAt": "2028-11-18T05:51:53.516Z"
+        }
+      ],
+      "path": "ereignisse/2028/11/leoniden.html",
+      "archive": {
+        "title": "Leoniden",
+        "at": "2028-11-17T13:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2028",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0017",
+      "seriesId": "geminiden",
+      "slug": "geminiden",
+      "catalogIds": [
+        "meteor-Geminid-2028-12-14"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:26:51.729Z",
+      "windows": [
+        {
+          "startsAt": "2028-12-13T16:11:25.152Z",
+          "endsAt": "2028-12-14T06:21:46.474Z"
+        }
+      ],
+      "path": "ereignisse/2028/12/geminiden.html",
+      "archive": {
+        "title": "Geminiden",
+        "at": "2028-12-14T02:00:00.000Z",
+        "sources": [
+          {
+            "key": "almanac-2028",
+            "name": "AstroPixels · Himmelskalender",
+            "url": "https://www.astropixels.com/almanac/almanac21/almanac2028gmt.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0018",
+      "seriesId": "mondfinsternis",
+      "slug": "mondfinsternis",
+      "catalogIds": [
+        "lunar-2028-12-31"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:25:46.125Z",
+      "windows": [
+        {
+          "startsAt": "2028-12-31T14:48:43.932Z",
+          "endsAt": "2028-12-31T19:40:21.523Z"
+        }
+      ],
+      "path": "ereignisse/2028/12/mondfinsternis.html",
+      "archive": {
+        "title": "Totale Mondfinsternis",
+        "at": "2028-12-31T16:51:54.549Z",
+        "sources": [
+          {
+            "key": "lunar-2021",
+            "name": "NASA GSFC · Mondfinsternisse",
+            "url": "https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-0019",
+      "seriesId": "sonnenfinsternis",
+      "slug": "sonnenfinsternis",
+      "catalogIds": [
+        "solar-2030-06-01"
+      ],
+      "previousPaths": [],
+      "checkedAt": "2026-12-26T10:25:44.987Z",
+      "windows": [
+        {
+          "startsAt": "2030-06-01T04:09:07.042Z",
+          "endsAt": "2030-06-01T06:32:28.504Z"
+        }
+      ],
+      "path": "ereignisse/2030/06/sonnenfinsternis.html",
+      "archive": {
+        "title": "Sonnenfinsternis",
+        "at": "2030-06-01T06:27:58.051Z",
+        "sources": [
+          {
+            "key": "solar-2021",
+            "name": "NASA GSFC · Sonnenfinsternisse",
+            "url": "https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html"
+          }
+        ]
+      }
     }
   ]
 }

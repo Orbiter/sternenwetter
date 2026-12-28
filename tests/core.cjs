@@ -143,7 +143,10 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   const paths = fs.readdirSync('docs', { recursive: true }).filter((f) => f.endsWith('.html'));
   const records = require('../events/published.json').events;
   const base = fs.readFileSync('docs/index.html', 'utf8').match(/rel="canonical" href="([^"]+)"/)[1];
-  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/')).length, 18);
+  const guides = require('../tools/event-guides.cjs');
+  const guideFiles = new Map(Object.entries(guides).map(([id, guide]) => ['wissen/' + id + '.html', guide]));
+  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 18);
+  for (const file of guideFiles.keys()) assert.ok(paths.includes(file), file);
   assert.ok(paths.includes('ereignisse/index.html'));
   for (const record of records) {
     for (const file of [record.path, ...record.previousPaths]) assert.ok(paths.includes(file), file);
@@ -155,7 +158,11 @@ test('generated documents and sitemap agree, relative assets exist', () => {
     const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
     assert.deepEqual([...html.matchAll(/rel="canonical" href="([^"]+)"/g)].map((m) => m[1]), [canonical], file);
     let indexable = true;
-    if (!file.startsWith('ereignisse/')) {
+    if (guideFiles.has(file)) {
+      assert.deepEqual(headings, [guideFiles.get(file).title + ' beobachten']);
+      assert.equal(html.match(/data-series="/g)?.length, 1, file);
+      assert.doesNotMatch(html, /unavailable_after|noindex/);
+    } else if (!file.startsWith('ereignisse/')) {
       assert.deepEqual(headings, ['Sternenwetter'], file);
     } else {
       assert.equal(headings.length, 1, file);

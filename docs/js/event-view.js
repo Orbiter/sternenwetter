@@ -35,6 +35,9 @@ globalThis.EventView = (() => {
     if (event.kind === 'solar') {
       columns = ['Beginn', 'Maximum', 'Ende', 'Bedeckt'];
       text = 'Der Anteil der verdeckten Sonnenfläche bezieht sich auf das örtliche Maximum.';
+    } else if (event.kind === 'lunar') {
+      columns = ['Sichtbar', 'Phase'];
+      text = 'Der Mond steht mindestens 1° hoch, die Sonne unter dem Horizont. Die Zeitspanne umfasst auch den Halbschatten. Die letzte Spalte nennt die stärkste noch sichtbare Phase.';
     } else if (event.kind === 'meteor') {
       columns = nights.map((w) => NightTime.fmt(Date.parse(w.startsAt), zone, { day: 'numeric', month: 'short' }) + ' abends');
       text = 'Die Sonne steht mindestens 12° unter dem Horizont. Die zweite Uhrzeit gehört zum nächsten Morgen.';
@@ -55,6 +58,15 @@ globalThis.EventView = (() => {
           if (!(from < until && start < until)) return '–';
           return (from < start ? 'bis ' : clock(from) + '–') + clock(until);
         });
+      } else if (event.kind === 'lunar') {
+        const window = SkyEvents.lunarWindow(event, sky);
+        const phase = SkyEvents.local(event, city, sky, start).peak?.type;
+        const until = Math.min(end, window?.end);
+        const from = Math.max(start, window?.start);
+        const labels = { total: 'Total', partial: 'Partiell', penumbral: 'Halbschatten' };
+        cells = from < until && phase
+          ? [(window.start < start ? 'bis ' : clock(from) + '–') + clock(until), labels[phase]]
+          : ['–', '–'];
       } else {
         const v = SkyEvents.local(event, city, sky, start).peak;
         if (!v || v.at >= end) cells = columns.map(() => '–');
@@ -79,11 +91,19 @@ globalThis.EventView = (() => {
       <p class="note">Die Berechnung setzt freie Sicht voraus. Bewölkung und örtliche Hindernisse können die Sicht einschränken.</p></section>`;
   }
 
+  // Both the static build and the open guide use the first remaining confirmed window.
+  function guideTarget(series, entries, root) {
+    const next = entries.filter((e) => e.record.seriesId === series && e.status.canPlan)
+      .sort((a, b) => a.status.remaining[0].startsAt - b.status.remaining[0].startsAt || a.at - b.at)[0];
+    return next ? { href: root + next.record.path, label: next.name + ' am ' + date(next.at) }
+      : { href: root + 'index.html#special', label: 'Zum Himmelskalender' };
+  }
+
   function actions(item, entries, root) {
     const { record, status, at } = item;
     const other = entries.find((e) => record.seriesId && e.record.seriesId === record.seriesId && e.at > at && e.status.canPlan);
     const successor = status.state === 'archived' && other
-      ? `<a class="action" href="${root}${other.record.path}">${other.name} ${other.key.slice(0, 4)} ansehen ${icon('next', 16)}</a>`
+      ? `<a class="action" href="${root}${other.record.path}">${other.name} am ${date(other.at)} ansehen ${icon('next', 16)}</a>`
       : '';
     const fallback = `<a class="action" href="${root}index.html#special">Zum Himmelskalender ${icon('next', 16)}</a>`;
     return { successor, fallback };
@@ -121,5 +141,5 @@ globalThis.EventView = (() => {
       : 'Für diesen Zeitraum sind keine weiteren Beobachtungstermine eingetragen.';
     return { state, lead, active, content: content || '<p>Für diesen Zeitraum sind keine Termine eingetragen.</p>' };
   }
-  return { labels, notice, clock, date, comparison, observingTimes, actions, overview, esc };
+  return { labels, notice, clock, date, comparison, observingTimes, guideTarget, actions, overview, esc };
 })();

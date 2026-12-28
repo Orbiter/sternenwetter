@@ -29,8 +29,8 @@ async function render() {
     for (const p of require('../events/published.json').events) {
       const data = card(p);
       const file = path.resolve(__dirname, '../docs', data.file);
-      const kind = catalog.events.find((e) => e.id === p.catalogIds[0])?.kind;
-      if (!kind && fs.existsSync(file)) continue; // Keep existing artwork after catalog pruning.
+      const { kind, type } = catalog.events.find((e) => e.id === p.catalogIds[0]) || {};
+      if (fs.existsSync(file) && (!kind || process.argv.includes('--missing'))) continue;
       await page.goto(template);
       await page.evaluate(async (data) => {
         await document.fonts.ready;
@@ -38,7 +38,7 @@ async function render() {
         await document.fonts.ready;
         if (!document.fonts.check('600 82px DM') || !document.querySelector('img').naturalWidth)
           throw Error('Missing local card assets');
-      }, { ...data, kind });
+      }, { ...data, kind, type });
       fs.mkdirSync(path.dirname(file), { recursive: true });
       await page.screenshot({ path: file, type: 'jpeg', quality: 92 });
       console.log(data.file);

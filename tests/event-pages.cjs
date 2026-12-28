@@ -6,7 +6,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 require('../docs/js/catalog');
-const [solar, meteor, next, asteroid] = require('../events/published.json').events;
+const { events } = require('../events/published.json');
+const [solar, meteor, next] = events;
 const origin = 'https://example.test/sternenwetter/';
 const ms = Date.parse;
 const end = (record) => ms(record.windows.at(-1).endsAt);
@@ -188,14 +189,37 @@ async function run(browser, dir) {
   for (const file of ['ereignisse/2027/08/index.html', 'ereignisse/2027/index.html', 'ereignisse/index.html']) {
     const overview = await open(file, start);
     await resume(overview, end(solar));
-    assert.equal(await overview.locator('.entry[data-state=archived]').count(), 1);
+    const members = events.filter((e) => e.path.startsWith(path.posix.dirname(file) + '/'));
+    assert.equal(await overview.locator('.entry[data-state=archived]').count(),
+      members.filter((e) => end(e) <= end(solar)).length);
     assert.equal(await state(overview), 'current');
-    await resume(overview, file === 'ereignisse/index.html' ? end(asteroid) : end(meteor));
+    await resume(overview, Math.max(...members.map(end)));
     assert.equal(await state(overview), 'archived');
     assert.equal(await overview.getAttribute('meta[name=robots]', 'content'), 'noindex');
     assert.equal(await overview.locator('.entry:not([data-state=archived])').count(), 0);
     await overview.close();
   }
+  const guide = await open('wissen/perseiden.html', start, { width: 320 });
+  const target = () => guide.locator('a[data-series]').evaluate((a) => a.href);
+  assert.equal(await target(), origin + meteor.path);
+  await resume(guide, end(meteor));
+  assert.equal(await target(), origin + next.path);
+  assert.match(await guide.innerText('a[data-series]'), /2028/);
+  await resume(guide, end(next));
+  assert.equal(await target(), origin + 'index.html#special');
+  assert.equal(await guide.locator('meta[name=robots]').count(), 0);
+  assert.ok(await guide.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await guide.close();
+
+  const july = events.find((e) => e.path === 'ereignisse/2028/07/mondfinsternis.html');
+  const moon = await open(july.path + '?ort=berlin', start, { width: 320 });
+  assert.match(await moon.innerText('.sharedStation'), /Halbschatten/);
+  assert.match(await moon.innerText('[data-station=wien]'), /Partiell/);
+  assert.ok(await moon.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await resume(moon, end(july));
+  await retired(moon);
+  assert.match(await moon.getAttribute('.content .action', 'href'), /2028\/12\/mondfinsternis/);
+  await moon.close();
   const plain = await open(solar.path, start, { static: true });
   assert.match(await plain.innerText('.eyebrow'), /2\. August 2027/);
   assert.equal(await plain.locator('tbody tr').count(), 9);

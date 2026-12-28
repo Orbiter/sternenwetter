@@ -4,6 +4,7 @@ const path = require('node:path');
 const { evaluate } = require('../docs/js/event-status.js');
 const { monthFor, monthsFor, snapshot, writeNotices, sourceLinks, escapeHTML: esc } = require('./event-paths.cjs');
 const { card } = require('./event-cards.cjs');
+const guides = require('./event-guides.cjs');
 const template = fs.readFileSync(path.join(__dirname, 'event-template.html'), 'utf8');
 require('../docs/js/event-view.js');
 const { labels, notice, date, clock, comparison, observingTimes, actions } = EventView;
@@ -22,7 +23,14 @@ function describe(record, catalog, now) {
   if (!status.canPlan) lead = notice(status);
   else if (event.kind === 'solar')
     lead = 'Wie viel der Sonnenscheibe verdeckt der Mond? Vergleiche Beginn, Maximum und Ende der Finsternis in neun Städten.';
-  else if (event.kind === 'meteor')
+  else if (event.kind === 'lunar') {
+    const peak = 'Die Finsternis erreicht um ' + clock(at) + ' Uhr ihr Maximum. ';
+    lead = peak + (at < Date.parse(record.windows[0].startsAt)
+      ? 'An den erfassten Orten geht der Mond erst danach auf. Welche Phase kannst du noch sehen?'
+      : event.type === 'penumbral'
+        ? 'Der Mond durchquert nur den Halbschatten der Erde. Achte auf eine leichte Verdunkelung der Mondscheibe.'
+        : 'Vergleiche, wann der Mond in neun Städten über dem Horizont steht und welche Phase du sehen kannst.');
+  } else if (event.kind === 'meteor')
     lead = `Das Maximum wird gegen ${clock(at)} Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?`;
   else if (event.kind === 'asteroid' && event.au) {
     const distance = Math.round(event.au * 149597870.7 / 1000) * 1000;
@@ -31,16 +39,18 @@ function describe(record, catalog, now) {
   return { record, data, status, event, name, key, at, lead };
 }
 
-function sources(item) {
+function sources(item, root) {
   const { record, data } = item;
   const checked = data.checkedAt ? 'Zuletzt geprüft am ' + date(Date.parse(data.checkedAt)) : 'Prüfdatum unbekannt';
   const credits = [];
-  if (record.archive.sources.some((s) => s.key.startsWith('solar-')))
+  if (record.archive.sources.some((s) => /^(solar|lunar)-/.test(s.key)))
     credits.push("Eclipse Predictions by Fred Espenak, NASA's GSFC");
   if (record.archive.sources.some((s) => s.key.startsWith('almanac-')))
     credits.push('Sky Event Almanacs Courtesy of Fred Espenak, www.AstroPixels.com');
+  const guide = guides[record.seriesId];
+  const more = guide ? `<p class="note"><a href="${root}wissen/${record.seriesId}.html">Ratgeber · ${guide.title} beobachten</a></p>` : '';
   return `<section class="sources"><h2>Quellen und Datenstand</h2><p>${checked}</p>
-    ${sourceLinks(record)}${credits.length ? '<p class="note">' + credits.join('<br>') + '</p>' : ''}</section>`;
+    ${sourceLinks(record)}${credits.length ? '<p class="note">' + credits.join('<br>') + '</p>' : ''}${more}</section>`;
 }
 
 function details(item, entries, cities, root) {
@@ -51,8 +61,30 @@ function details(item, entries, cities, root) {
     <a href="https://science.nasa.gov/eclipses/safety/" rel="noreferrer">Sicherheitshinweise der NASA ↗</a></section>` : '';
   const times = observingTimes(status);
   return {
-    content: (status.canPlan ? comparison(item, cities, root) : successor || fallback) + sources(item),
+    content: (status.canPlan ? comparison(item, cities, root) : successor || fallback) + sources(item, root),
     aside: times + safety + (status.canPlan ? fallback : ''),
+  };
+}
+
+function guideList(root) {
+  const rows = Object.entries(guides).map(([id, guide]) =>
+    `<li><a href="${root}wissen/${id}.html">${guide.title} ${icon('next', 17)}</a></li>`);
+  return `<nav class="box periods"><h2>Ratgeber</h2><ul>${rows.join('')}</ul></nav>`;
+}
+
+function guidePage(series, guide, entries, root) {
+  const link = EventView.guideTarget(series, entries, root);
+  const heading = guide.title + ' beobachten';
+  const sections = guide.sections.map(([title, text]) => `<section><h2>${title}</h2><p>${text}</p></section>`);
+  const url = guide.url || 'https://science.nasa.gov/solar-system/meteors-meteorites/' + guide.source + '/';
+  return {
+    state: 'guide', heading, title: heading, lead: guide.lead, description: guide.lead,
+    eyebrow: `<span>Ratgeber</span> ${guide.season}`,
+    content: sections.join('\n') + `<section class="sources"><h2>Weiterlesen</h2>
+      <p><a href="${url}" rel="noreferrer">NASA · ${guide.title} ↗</a></p>
+      <a href="${root}ereignisse/index.html">Alle Ereignisse nach Monat</a></section>`,
+    aside: `<section class="box guideNext"><h2>${icon('calendar')} Beobachtung planen</h2>
+      <a class="action" data-series="${series}" href="${link.href}"><span>${link.label}</span>${icon('next', 17)}</a></section>`,
   };
 }
 
@@ -185,8 +217,12 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
       state, heading, title: (active ? '' : labels[state] + ' · ') + (key.length === 7 ? 'Himmelsereignisse im ' : '') + heading,
       description: heading + '. ' + lead, lead,
       eyebrow: icon('calendar', 17) + ' ' + (active ? (key.length === 7 ? 'Monatsübersicht' : 'Kalender') : labels[state]),
-      content, aside,
+      content, aside: aside + (!key ? guideList(rootFor(file)) : ''),
     }, active);
+  }
+  for (const [series, guide] of Object.entries(guides)) {
+    const file = 'wissen/' + series + '.html';
+    render(file, '', guidePage(series, guide, entries, rootFor(file)), true);
   }
   writeNotices(published, output, base);
 };

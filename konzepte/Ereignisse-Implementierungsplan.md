@@ -2,7 +2,7 @@
 
 [Zum Konzept](Ereignisse.md) · [Bestehender Kalender](../docs/index.html#special) · [Veröffentlichung der Website](../README.md#publish)
 
-**Stand vom 28. Dezember 2026.** Die vier [Pilotseiten](https://sternenwetter.de/ereignisse/) sind veröffentlicht und die [automatische Pflege](../README.md#event-maintenance) ist aktiv. Der erste echte Fristwechsel steht am 2. August 2027 an.
+**Stand vom 28. Dezember 2026.** Die vier [Pilotseiten](https://sternenwetter.de/ereignisse/) sind veröffentlicht und die [automatische Pflege](../README.md#event-maintenance) ist aktiv. Mit Schritt 9 umfasst die Auswahl 19 Termine in 16 Monaten. Der erste Fristwechsel verschiebt sich auf den 3. Januar 2027.
 
 | Etappe | Schritte | Ergebnis |
 | --- | --- | --- |
@@ -112,11 +112,17 @@ Mit der früheren HTML-Vorlage und dem aktuellen Verzeichnis entstand nach dem l
 
 **Veröffentlicht am 28. Dezember 2026 um 21:03 UTC** · Der [erste Veröffentlichungslauf](https://github.com/Orbiter/sternenwetter/actions/runs/52384908970) bestätigte alle 35 geprüften Dateien. Die 29 HTML-Seiten, die vier Vorschaubilder, die Zuordnung der Kalenderlinks und die [Sitemap](https://sternenwetter.de/sitemap.xml) stimmten mit der geprüften Ausgabe überein. Im [Monatsbericht](https://github.com/Orbiter/sternenwetter/blob/event-releases/report.json) waren zwei Termine im August 2027, einer im August 2028 und einer im April 2029 offen. Die kopierten Links [ohne Ort](https://sternenwetter.de/ereignisse/2028/08/perseiden.html) und [mit Berlin](https://sternenwetter.de/ereignisse/2028/08/perseiden.html?ort=berlin) öffneten dieselbe Seite. Nur die zweite Adresse markierte Berlin.
 
-Der erste echte Wechsel ist der Beginn der Finsternis am 2. August 2027 um 07:59:58,873 UTC. Die Augustübersicht muss weiterhin zwei offene Termine zeigen. Erst am Ende um 10:23:14,429 UTC wechselt die Finsternis ins Archiv. [Anleitung zur öffentlichen Prüfung](../README.md#event-maintenance)
+Der erste Wechsel der vier Pilotseiten bleibt der Beginn der Finsternis am 2. August 2027 um 07:59:58,873 UTC. Mit den zusätzlichen Monaten wird die automatische Prüfung bereits im Januar benötigt. [Anleitung zur öffentlichen Prüfung](../README.md#event-maintenance)
 
 ## 9. Weitere Monate aufnehmen
 
-- [ ] Nach erfolgreicher Ablaufprobe und Freigabe weitere Finsternisse und große Meteorströme monatsweise ergänzen. Für jeden neuen Ereignistyp zuerst eine belastbare Regel für das Beobachtungsende festlegen.
-- [ ] Ratgeber wie `/wissen/perseiden.html` mit dem nächsten bestätigten Termin verbinden. Kurzlebige Überflüge und reine Live-Treffer bleiben im interaktiven Kalender.
+- [x] Nach erfolgreicher Ablaufprobe und Freigabe weitere Finsternisse und große Meteorströme monatsweise ergänzen. Für jeden neuen Ereignistyp zuerst eine belastbare Regel für das Beobachtungsende festlegen.
+- [x] Ratgeber wie `/wissen/perseiden.html` mit dem nächsten bestätigten Termin verbinden. Kurzlebige Überflüge und reine Live-Treffer bleiben im interaktiven Kalender.
 
 **Abnahme** · Der Monatsbericht erklärt jede neue, geänderte und archivierte Adresse. Frühere Links bleiben erreichbar. Ohne bestätigten Folgetermin führt der Ratgeber zum aktuellen Kalender.
+
+**Ausbau am 28. Dezember 2026** · Für 2027 und 2028 ergänzen Quadrantiden, Lyriden, Orioniden, Leoniden und Geminiden die beiden Perseiden-Ausgaben. Hinzu kommen vier Mondfinsternisse im Februar 2027 sowie im Januar, Juli und Dezember 2028 und die Sonnenfinsternis im Juni 2030. Die bisherigen Kennungen und Pfade bleiben erhalten.
+
+Die [Zeitberechnung](../tools/event-windows.cjs) begrenzt jede Mondfinsternis auf die sichtbaren Teile des Halbschattendurchgangs. Der Mond muss mindestens 1° hoch stehen und die Sonne am oder unter dem Horizont. Am [6. Juli 2028](../docs/ereignisse/2028/07/mondfinsternis.html) liegt das Maximum vor dem ersten regionalen Sichtfenster. In Wien ist noch ein Teil der partiellen Phase sichtbar, in Berlin nur der Halbschatten. Die [Tests](../tests/pilot-windows.cjs) prüfen die Grenzen für alle 180 Orte.
+
+Der [Monatsbericht](https://github.com/Orbiter/sternenwetter/blob/event-releases/report.json) nennt je Pfad den vorherigen und den neuen Zustand sowie geänderte Felder oder Verschiebungsziele. Die acht [Ratgeber](../tools/event-guides.cjs) bleiben auch ohne Folgetermin erreichbar. Zum ersten Wechsel am 3. Januar 2027 um 16:23:51,987 UTC beginnt die Quadrantidennacht. Am Folgetag um 06:29:02,445 UTC endet sie. Dann wechselt der [Ratgeber](../docs/wissen/quadrantiden.html) zur Ausgabe 2028 und der Januar 2027 verlässt die Sitemap.

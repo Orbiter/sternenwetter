@@ -61,7 +61,7 @@ test('the first deadline, exact boundaries, overnight membership and reports wit
   const gap = reportFor(registry, catalog, Date.parse(meteors.windows[0].endsAt));
   assert.equal(gap.nextChangeAt, meteors.windows[1].startsAt);
   assert.equal(gap.months['2027/08'].open[0].state, 'upcoming');
-  const archived = reportFor(registry, { events: [] }, Date.parse('2030-01-01T12:00Z'));
+  const archived = reportFor(registry, { events: [] }, Date.parse('2031-01-01T12:00Z'));
   assert.equal(archived.nextChangeAt, null);
   assert.equal(archived.months['2027/08'].archived.length, 2);
   assert.ok(!isDue(archived, Date.parse(archived.checkedAt) + 86399999));
@@ -77,6 +77,40 @@ test('the first deadline, exact boundaries, overnight membership and reports wit
     assert.equal(report.months[month].unconfirmed[0].reason, 'date changed');
   assert.deepEqual(report.months['2030/07'].moved, [{ id: event.id, path: old, to: event.path }]);
   assert.equal(report.nextChangeAt, new Date(endsAt).toISOString());
+});
+
+test('monthly changes explain new, corrected, blocked, moved and archived addresses without duplicates', () => {
+  const pilots = { events: registry.events.slice(0, 4) };
+  const clock = Date.parse('2027-01-01T00:00:00Z');
+  const original = reportFor(pilots, catalog, clock);
+  const full = reportFor(registry, catalog, clock, original);
+  const added = Object.values(full.changes).flat();
+  assert.equal(added.length, 15);
+  assert.ok(added.every((row) => row.from === null && row.to === 'upcoming'));
+  assert.equal(new Set(added.map((row) => row.path)).size, added.length);
+  for (const [file, owner] of Object.entries(original.owners)) assert.equal(full.owners[file], owner);
+  assert.deepEqual(reportFor(registry, catalog, clock, full).changes, {});
+  const peak = registry.events.find((p) => p.catalogIds[0] === 'meteor-Quadrantid-2027-01-04');
+  assert.equal(full.nextChangeAt, peak.windows[0].startsAt);
+  const ongoing = reportFor(registry, catalog, Date.parse(full.nextChangeAt), full);
+  assert.equal(ongoing.changes['2027/01'][0].to, 'ongoing');
+  const retired = reportFor(registry, catalog, Date.parse(peak.windows.at(-1).endsAt), ongoing);
+  assert.equal(retired.changes['2027/01'][0].to, 'archived');
+  assert.equal(retired.guides['wissen/quadrantiden.html'], 'ereignisse/2028/01/quadrantiden.html');
+  const changed = structuredClone(registry);
+  changed.events[0].archive.title += ' (Korrektur)';
+  changed.events[1].withdrawn = true;
+  const correction = reportFor(changed, catalog, clock, full).changes['2027/08'];
+  assert.deepEqual(correction[0].changed, ['title']);
+  assert.equal(correction[1].to, 'unconfirmed');
+  const moved = structuredClone(pilots);
+  moved.events[0].previousPaths = [solar.path];
+  moved.events[0].archive.at = '2027-07-31T12:00:00Z';
+  moved.events[0].path = 'ereignisse/2027/07/sonnenfinsternis.html';
+  delete moved.events[0].windows;
+  const notice = reportFor(moved, catalog, clock, original).changes['2027/08'][0];
+  assert.equal(notice.to, 'moved');
+  assert.equal(notice.destination, moved.events[0].path);
 });
 
 test('a late check catches up offline, a failed publication stays due and identical checks keep the receipt', (t) => {
@@ -123,6 +157,7 @@ test('a late check catches up offline, a failed publication stays due and identi
   assert.match(next.output, /changed=false/);
   assert.equal(next.report.missedChangeAt, null);
   assert.equal(next.report.digest, retry.report.digest);
+  assert.deepEqual(next.report.changes, retry.report.changes);
   assert.equal(next.report.months['2027/08'].archived.length, 1);
   store('daily', '');
   const daily = readState();
@@ -150,7 +185,8 @@ test('total import outage leaves a due review open while a different event archi
   assert.equal(august.archived[0].id, solar.id);
   assert.equal(august.unconfirmed[0].reason, 'review due');
   assert.equal(result.report.nextChangeAt, meteors.windows.at(-1).endsAt);
-  assert.ok(!read(file('offline/site/sitemap.xml')).includes('/2027/'));
+  assert.ok(!read(file('offline/site/sitemap.xml')).includes('/2027/08/'));
+  assert.ok(read(file('offline/site/sitemap.xml')).includes('/2027/10/orioniden.html'));
   const blocked = read(file('offline/site/' + meteors.path));
   assert.match(blocked, /content="noindex"/);
   assert.match(blocked, /Unbestätigt/);

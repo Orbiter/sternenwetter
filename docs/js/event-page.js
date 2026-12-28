@@ -23,6 +23,15 @@
     }
   }
 
+  const guide = $('a[data-series]');
+  if (guide) {
+    R.watch((now) => {
+      const target = V.guideTarget(guide.dataset.series, entries(now), root);
+      guide.setAttribute('href', target.href);
+      guide.querySelector('span').innerHTML = target.label;
+    });
+    return;
+  }
   if (!event) {
     // Keep the build's membership, including nights that span two months.
     const ids = new Set([...document.querySelectorAll('[data-entry]')].map((a) => a.dataset.entry));

@@ -7,14 +7,38 @@ const { parseArgs } = require('node:util');
 const { evaluate, utc } = require('../docs/js/event-status.js');
 const { validate, monthsFor, snapshot } = require('./event-paths.cjs');
 const { verifySite } = require('./verify-site.cjs');
+const guides = require('./event-guides.cjs');
 const project = path.resolve(__dirname, '..');
 const iso = (ms) => new Date(ms).toISOString();
+
+function changesSince(previous, months) {
+  const changes = {};
+  const byPath = (month) => new Map(Object.values(month || {}).flat().map((entry) => [entry.path, entry]));
+  for (const month of [...new Set([...Object.keys(previous), ...Object.keys(months)])].sort()) {
+    const before = byPath(previous[month]), after = byPath(months[month]);
+    const differences = [];
+    for (const path of new Set([...before.keys(), ...after.keys()])) {
+      const old = before.get(path), current = after.get(path);
+      const state = (entry) => entry ? entry.state || 'moved' : null;
+      const from = state(old), to = state(current);
+      // Older reports have only the state and deadline. Avoid inventing edits during migration.
+      const fields = ['to', 'reason', 'nextChangeAt'];
+      if (old?.title) fields.push('title', 'at', 'windows', 'catalogId', 'checkedAt', 'reviewAt', 'sources');
+      const changed = old && current ? fields.filter((key) => JSON.stringify(old[key]) !== JSON.stringify(current[key])) : [];
+      if (from === to && !changed.length) continue;
+      differences.push({ id: (current || old).id, path, from, to, changed, destination: current?.to });
+    }
+    if (differences.length) changes[month] = differences;
+  }
+  return changes;
+}
 
 function reportFor(registry, catalog, now, previous) {
   validate(registry);
   const months = {};
   const owners = {};
   const overdue = [];
+  const earliest = new Map();
   let next = Infinity;
   function month(key) {
     return months[key] ??= { open: [], moved: [], unconfirmed: [], archived: [] };
@@ -22,7 +46,17 @@ function reportFor(registry, catalog, now, previous) {
   for (const p of registry.events) {
     const data = snapshot(p, catalog);
     const status = evaluate(data, now);
-    const entry = { id: p.id, path: p.path, state: status.state };
+    const entry = {
+      id: p.id, path: p.path, state: status.state, title: p.archive.title, at: p.archive.at,
+      windows: data.windows, catalogId: p.catalogIds[0], checkedAt: data.checkedAt, reviewAt: data.reviewAt,
+      sources: p.archive.sources.map((s) => s.key),
+    };
+    if (p.seriesId && status.canPlan) {
+      const start = status.remaining[0].startsAt;
+      const other = earliest.get(p.seriesId);
+      if (!other || start < other.start || (start === other.start && Date.parse(entry.at) < Date.parse(other.at)))
+        earliest.set(p.seriesId, { start, path: p.path, at: entry.at });
+    }
     if (status.nextChangeAt !== null) {
       next = Math.min(next, status.nextChangeAt);
       entry.nextChangeAt = iso(status.nextChangeAt);
@@ -50,6 +84,9 @@ function reportFor(registry, catalog, now, previous) {
     nextChangeAt: Number.isFinite(next) ? iso(next) : null,
     overdueReviews: overdue,
     months: Object.fromEntries(Object.entries(months).sort(([a], [b]) => a.localeCompare(b))),
+    changes: changesSince(previous?.months || {}, months),
+    guides: Object.fromEntries(Object.keys(guides).map((id) =>
+      ['wissen/' + id + '.html', earliest.get(id)?.path || 'index.html#special'])),
     owners,
   };
 }
@@ -85,6 +122,8 @@ function prepare(dir, previous, revision, clock = Date.now) {
     }).trim();
     if (path.dirname(site) !== work) throw Error('Unexpected preview directory ' + site);
     Object.assign(report, verifySite(site, registry, catalog, report, process.env.SITE_URL || 'https://sternenwetter.de/'));
+    // A daily recheck should keep the last published changes visible.
+    if (report.digest === previous?.digest && previous.changes) report.changes = previous.changes;
     report.revision = revision;
     if (utc(report.nextChangeAt) <= clock()) throw Error('Deadline passed during build: ' + report.nextChangeAt);
     fs.renameSync(site, path.join(dir, 'site'));

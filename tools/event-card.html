@@ -19,7 +19,7 @@ h1 { margin: 14px 0 34px; font-size: 82px; line-height: 1.07; letter-spacing: -.
 <h1></h1>
 </main>
 <script>
-function render({ kind, date, title, seed }) {
+function render({ kind, type, date, title, seed }) {
   document.querySelector('time').textContent = date;
   const heading = document.querySelector('h1');
   heading.textContent = title;
@@ -68,6 +68,26 @@ function render({ kind, date, title, seed }) {
     disc(920, 264, 179, '#ffe8a6');
     disc(946, 239, 177, '#070e20');
     glow(769, 360, 92, [[0, '#fff'], [.14, '#fff5cb'], [1, '#ffb33800']]);
+  } else if (kind === 'lunar') {
+    const total = type === 'total';
+    glow(929, 289, 324, [[0, '#f3e7d966'], [.54, total ? '#d66c4744' : '#afbdee42'], [1, '#813f4100']]);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(929, 289, 180, 0, tau);
+    ctx.clip();
+    const moon = ctx.createRadialGradient(1036, 185, 0, 960, 212, 277);
+    moon.addColorStop(0, '#fff0d4');
+    moon.addColorStop(.42, total ? '#e8996a' : '#e1decd');
+    moon.addColorStop(.75, total ? '#b2472d' : '#b5b4b2');
+    moon.addColorStop(1, total ? '#381723' : '#797f92');
+    disc(929, 289, 180, moon);
+    for (let i = 0; i < 900; i++) {
+      disc(749 + random() * 360, 109 + random() * 360,
+        1 + Math.pow(random(), 6) * 29, random() < .6 ? '#56153216' : '#ffebcb0e');
+    }
+    if (type === 'partial')
+      glow(717, 548, 292, [[0, '#1b1524'], [.86, '#291b29ef'], [.94, '#462836ae'], [1, '#46283600']]);
+    ctx.restore();
   } else if (kind === 'asteroid') {
     glow(1490, 896, 760, [[0, '#080d1a'], [.72, '#102447'], [.834, '#347cc3'], [.86, '#aeeaff'], [.865, '#e8ffff'], [.87, '#5fb3ff9c'], [1, '#659fff00']]);
     ctx.strokeStyle = '#ffdb99';

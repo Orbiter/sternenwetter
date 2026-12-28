@@ -8,6 +8,9 @@ const { monthBoundary, rescheduled } = require('./fixtures/event-maintenance.jso
 const { confirm } = require('../tools/event-paths.cjs');
 const registry = require('../events/published.json');
 const [eclipse, perseids, next, apophis] = registry.events;
+const guides = require('../tools/event-guides.cjs');
+const permanent = 18 + Object.keys(guides).length;
+const lastEnd = () => registry.events.map(last).sort().at(-1);
 const project = path.resolve(__dirname, '..');
 const base = 'https://example.org/sternenwetter/';
 const august = 'ereignisse/2027/08/index.html';
@@ -61,7 +64,7 @@ function fixture(t, published, catalog) {
 test('fixed UTC previews are byte-identical across the whole site and leave the release untouched', (t) => {
   const inputs = ['events/LINKS.md', 'events/published.json', 'docs/sitemap.xml', 'docs/' + eclipse.path];
   const before = inputs.map((f) => read(project, f));
-  const run = () => preview(t, '2027-01-15T00:00:00Z');
+  const run = () => preview(t, '2027-01-01T00:00:00Z');
   const a = run(), b = run();
   assert.notEqual(a.dir, b.dir);
   assert.deepEqual(inputs.map((f) => read(project, f)), before);
@@ -69,7 +72,7 @@ test('fixed UTC previews are byte-identical across the whole site and leave the 
   assert.deepEqual(files(a.dir), files(b.dir));
   for (const file of files(a.dir))
     assert.ok(fs.readFileSync(path.join(a.dir, file)).equals(fs.readFileSync(path.join(b.dir, file))), file);
-  assert.equal(a.urls.length, 29);
+  assert.equal(a.urls.length, permanent + registry.events.length + 16 + 4 + 1);
   for (const p of registry.events) {
     const html = a.page(p.path, 'upcoming');
     assert.ok(html.includes('unavailable_after: ' + last(p)));
@@ -83,7 +86,7 @@ test('fixed UTC previews are byte-identical across the whole site and leave the 
 });
 
 test('calendar links and social cards reference the same dated, location-free documents', (t) => {
-  const result = preview(t, '2027-01-15T00:00:00Z');
+  const result = preview(t, '2027-01-01T00:00:00Z');
   const pages = JSON.parse(read(result.dir, 'js/event-pages.js').match(/^globalThis.EventPages = (.*);/s)[1]);
   assert.deepEqual(Object.keys(pages).sort(), registry.events.map((p) => p.catalogIds[0]).sort());
   const images = new Set();
@@ -133,7 +136,7 @@ test('the last contact archives only the eclipse and keeps the month and Perseid
   assert.match(html, /property="og:title" content="Archiv · Sonnenfinsternis am 2\. August 2027"/);
   assert.match(html, /property="og:description" content="[^"]*Beobachtungszeitraum ist vorbei/);
   assert.match(html, /2\. August 2027/);
-  assert.match(html, /class="action" href="\.\.\/\.\.\/\.\.\/index\.html#special"/);
+  assert.ok(html.includes('class="action" href="../../../ereignisse/2030/06/sonnenfinsternis.html"'));
   after.page(perseids.path, 'upcoming');
   const month = after.page(august, 'current');
   assert.match(month, /Beobachtungstermine[\s\S]+perseiden\.html[\s\S]+<h2>Archiv<\/h2>[\s\S]+sonnenfinsternis\.html/);
@@ -153,20 +156,38 @@ test('a same-month correction keeps the link and cannot advertise a card with th
   assert.ok(result.warnings.includes('Missing preview image for ' + eclipse.id));
 });
 
-test('only remaining nights are shown and the final dawn retires month and year together', (t) => {
+test('evergreen guides skip unconfirmed events, then fall back to the calendar without scripts', (t) => {
+  const records = structuredClone(registry);
+  const first = records.events.find((e) => e.id === perseids.id);
+  first.withdrawn = true;
+  const cwd = fixture(t, records, require('../events/catalog.json'));
+  const early = preview(t, '2027-01-03T12:00:00Z', cwd);
+  const guide = 'wissen/perseiden.html';
+  const page = read(early.dir, guide);
+  assert.ok(page.includes('data-series="perseiden" href="../' + next.path + '"'));
+  assert.ok(!page.includes(first.path));
+  assert.ok(early.urls.includes(base + guide));
+  assert.ok(early.page(first.path, 'unconfirmed').includes('../../../' + guide));
+  const done = preview(t, last(next), cwd);
+  assert.ok(done.urls.includes(base + guide));
+  assert.match(read(done.dir, guide), /data-series="perseiden" href="\.\.\/index.html#special"/);
+  assert.doesNotMatch(read(done.dir, guide), /noindex|unavailable_after|202[78]/);
+});
+
+test('only remaining nights are shown and the year stays current after the August archive', (t) => {
   const gap = preview(t, perseids.windows[0].endsAt);
   const html = gap.page(perseids.path, 'upcoming');
   assert.doesNotMatch(html, /22:30–04:21|2027-08-12T/);
   assert.match(html, /22:27–04:24/);
   const dawn = preview(t, last(perseids));
-  assert.equal(dawn.urls.length, 25);
+  assert.equal(dawn.urls.length, gap.urls.length - 2);
   assert.ok(dawn.page(perseids.path, 'archived').includes('href="../../../' + next.path + '"'));
   dawn.page(august, 'archived');
-  dawn.page('ereignisse/2027/index.html', 'archived');
+  dawn.page('ereignisse/2027/index.html', 'current');
   dawn.page('ereignisse/index.html', 'current');
   dawn.page(next.path, 'upcoming');
-  const final = preview(t, last(apophis));
-  assert.equal(final.urls.length, 18);
+  const final = preview(t, lastEnd());
+  assert.equal(final.urls.length, permanent);
   final.page('ereignisse/index.html', 'archived');
   assert.ok(!final.page(perseids.path, 'archived').includes(next.path));
 });
@@ -180,7 +201,7 @@ test('pruned events retain their sources and an overdue successor stays out of r
   const result = preview(t, at, fixture(t, records, catalog));
   assert.match(result.warnings, /review due/);
   assert.match(result.warnings, /missing/);
-  assert.equal(result.urls.length, 18);
+  assert.equal(result.urls.length, permanent);
   const html = result.page(perseids.path, 'archived');
   assert.ok(html.includes(perseids.archive.sources[0].url));
   assert.ok(html.includes('13. August 2027'));

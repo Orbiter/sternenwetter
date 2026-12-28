@@ -88,6 +88,14 @@ function verifySite(root, registry, catalog, report, base) {
       : states.includes('unconfirmed') ? 'unconfirmed' : 'archived');
   }
   for (const file of expected.keys()) requireFile(file, 'events/published.json');
+  for (const [file, target] of Object.entries(report.guides)) {
+    if (!requireFile(file, 'event guides')) continue;
+    const series = path.basename(file, '.html');
+    const html = read(file);
+    if (!html.includes('<body data-state="guide">') ||
+        !html.includes(`data-series="${series}" href="../${target}"`))
+      errors.add(file + ' must point to ' + target);
+  }
   for (const p of registry.events) {
     if (!files.has(p.path)) continue;
     const html = read(p.path);

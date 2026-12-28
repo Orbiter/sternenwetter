@@ -119,6 +119,41 @@ globalThis.SkyEvents = (() => {
     } else for (let i = -Math.floor(minutes); i <= minutes; i++) yield i;
   }
   const planning = 14 * day;
+  const lunarEclipses = new Map();
+  function lunarEclipse(at) {
+    if (!lunarEclipses.has(at)) lunarEclipses.set(at, A.SearchLunarEclipse(new Date(at - day)));
+    return lunarEclipses.get(at);
+  }
+  const lunarVisible = (sky, at) =>
+    sky.position('Moon', at).alt >= 1 && sky.position('Sun', at).geometric <= 0;
+  // The regional eclipse pages cover one continuous visible interval per station.
+  // Refine rise/set or twilight within the physical penumbral contacts.
+  function lunarWindow(event, sky) {
+    const at = Date.parse(event.at);
+    const eclipse = lunarEclipse(at);
+    const peak = +eclipse.peak.date;
+    if (Math.abs(peak - at) > 60000 || eclipse.kind !== event.type) throw Error('Review lunar eclipse ' + event.id);
+    const radius = Math.round(eclipse.sd_penum * 60000);
+    const first = peak - radius, end = peak + radius;
+    let visible = [peak, first, end - 1].find((t) => lunarVisible(sky, t));
+    if (visible === undefined) {
+      visible = first;
+      while (visible < end && !lunarVisible(sky, visible)) visible += 60000;
+      if (visible >= end) return null;
+    }
+    function edge(outside, inside) {
+      while (Math.abs(inside - outside) > 1) {
+        const mid = Math.floor((inside + outside) / 2);
+        if (lunarVisible(sky, mid)) inside = mid;
+        else outside = mid;
+      }
+      return inside;
+    }
+    return {
+      start: lunarVisible(sky, first) ? first : edge(first, visible),
+      end: lunarVisible(sky, end - 1) ? end : edge(end, visible) + 1,
+    };
+  }
   function minorPosition(obs, at, a, b) {
     const f = (at - a[0]) / (b[0] - a[0]);
     const mix = (k) => a[k] + f * (b[k] - a[k]);
@@ -216,12 +251,12 @@ globalThis.SkyEvents = (() => {
     }
     if (kind === 'lunar') {
       choice.step = 60000;
-      const l = A.SearchLunarEclipse(new Date(t - day));
+      const l = lunarEclipse(t);
       const span = l.sd_penum * 60000;
       for (const i of offsets(span / 60000, distant)) {
-        const at = t + i * 60000,
-          moon = sky.position('Moon', at);
-        if (at < now || moon.alt < 1 || sky.position('Sun', at).geometric > 0) continue;
+        const at = t + i * 60000;
+        if (at < now || !lunarVisible(sky, at)) continue;
+        const moon = sky.position('Moon', at);
         const candidate = {
           weight: (-100 * Math.abs(i)) / l.sd_penum,
           at,
@@ -417,5 +452,5 @@ globalThis.SkyEvents = (() => {
     cache.set(e, { choice, from: now, until });
     return choice;
   }
-  return { local, position, fromRa, sunlit, separation, cluster, radiants };
+  return { local, position, fromRa, sunlit, separation, cluster, radiants, lunarWindow };
 })();

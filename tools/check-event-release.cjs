@@ -6,7 +6,8 @@ const { setTimeout: sleep } = require('node:timers/promises');
 
 async function checkRelease(report, base, retries = 0) {
   const { expectedFiles, owners, months } = report;
-  const required = ['index.html', 'sitemap.xml', 'js/event-pages.js', 'ereignisse/index.html', ...Object.keys(owners)];
+  const required = ['index.html', 'sitemap.xml', 'js/event-pages.js', 'ereignisse/index.html',
+    ...Object.keys(owners), ...Object.keys(report.guides || {})];
   for (const month of Object.keys(months))
     required.push('ereignisse/' + month + '/index.html', 'ereignisse/' + month.slice(0, 4) + '/index.html');
   for (const file of required)

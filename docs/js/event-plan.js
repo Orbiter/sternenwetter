@@ -151,12 +151,16 @@ globalThis.EventPlan = (() => {
       }
     };
     save.onclick = () => {
-      const now = Date.now();
-      const row = calculate(now);
-      // Do not silently substitute a different time for the one the visitor saw.
-      if (row?.peak && row.at === current?.at && R.exportWindow(row, now))
-        EventCalendar.download([row], model.zone, model.station.title);
-      else refresh();
+      const validate = () => {
+        const now = Date.now();
+        const row = calculate(now);
+        // Do not silently substitute a different time for the one the visitor saw.
+        if (row?.peak && row.at === current?.at && R.exportWindow(row, now)) return row;
+        refresh();
+        return null;
+      };
+      const row = validate();
+      if (row) EventCalendar.openExport(row, model.zone, model.station.title, () => !!validate());
     };
     function destroy() {
       request?.abort();

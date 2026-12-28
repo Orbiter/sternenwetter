@@ -80,6 +80,7 @@ const modules = [
   'catalog',
   'time',
   'places',
+  'calendar-export',
   'laufwetter',
   'ephemeris',
   'ranking',

@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-12-28T21:15:47.771Z",
-  "lastPublishedAt": "2026-12-28T21:16:13.701Z",
+  "checkedAt": "2026-12-28T23:47:24.532Z",
+  "lastPublishedAt": "2026-12-28T23:47:46.932Z",
   "missedChangeAt": null,
   "nextChangeAt": "2027-01-03T16:23:51.987Z",
   "overdueReviews": [],
@@ -527,139 +527,7 @@
       "archived": []
     }
   },
-  "changes": {
-    "2027/01": [
-      {
-        "id": "sw-0005",
-        "path": "ereignisse/2027/01/quadrantiden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2027/02": [
-      {
-        "id": "sw-0006",
-        "path": "ereignisse/2027/02/mondfinsternis.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2027/04": [
-      {
-        "id": "sw-0007",
-        "path": "ereignisse/2027/04/lyriden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2027/10": [
-      {
-        "id": "sw-0008",
-        "path": "ereignisse/2027/10/orioniden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2027/11": [
-      {
-        "id": "sw-0009",
-        "path": "ereignisse/2027/11/leoniden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2027/12": [
-      {
-        "id": "sw-0010",
-        "path": "ereignisse/2027/12/geminiden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2028/01": [
-      {
-        "id": "sw-0011",
-        "path": "ereignisse/2028/01/quadrantiden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      },
-      {
-        "id": "sw-0012",
-        "path": "ereignisse/2028/01/mondfinsternis.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2028/04": [
-      {
-        "id": "sw-0013",
-        "path": "ereignisse/2028/04/lyriden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2028/07": [
-      {
-        "id": "sw-0014",
-        "path": "ereignisse/2028/07/mondfinsternis.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2028/10": [
-      {
-        "id": "sw-0015",
-        "path": "ereignisse/2028/10/orioniden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2028/11": [
-      {
-        "id": "sw-0016",
-        "path": "ereignisse/2028/11/leoniden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2028/12": [
-      {
-        "id": "sw-0017",
-        "path": "ereignisse/2028/12/geminiden.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      },
-      {
-        "id": "sw-0018",
-        "path": "ereignisse/2028/12/mondfinsternis.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ],
-    "2030/06": [
-      {
-        "id": "sw-0019",
-        "path": "ereignisse/2030/06/sonnenfinsternis.html",
-        "from": null,
-        "to": "upcoming",
-        "changed": []
-      }
-    ]
-  },
+  "changes": {},
   "guides": {
     "wissen/quadrantiden.html": "ereignisse/2027/01/quadrantiden.html",
     "wissen/lyriden.html": "ereignisse/2027/04/lyriden.html",
@@ -691,7 +559,7 @@
     "ereignisse/2028/12/mondfinsternis.html": "sw-0018",
     "ereignisse/2030/06/sonnenfinsternis.html": "sw-0019"
   },
-  "digest": "215d0db262daa4e2506649f11c025014351eb7a2bb75d9e16a03125ccd528475",
+  "digest": "d6c486f17bf59af223dbe3517dc819ed5a3acbcf0c500fa98568969d4bc5e8f6",
   "expectedFiles": {
     "ereignisse/2027/01/index.html": "30cd0db2a3613b2d47b98f7eac1de1c2f2d76ea51644e02e1e755c55ed5ee608",
     "ereignisse/2027/01/quadrantiden-2027-01-04-70bace1d.jpg": "88a20a9e7e74b5b7ce1b7833730f1c1c73ca3060f25becbb270be243b5381fd8",
@@ -752,26 +620,27 @@
     "ereignisse/2030/06/sonnenfinsternis.html": "ee5188d2b06b2d2121182fc0a19ce496b6ce4ab8689bb8210bf00eaa56ac6f13",
     "ereignisse/2030/index.html": "da60f2e7e3099700523d33796eb0437b234098b047d3f26c42b4f367a542d802",
     "ereignisse/index.html": "dfdef6782d6efbfbce4287cc433725775d53cf0cd78b1089670c656f616b3b8a",
-    "index.html": "38d8015eb9306afdb03854e5de0f48fab8604a76c53c71a9b5d5066a61823098",
+    "index.html": "d0db1d040a6c6e965c27e3aca32f1d40c4f3b4a7f4d459effd5328e5bc914130",
     "js/event-pages.js": "9fc6f20f549449400ee6f376eac27241e5db4da8c9c59154e5b083b983f74398",
-    "objekte/jupiter.html": "d5a1d9b20e783f8f0bbbe76319bd9c84e9b903f006775b7d41896231bc3b836b",
-    "objekte/mars.html": "5d77527ed4d426fc6eb383bbde35e9e4029a0e249e49cc4a709fa779bb5e1a7a",
-    "objekte/merkur.html": "1437947d7d5886038fdee522f102d054e19afa8d56d144c8b45f7434ab404e19",
-    "objekte/mond.html": "f773f40e8ed08923e5f0ba595b347d4f55be678c26c9162347e98a9abe3348f9",
-    "objekte/saturn.html": "dea15c07b6f6bff078fc1f6ec7d93ff0d4ff6954ed0f0138999ba4f1cf9b3fe3",
-    "objekte/sterne.html": "78e4c74d4a2ee2b97af57328d01eca70160e7e9d862c5e788013247300479708",
-    "objekte/venus.html": "714f4b120e9b9fc72e5d3d2f05455df039317932a2cfba2ed99104232e87a6ad",
-    "orte/berlin.html": "859eb55f57ea4cc2187c1c9043e770b2caadb275689cc5da6979dcda6ebb35f4",
-    "orte/dresden.html": "08f4dfe682d8308c5d198e46fcdaa3f2e607e500216bae57a8226fe4bd153e3a",
-    "orte/frankfurt_am_main.html": "0bb5cd1994efbbe52f6240caf23683da04e285899e9dbea9a53e7819bd278cf3",
-    "orte/hamburg.html": "abcbd7014a1283f744966404b1e20ff86d33a5d3654de2e128947ec44768e594",
-    "orte/koeln.html": "0f7a2c378f6611777905ee04a6d8e547d721bdf5f804e8cd7845ccac5ec9f927",
-    "orte/muenchen.html": "b6b4a7424ce9a44bba3238910189273a771df6461bb01846eef779f6232c18e4",
-    "orte/stuttgart.html": "a7a8c47aef11a35008c8f4747aaa02747d5ddcdac62c1e4f5832a19a5244d5ca",
-    "orte/wien.html": "aa71377cd4c2c9637ef2d66b449f0dac336c47c306c63f22dff7e0b91dfa1b0d",
-    "orte/zuerich.html": "80c4144778ced0edd92ca598ad6d9e3b30b5b497344946b6955129c797c9df98",
-    "sitemap.xml": "2228e60b6f4fd772c77231fb923a14c6c0bf2e85dfc6f6b8c8e17950c46eb56d",
-    "wissen/astronomische-daemmerung.html": "5406165099a43008dec4515514d8e34f9434e6ba66ae8eee6f46cef3e7eaf528",
+    "objekte/iss.html": "3e24922d276f834fa333d4fb4a40832408e9b4df63302a283485485ada02d1b3",
+    "objekte/jupiter.html": "9c172c7d74f7a8091e2c07db98e6e13ba68cf678d076f89499e8803515c26a0f",
+    "objekte/mars.html": "06294d96dd5023b9fbcfd29f066fbf87cbeca5e4a32c5d22765bce355b65d7eb",
+    "objekte/merkur.html": "a490c90aec2892d49fa43c93a88d0510cbad7088af97da522171843b83cd2b0f",
+    "objekte/mond.html": "1e464705ec27ee96bdabde7acc4385469b3d650370a7e55c98594893a36cf0b8",
+    "objekte/saturn.html": "cb5c1ed006159e5d96b1167d9846c3e78e8bb9479294a326d935eff5fe25636c",
+    "objekte/sterne.html": "b7ccbd4269b0fe6ac08f525eb50b64c739b4d98180c7326dd81ec460e27bc326",
+    "objekte/venus.html": "e439c294f9c42d7998730b3304fa14920d9c14bc47dd675774b7e968d097926c",
+    "orte/berlin.html": "230e68691808102bac2103bb259ad36863e0f6347f6ca36ff16c396bd037f365",
+    "orte/dresden.html": "19cb06cf8f0a2e2690942a333059aa9d1c0b37a30fbcba8320341932f2409c5d",
+    "orte/frankfurt_am_main.html": "a9ba74290babf0186f1e8ce53ef44a55a8983181ac2d565394253da145c38ec8",
+    "orte/hamburg.html": "633cdc76846bbb475abcc4d6f5f8071d335b9ebf0fac36dc85a13b05cc190c2f",
+    "orte/koeln.html": "a9d145dee9b548e439116c2e4a1192119f8d2427d463abd9dc417007fb13a04d",
+    "orte/muenchen.html": "daab56ed510359b26199435dfe168edd53538fa0f95e6654e3557095263f3b6c",
+    "orte/stuttgart.html": "a8d7f609bb6dd5da82e4c1fe09b2a3ada8d4f89e97efb4a076591d47eac423f2",
+    "orte/wien.html": "2cf8062e3fd5f90137bf6e38d397d5d30e674ad792671a55bae65ec22b59c045",
+    "orte/zuerich.html": "df289c0d0885a772372d730d65ffdaf890218df8147418aab2598f5ab0405104",
+    "sitemap.xml": "40e460afc47bdbd63f7fea349bb51a1ee21439c13f5aed60322279c368b22e26",
+    "wissen/astronomische-daemmerung.html": "444f91405e9077e8e02926e06342ac9a5a21dcd36bd9be577e23d620eb2b3ad9",
     "wissen/geminiden.html": "be2aa29c3ea5a9ab528dd35b83940b5bfb40098ec750a8e2e55496d7fe1e0a55",
     "wissen/leoniden.html": "602580c6b88ea430cd9d173ffeed51af8a387a3ad2f1dd54ea74215199d7a8d4",
     "wissen/lyriden.html": "bd0b705c96b09e92c0d44a379f9e118bc798993026d64eb8ea510afc620d0413",
@@ -781,6 +650,6 @@
     "wissen/quadrantiden.html": "316393619034b5a408c8ef5e6322af222ff4cde287f56feaabfec6ad24d7412b",
     "wissen/sonnenfinsternis.html": "05699c6bca32ccdb6670f488a6318f911337048bd65c7d9def84f38767bbce92"
   },
-  "revision": "e026fb82d643863e7a26a6c03ddee756f0e1ea24",
-  "publishedRevision": "e026fb82d643863e7a26a6c03ddee756f0e1ea24"
+  "revision": "3f3bb7ad54ac453bbde0f28db3849708545aed36",
+  "publishedRevision": "3f3bb7ad54ac453bbde0f28db3849708545aed36"
 }

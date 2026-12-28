@@ -1,0 +1,100 @@
+{
+  "checkedAt": "2026-12-28T21:02:37.596Z",
+  "lastPublishedAt": "2026-12-28T21:03:09.884Z",
+  "missedChangeAt": null,
+  "nextChangeAt": "2027-08-02T07:59:58.873Z",
+  "overdueReviews": [],
+  "months": {
+    "2027/08": {
+      "open": [
+        {
+          "id": "sw-0001",
+          "path": "ereignisse/2027/08/sonnenfinsternis.html",
+          "state": "upcoming",
+          "nextChangeAt": "2027-08-02T07:59:58.873Z"
+        },
+        {
+          "id": "sw-0002",
+          "path": "ereignisse/2027/08/perseiden.html",
+          "state": "upcoming",
+          "nextChangeAt": "2027-08-12T19:29:28.742Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/08": {
+      "open": [
+        {
+          "id": "sw-0003",
+          "path": "ereignisse/2028/08/perseiden.html",
+          "state": "upcoming",
+          "nextChangeAt": "2028-08-11T19:29:58.506Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2029/04": {
+      "open": [
+        {
+          "id": "sw-0004",
+          "path": "ereignisse/2029/04/apophis.html",
+          "state": "upcoming",
+          "nextChangeAt": "2029-04-13T18:54:00.000Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    }
+  },
+  "owners": {
+    "ereignisse/2027/08/sonnenfinsternis.html": "sw-0001",
+    "ereignisse/2027/08/perseiden.html": "sw-0002",
+    "ereignisse/2028/08/perseiden.html": "sw-0003",
+    "ereignisse/2029/04/apophis.html": "sw-0004"
+  },
+  "digest": "be110c53d4a5ef2ef9570c0c61c7a125afe86fb03f13c3739a2edf9d555e4667",
+  "expectedFiles": {
+    "ereignisse/2027/08/index.html": "f506f444573d4f470a23ff7123bb9fb9362e3b65ae66c55e09af67ade89689e2",
+    "ereignisse/2027/08/perseiden-2027-08-13-8987bc57.jpg": "4a58155c1d814b2cab71da7e2ca84158ed5c9c201300082ece9fd54acaf9c519",
+    "ereignisse/2027/08/perseiden.html": "d858ea3ddf9da8ca2338458d37b0d9f67af0aa7d8807e2dfd029753bef5d1015",
+    "ereignisse/2027/08/sonnenfinsternis-2027-08-02-abacd850.jpg": "a9ac8c803dee0cf5d52de3ec4a12adf6668c4d59e1e69d88d13e046fbf470945",
+    "ereignisse/2027/08/sonnenfinsternis.html": "343737661531debcad700f13edd2661dac1ca8f2930d318b69c1e98d6a17b668",
+    "ereignisse/2027/index.html": "9ddc78efc9bcba88a367655bae7a0e0c474cf027ce93e57209522f212bc1f52e",
+    "ereignisse/2028/08/index.html": "823127f0400ae6113b9fd6a2fe9e2b79caba07e5c899ffb12cc94e76e0f3a441",
+    "ereignisse/2028/08/perseiden-2028-08-12-30e7567e.jpg": "3eddf2d38d485415b05bc52bb471445706025905abe32865808002f3b8bfcc7e",
+    "ereignisse/2028/08/perseiden.html": "ebfea5c2638b1839d1267c91bcf6233a722d2d82c6660350f3b3cfc1a7d8df78",
+    "ereignisse/2028/index.html": "f93bd2ddece9c9ec2deca0c8120b5c7397d4ef4c40dfac6120772464440c00ce",
+    "ereignisse/2029/04/apophis-2029-04-13-e4d58f4d.jpg": "de4ef8e283b13ccbcb2f1a9af98e0cacddba2d9c2a818c3225be21700cef6da5",
+    "ereignisse/2029/04/apophis.html": "8df0e376a5238a38494b3f1cc957e1efc5aa3e0789a6bbd8b51a81408e7045c6",
+    "ereignisse/2029/04/index.html": "99b2a18670f54b2969544761f0f42e48be706fb7d86c773b645e25646feab057",
+    "ereignisse/2029/index.html": "13f291ea192b2341396ed059743a6ac485da8b1ee5dadf52dc802e2a08f40808",
+    "ereignisse/index.html": "1af196d47a5881eed94f9d57855bf9b6c3b378da3a6e6bbe374f0009f1d8bdcd",
+    "index.html": "c1f79ecd3fedba0079d40273c929dc5436e71eff1f7c72696ceee0a2bf35b345",
+    "js/event-pages.js": "a6e4966ca3762c2ebc9589550955e3b6e70fabae632fd3d44bcc584a5c2d01b4",
+    "objekte/jupiter.html": "c94cd91e073b10fcd645ea70fac36e159e882758cd4226ed75e7377fbdee2dbf",
+    "objekte/mars.html": "3d17e6f98099f86c800b5f4bf1bc74070e0ee4df883092b5003895bba54d4b3f",
+    "objekte/merkur.html": "79170be38c1678dbb3b43317a4bc5a295826152b7bd8dc4b74244eaae2a24397",
+    "objekte/mond.html": "8ed08b6723446a02c4fcd1e14165a4dffb0227dc448cb5791890a0459073d54c",
+    "objekte/saturn.html": "87929b5ebcc0dc76b6132a32a2bdde5320e2fe501dcc9506759c56d3d76000a6",
+    "objekte/sterne.html": "dab317f87ccbfc92433298626e8691f2fb19273b8ebac993b4fdd53fe4073f7a",
+    "objekte/venus.html": "42d428afb60aecbb73cce7311675db08731934c8a347ef8e52dfb4dab9f92ac3",
+    "orte/berlin.html": "d74bb21ad565d48c9a5af09ff823c0d921f1e5d37ac8374e4f9474a9260c27d3",
+    "orte/dresden.html": "56acc7b2b4c7dfa385fa7ee3b975ba1cc2f61f38665c1e85a7a16063a63107dc",
+    "orte/frankfurt_am_main.html": "beb1c4e46aeaa91c86d582d243881b99d7544f0aa61794644848b019c89b7789",
+    "orte/hamburg.html": "725e1e5c9cbc0701d297f6921a7d90c168bbbee869ec56d25236689b91491b4c",
+    "orte/koeln.html": "5513afbb5424c2bb23993bfd6d661019f4757fe9f7f32391c74ff912982a2fd9",
+    "orte/muenchen.html": "4015892f8c594503975c2f9618a06f19a73e4e95ef03b922318f58e786dc8952",
+    "orte/stuttgart.html": "99eb1021de990b9444e7cb08c589a679433e7376401b914c48996f27dbae8939",
+    "orte/wien.html": "88a3bf0ad44e7c79c62b406748586506ff3507a5aad234c2b4aaff9a7ba855e8",
+    "orte/zuerich.html": "a3d4f7714e725f2b14eb5607a2387f121b93af01c98f1fcf214a4f107a4d2b04",
+    "sitemap.xml": "ec4f53a3a626e03812ea8a46e72096f2053378a9db0d37a6385cd65e2cf538e3",
+    "wissen/astronomische-daemmerung.html": "2e337db6ac745b9337ef2dd3b84af5bc2ee522e82358c6cbb9aa78bff9547097"
+  },
+  "revision": "6f0c2e7f85e74f7d73e279e2d08f3cd682635a78",
+  "publishedRevision": "6f0c2e7f85e74f7d73e279e2d08f3cd682635a78"
+}

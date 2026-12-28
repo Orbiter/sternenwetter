@@ -1,23 +1,330 @@
 {
-  "checkedAt": "2026-12-28T21:04:37.393Z",
-  "lastPublishedAt": "2026-12-28T21:03:09.884Z",
+  "checkedAt": "2026-12-28T21:15:47.771Z",
+  "lastPublishedAt": "2026-12-28T21:16:13.701Z",
   "missedChangeAt": null,
-  "nextChangeAt": "2027-08-02T07:59:58.873Z",
+  "nextChangeAt": "2027-01-03T16:23:51.987Z",
   "overdueReviews": [],
   "months": {
+    "2027/01": {
+      "open": [
+        {
+          "id": "sw-0005",
+          "path": "ereignisse/2027/01/quadrantiden.html",
+          "state": "upcoming",
+          "title": "Quadrantiden",
+          "at": "2027-01-04T04:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2027-01-03T16:23:51.987Z",
+              "endsAt": "2027-01-04T06:29:02.445Z"
+            }
+          ],
+          "catalogId": "meteor-Quadrantid-2027-01-04",
+          "checkedAt": "2026-12-26T09:07:01.526Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2027"
+          ],
+          "nextChangeAt": "2027-01-03T16:23:51.987Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2027/02": {
+      "open": [
+        {
+          "id": "sw-0006",
+          "path": "ereignisse/2027/02/mondfinsternis.html",
+          "state": "upcoming",
+          "title": "Halbschatten-Mondfinsternis",
+          "at": "2027-02-20T23:12:44.142Z",
+          "windows": [
+            {
+              "startsAt": "2027-02-20T21:11:52.110Z",
+              "endsAt": "2027-02-21T01:13:36.174Z"
+            }
+          ],
+          "catalogId": "lunar-2027-02-20",
+          "checkedAt": "2026-12-26T10:25:46.125Z",
+          "reviewAt": null,
+          "sources": [
+            "lunar-2021"
+          ],
+          "nextChangeAt": "2027-02-20T21:11:52.110Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2027/04": {
+      "open": [
+        {
+          "id": "sw-0007",
+          "path": "ereignisse/2027/04/lyriden.html",
+          "state": "upcoming",
+          "title": "Lyriden",
+          "at": "2027-04-23T01:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2027-04-22T19:07:14.887Z",
+              "endsAt": "2027-04-23T03:23:41.540Z"
+            }
+          ],
+          "catalogId": "meteor-Lyrid-2027-04-23",
+          "checkedAt": "2026-12-26T09:07:01.526Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2027"
+          ],
+          "nextChangeAt": "2027-04-22T19:07:14.887Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
     "2027/08": {
       "open": [
         {
           "id": "sw-0001",
           "path": "ereignisse/2027/08/sonnenfinsternis.html",
           "state": "upcoming",
+          "title": "Sonnenfinsternis",
+          "at": "2027-08-02T10:06:34.636Z",
+          "windows": [
+            {
+              "startsAt": "2027-08-02T07:59:58.873Z",
+              "endsAt": "2027-08-02T10:23:14.429Z"
+            }
+          ],
+          "catalogId": "solar-2027-08-02",
+          "checkedAt": "2026-12-26T10:25:44.987Z",
+          "reviewAt": null,
+          "sources": [
+            "solar-2021"
+          ],
           "nextChangeAt": "2027-08-02T07:59:58.873Z"
         },
         {
           "id": "sw-0002",
           "path": "ereignisse/2027/08/perseiden.html",
           "state": "upcoming",
+          "title": "Perseiden",
+          "at": "2027-08-13T08:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2027-08-12T19:29:28.742Z",
+              "endsAt": "2027-08-13T03:16:59.395Z"
+            },
+            {
+              "startsAt": "2027-08-13T19:27:21.237Z",
+              "endsAt": "2027-08-14T03:18:36.449Z"
+            }
+          ],
+          "catalogId": "meteor-Perseid-2027-08-13",
+          "checkedAt": "2026-12-26T09:07:01.526Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2027"
+          ],
           "nextChangeAt": "2027-08-12T19:29:28.742Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2027/10": {
+      "open": [
+        {
+          "id": "sw-0008",
+          "path": "ereignisse/2027/10/orioniden.html",
+          "state": "upcoming",
+          "title": "Orioniden",
+          "at": "2027-10-22T00:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2027-10-21T17:01:15.335Z",
+              "endsAt": "2027-10-22T05:09:22.680Z"
+            }
+          ],
+          "catalogId": "meteor-Orionid-2027-10-22",
+          "checkedAt": "2026-12-26T09:07:01.526Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2027"
+          ],
+          "nextChangeAt": "2027-10-21T17:01:15.335Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2027/11": {
+      "open": [
+        {
+          "id": "sw-0009",
+          "path": "ereignisse/2027/11/leoniden.html",
+          "state": "upcoming",
+          "title": "Leoniden",
+          "at": "2027-11-18T06:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2027-11-17T16:25:06.143Z",
+              "endsAt": "2027-11-18T05:50:47.199Z"
+            },
+            {
+              "startsAt": "2027-11-18T16:24:13.323Z",
+              "endsAt": "2027-11-19T05:52:12.577Z"
+            }
+          ],
+          "catalogId": "meteor-Leonid-2027-11-18",
+          "checkedAt": "2026-12-26T09:07:01.526Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2027"
+          ],
+          "nextChangeAt": "2027-11-17T16:25:06.143Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2027/12": {
+      "open": [
+        {
+          "id": "sw-0010",
+          "path": "ereignisse/2027/12/geminiden.html",
+          "state": "upcoming",
+          "title": "Geminiden",
+          "at": "2027-12-14T20:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2027-12-14T16:11:25.743Z",
+              "endsAt": "2027-12-15T06:21:56.907Z"
+            }
+          ],
+          "catalogId": "meteor-Geminid-2027-12-14",
+          "checkedAt": "2026-12-26T09:07:01.526Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2027"
+          ],
+          "nextChangeAt": "2027-12-14T16:11:25.743Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/01": {
+      "open": [
+        {
+          "id": "sw-0011",
+          "path": "ereignisse/2028/01/quadrantiden.html",
+          "state": "upcoming",
+          "title": "Quadrantiden",
+          "at": "2028-01-04T10:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2028-01-03T16:23:37.657Z",
+              "endsAt": "2028-01-04T06:29:04.071Z"
+            },
+            {
+              "startsAt": "2028-01-04T16:24:41.987Z",
+              "endsAt": "2028-01-05T06:28:57.527Z"
+            }
+          ],
+          "catalogId": "meteor-Quadrantid-2028-01-04",
+          "checkedAt": "2026-12-26T10:26:51.729Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2028"
+          ],
+          "nextChangeAt": "2028-01-03T16:23:37.657Z"
+        },
+        {
+          "id": "sw-0012",
+          "path": "ereignisse/2028/01/mondfinsternis.html",
+          "state": "upcoming",
+          "title": "Partielle Mondfinsternis",
+          "at": "2028-01-12T04:13:00.859Z",
+          "windows": [
+            {
+              "startsAt": "2028-01-12T02:07:16.967Z",
+              "endsAt": "2028-01-12T06:18:44.751Z"
+            }
+          ],
+          "catalogId": "lunar-2028-01-12",
+          "checkedAt": "2026-12-26T10:25:46.125Z",
+          "reviewAt": null,
+          "sources": [
+            "lunar-2021"
+          ],
+          "nextChangeAt": "2028-01-12T02:07:16.967Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/04": {
+      "open": [
+        {
+          "id": "sw-0013",
+          "path": "ereignisse/2028/04/lyriden.html",
+          "state": "upcoming",
+          "title": "Lyriden",
+          "at": "2028-04-22T07:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2028-04-21T19:06:48.115Z",
+              "endsAt": "2028-04-22T03:24:10.930Z"
+            },
+            {
+              "startsAt": "2028-04-22T19:08:36.397Z",
+              "endsAt": "2028-04-23T03:22:09.289Z"
+            }
+          ],
+          "catalogId": "meteor-Lyrid-2028-04-22",
+          "checkedAt": "2026-12-26T10:26:51.729Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2028"
+          ],
+          "nextChangeAt": "2028-04-21T19:06:48.115Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/07": {
+      "open": [
+        {
+          "id": "sw-0014",
+          "path": "ereignisse/2028/07/mondfinsternis.html",
+          "state": "upcoming",
+          "title": "Partielle Mondfinsternis",
+          "at": "2028-07-06T18:19:38.378Z",
+          "windows": [
+            {
+              "startsAt": "2028-07-06T19:04:38.909Z",
+              "endsAt": "2028-07-06T20:55:21.336Z"
+            }
+          ],
+          "catalogId": "lunar-2028-07-06",
+          "checkedAt": "2026-12-26T10:25:46.125Z",
+          "reviewAt": null,
+          "sources": [
+            "lunar-2021"
+          ],
+          "nextChangeAt": "2028-07-06T19:04:38.909Z"
         }
       ],
       "moved": [],
@@ -30,7 +337,134 @@
           "id": "sw-0003",
           "path": "ereignisse/2028/08/perseiden.html",
           "state": "upcoming",
+          "title": "Perseiden",
+          "at": "2028-08-12T14:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2028-08-11T19:29:58.506Z",
+              "endsAt": "2028-08-12T03:16:34.045Z"
+            },
+            {
+              "startsAt": "2028-08-12T19:27:51.229Z",
+              "endsAt": "2028-08-13T03:18:11.244Z"
+            }
+          ],
+          "catalogId": "meteor-Perseid-2028-08-12",
+          "checkedAt": "2026-12-26T10:26:51.729Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2028"
+          ],
           "nextChangeAt": "2028-08-11T19:29:58.506Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/10": {
+      "open": [
+        {
+          "id": "sw-0015",
+          "path": "ereignisse/2028/10/orioniden.html",
+          "state": "upcoming",
+          "title": "Orioniden",
+          "at": "2028-10-21T07:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2028-10-20T17:01:40.900Z",
+              "endsAt": "2028-10-21T05:09:00.983Z"
+            },
+            {
+              "startsAt": "2028-10-21T16:59:58.464Z",
+              "endsAt": "2028-10-22T05:10:36.485Z"
+            }
+          ],
+          "catalogId": "meteor-Orionid-2028-10-21",
+          "checkedAt": "2026-12-26T10:26:51.729Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2028"
+          ],
+          "nextChangeAt": "2028-10-20T17:01:40.900Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/11": {
+      "open": [
+        {
+          "id": "sw-0016",
+          "path": "ereignisse/2028/11/leoniden.html",
+          "state": "upcoming",
+          "title": "Leoniden",
+          "at": "2028-11-17T13:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2028-11-16T16:25:20.234Z",
+              "endsAt": "2028-11-17T05:50:27.765Z"
+            },
+            {
+              "startsAt": "2028-11-17T16:24:27.010Z",
+              "endsAt": "2028-11-18T05:51:53.516Z"
+            }
+          ],
+          "catalogId": "meteor-Leonid-2028-11-17",
+          "checkedAt": "2026-12-26T10:26:51.729Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2028"
+          ],
+          "nextChangeAt": "2028-11-16T16:25:20.234Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2028/12": {
+      "open": [
+        {
+          "id": "sw-0017",
+          "path": "ereignisse/2028/12/geminiden.html",
+          "state": "upcoming",
+          "title": "Geminiden",
+          "at": "2028-12-14T02:00:00.000Z",
+          "windows": [
+            {
+              "startsAt": "2028-12-13T16:11:25.152Z",
+              "endsAt": "2028-12-14T06:21:46.474Z"
+            }
+          ],
+          "catalogId": "meteor-Geminid-2028-12-14",
+          "checkedAt": "2026-12-26T10:26:51.729Z",
+          "reviewAt": null,
+          "sources": [
+            "almanac-2028"
+          ],
+          "nextChangeAt": "2028-12-13T16:11:25.152Z"
+        },
+        {
+          "id": "sw-0018",
+          "path": "ereignisse/2028/12/mondfinsternis.html",
+          "state": "upcoming",
+          "title": "Totale Mondfinsternis",
+          "at": "2028-12-31T16:51:54.549Z",
+          "windows": [
+            {
+              "startsAt": "2028-12-31T14:48:43.932Z",
+              "endsAt": "2028-12-31T19:40:21.523Z"
+            }
+          ],
+          "catalogId": "lunar-2028-12-31",
+          "checkedAt": "2026-12-26T10:25:46.125Z",
+          "reviewAt": null,
+          "sources": [
+            "lunar-2021"
+          ],
+          "nextChangeAt": "2028-12-31T14:48:43.932Z"
         }
       ],
       "moved": [],
@@ -43,7 +477,49 @@
           "id": "sw-0004",
           "path": "ereignisse/2029/04/apophis.html",
           "state": "upcoming",
+          "title": "Erdbegegnung von (99942) Apophis",
+          "at": "2029-04-13T21:44:55.624Z",
+          "windows": [
+            {
+              "startsAt": "2029-04-13T18:54:00.000Z",
+              "endsAt": "2029-04-13T22:59:00.000Z"
+            }
+          ],
+          "catalogId": "asteroid-99942Apophis2004MN4-2029-04-13",
+          "checkedAt": "2026-12-26T10:27:19.285Z",
+          "reviewAt": null,
+          "sources": [
+            "asteroids",
+            "horizons-asteroid-99942-2029-04-13"
+          ],
           "nextChangeAt": "2029-04-13T18:54:00.000Z"
+        }
+      ],
+      "moved": [],
+      "unconfirmed": [],
+      "archived": []
+    },
+    "2030/06": {
+      "open": [
+        {
+          "id": "sw-0019",
+          "path": "ereignisse/2030/06/sonnenfinsternis.html",
+          "state": "upcoming",
+          "title": "Sonnenfinsternis",
+          "at": "2030-06-01T06:27:58.051Z",
+          "windows": [
+            {
+              "startsAt": "2030-06-01T04:09:07.042Z",
+              "endsAt": "2030-06-01T06:32:28.504Z"
+            }
+          ],
+          "catalogId": "solar-2030-06-01",
+          "checkedAt": "2026-12-26T10:25:44.987Z",
+          "reviewAt": null,
+          "sources": [
+            "solar-2021"
+          ],
+          "nextChangeAt": "2030-06-01T04:09:07.042Z"
         }
       ],
       "moved": [],
@@ -51,50 +527,260 @@
       "archived": []
     }
   },
+  "changes": {
+    "2027/01": [
+      {
+        "id": "sw-0005",
+        "path": "ereignisse/2027/01/quadrantiden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2027/02": [
+      {
+        "id": "sw-0006",
+        "path": "ereignisse/2027/02/mondfinsternis.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2027/04": [
+      {
+        "id": "sw-0007",
+        "path": "ereignisse/2027/04/lyriden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2027/10": [
+      {
+        "id": "sw-0008",
+        "path": "ereignisse/2027/10/orioniden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2027/11": [
+      {
+        "id": "sw-0009",
+        "path": "ereignisse/2027/11/leoniden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2027/12": [
+      {
+        "id": "sw-0010",
+        "path": "ereignisse/2027/12/geminiden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2028/01": [
+      {
+        "id": "sw-0011",
+        "path": "ereignisse/2028/01/quadrantiden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      },
+      {
+        "id": "sw-0012",
+        "path": "ereignisse/2028/01/mondfinsternis.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2028/04": [
+      {
+        "id": "sw-0013",
+        "path": "ereignisse/2028/04/lyriden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2028/07": [
+      {
+        "id": "sw-0014",
+        "path": "ereignisse/2028/07/mondfinsternis.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2028/10": [
+      {
+        "id": "sw-0015",
+        "path": "ereignisse/2028/10/orioniden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2028/11": [
+      {
+        "id": "sw-0016",
+        "path": "ereignisse/2028/11/leoniden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2028/12": [
+      {
+        "id": "sw-0017",
+        "path": "ereignisse/2028/12/geminiden.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      },
+      {
+        "id": "sw-0018",
+        "path": "ereignisse/2028/12/mondfinsternis.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ],
+    "2030/06": [
+      {
+        "id": "sw-0019",
+        "path": "ereignisse/2030/06/sonnenfinsternis.html",
+        "from": null,
+        "to": "upcoming",
+        "changed": []
+      }
+    ]
+  },
+  "guides": {
+    "wissen/quadrantiden.html": "ereignisse/2027/01/quadrantiden.html",
+    "wissen/lyriden.html": "ereignisse/2027/04/lyriden.html",
+    "wissen/perseiden.html": "ereignisse/2027/08/perseiden.html",
+    "wissen/orioniden.html": "ereignisse/2027/10/orioniden.html",
+    "wissen/leoniden.html": "ereignisse/2027/11/leoniden.html",
+    "wissen/geminiden.html": "ereignisse/2027/12/geminiden.html",
+    "wissen/mondfinsternis.html": "ereignisse/2027/02/mondfinsternis.html",
+    "wissen/sonnenfinsternis.html": "ereignisse/2027/08/sonnenfinsternis.html"
+  },
   "owners": {
     "ereignisse/2027/08/sonnenfinsternis.html": "sw-0001",
     "ereignisse/2027/08/perseiden.html": "sw-0002",
     "ereignisse/2028/08/perseiden.html": "sw-0003",
-    "ereignisse/2029/04/apophis.html": "sw-0004"
+    "ereignisse/2029/04/apophis.html": "sw-0004",
+    "ereignisse/2027/01/quadrantiden.html": "sw-0005",
+    "ereignisse/2027/02/mondfinsternis.html": "sw-0006",
+    "ereignisse/2027/04/lyriden.html": "sw-0007",
+    "ereignisse/2027/10/orioniden.html": "sw-0008",
+    "ereignisse/2027/11/leoniden.html": "sw-0009",
+    "ereignisse/2027/12/geminiden.html": "sw-0010",
+    "ereignisse/2028/01/quadrantiden.html": "sw-0011",
+    "ereignisse/2028/01/mondfinsternis.html": "sw-0012",
+    "ereignisse/2028/04/lyriden.html": "sw-0013",
+    "ereignisse/2028/07/mondfinsternis.html": "sw-0014",
+    "ereignisse/2028/10/orioniden.html": "sw-0015",
+    "ereignisse/2028/11/leoniden.html": "sw-0016",
+    "ereignisse/2028/12/geminiden.html": "sw-0017",
+    "ereignisse/2028/12/mondfinsternis.html": "sw-0018",
+    "ereignisse/2030/06/sonnenfinsternis.html": "sw-0019"
   },
-  "digest": "be110c53d4a5ef2ef9570c0c61c7a125afe86fb03f13c3739a2edf9d555e4667",
+  "digest": "215d0db262daa4e2506649f11c025014351eb7a2bb75d9e16a03125ccd528475",
   "expectedFiles": {
-    "ereignisse/2027/08/index.html": "f506f444573d4f470a23ff7123bb9fb9362e3b65ae66c55e09af67ade89689e2",
+    "ereignisse/2027/01/index.html": "30cd0db2a3613b2d47b98f7eac1de1c2f2d76ea51644e02e1e755c55ed5ee608",
+    "ereignisse/2027/01/quadrantiden-2027-01-04-70bace1d.jpg": "88a20a9e7e74b5b7ce1b7833730f1c1c73ca3060f25becbb270be243b5381fd8",
+    "ereignisse/2027/01/quadrantiden.html": "b2b9f0603709a37b70e8c8ff66bbce5960b4a2b8aba2ac54a21707f81533e874",
+    "ereignisse/2027/02/index.html": "15b7d0f3d4234c6d4a48d6ae407bcb37cf4db82d584659bfba5d3f262317a5bc",
+    "ereignisse/2027/02/mondfinsternis-2027-02-21-4cd43318.jpg": "fbff9f61d52a79431de6a97ca76a12bb0ebee264a76e44413c63134a861f9189",
+    "ereignisse/2027/02/mondfinsternis.html": "f1af74012296186084dabfda65911dc29d02cbd5f8b30fe3451a5706a1ffeb1d",
+    "ereignisse/2027/04/index.html": "0c9fa7612797e302ec6b0bdf0e46e8066d05749e92aeec55a9f9e2598069eef3",
+    "ereignisse/2027/04/lyriden-2027-04-23-341ebd37.jpg": "61d803a5c986c7e1c5ce855f1bbf22547cadf58d0d5782f92d355a3ddcbeee85",
+    "ereignisse/2027/04/lyriden.html": "59779bacda13b1cc3ce42ea2822ac9375f9bae24437693dc82ca524244566518",
+    "ereignisse/2027/08/index.html": "e8b02e5957734887514f06691c5eee055cb28647a4414f19d752b4d3c3f32203",
     "ereignisse/2027/08/perseiden-2027-08-13-8987bc57.jpg": "4a58155c1d814b2cab71da7e2ca84158ed5c9c201300082ece9fd54acaf9c519",
-    "ereignisse/2027/08/perseiden.html": "d858ea3ddf9da8ca2338458d37b0d9f67af0aa7d8807e2dfd029753bef5d1015",
+    "ereignisse/2027/08/perseiden.html": "ff6c01e696f58506ac6c018c73af253a777611c8dbc809fe556ad4fb51eba719",
     "ereignisse/2027/08/sonnenfinsternis-2027-08-02-abacd850.jpg": "a9ac8c803dee0cf5d52de3ec4a12adf6668c4d59e1e69d88d13e046fbf470945",
-    "ereignisse/2027/08/sonnenfinsternis.html": "343737661531debcad700f13edd2661dac1ca8f2930d318b69c1e98d6a17b668",
-    "ereignisse/2027/index.html": "9ddc78efc9bcba88a367655bae7a0e0c474cf027ce93e57209522f212bc1f52e",
-    "ereignisse/2028/08/index.html": "823127f0400ae6113b9fd6a2fe9e2b79caba07e5c899ffb12cc94e76e0f3a441",
+    "ereignisse/2027/08/sonnenfinsternis.html": "ac4270c80ee0171dadb1bb13f620a9265b4b5a5b69de13c7a4078e7528de1e50",
+    "ereignisse/2027/10/index.html": "a331b9e0bdd09232ed01dfd0078b45901cbf8b4d460b1bbed9c7bca187b3b6da",
+    "ereignisse/2027/10/orioniden-2027-10-22-a587b26a.jpg": "af8e457135c792b3c1ec714b9706ceb6c1cd007038e341a4b1329c21a275285f",
+    "ereignisse/2027/10/orioniden.html": "c0daa25b1bea06fbec1a4d8e30517d7bdd4b78dcc7e6759d3dbabf6303622510",
+    "ereignisse/2027/11/index.html": "c59b903f23ae6af5b8b32509b649e4df452e8735be4bb4d15cd2dd6b4a98cc6e",
+    "ereignisse/2027/11/leoniden-2027-11-18-5ec1c227.jpg": "5c97c716415cfde4f3527a880eb242dc8346464ea2b07c747f660b85f395d11a",
+    "ereignisse/2027/11/leoniden.html": "8278753137bb57645b8912329e8ebf5c1c7e17269fa33f76ec4a3f7442016dc7",
+    "ereignisse/2027/12/geminiden-2027-12-14-d55b6e43.jpg": "8bf56fea97b651e514eba3f7f1afa9c96562c1ef055db2a477ea9e7b748b5dcf",
+    "ereignisse/2027/12/geminiden.html": "19986f424907ecf96a5c253e671ff1c39ed25c1a0cefa35e42fe217a1debeb79",
+    "ereignisse/2027/12/index.html": "9bd83e98d4b6470e4d582e76ef6428ad2e2d546077d95d092f438a914c4dd562",
+    "ereignisse/2027/index.html": "4fd3291685ab48d010398c143e0c3c1f181b06d3c9b2fb427e9aa5cf266d35d0",
+    "ereignisse/2028/01/index.html": "a8fd29e73c0777138ee5bbd2a80fa3564cd7cf7444780e79f3b6aacecdea54d6",
+    "ereignisse/2028/01/mondfinsternis-2028-01-12-134c2d4f.jpg": "49dcce94a5f447c62a253434f2e42f2f187595597e53601731dab2d3abd5d130",
+    "ereignisse/2028/01/mondfinsternis.html": "aca90962cb9fb37459c9fb51e7570e03a63159bc4f1d97b8e60128d0471940a3",
+    "ereignisse/2028/01/quadrantiden-2028-01-04-a27df36f.jpg": "9e632349125ad0385fbdeb19f647cfbe7ebbc95c6c4dcaf4c51a03324a6ce345",
+    "ereignisse/2028/01/quadrantiden.html": "10ac310cc10f4db8f468b36e50340622a6150dbfcd72c2814b34623438b21e5d",
+    "ereignisse/2028/04/index.html": "0ff07c241f11b00c2f500796afad2b4f9f00dd6871225e059175da154d503dad",
+    "ereignisse/2028/04/lyriden-2028-04-22-d2169494.jpg": "7220cd6c3a44714c6cfe95f2d4dee4d8eb5db2b33fe7c0decd814df5703696fa",
+    "ereignisse/2028/04/lyriden.html": "e1d5333ffd2062c8bb3cec6aace4bae262db221f6b644c6273c81e1cc9bae4aa",
+    "ereignisse/2028/07/index.html": "af4c2ff4dfe6343f18e6d15264147a3e57427aea9fd6aac72f5d768ae7f94ae2",
+    "ereignisse/2028/07/mondfinsternis-2028-07-06-8a007d3a.jpg": "843cacda02fc7c1586244359b3f355a15e8ec6b38bff3392fcfbfcc55afb9850",
+    "ereignisse/2028/07/mondfinsternis.html": "a7b4e908d829ef6863623451cf97e93cb68f00cd46e391ba9e0aff964d47660e",
+    "ereignisse/2028/08/index.html": "0855ff429974a7569b1322d1f8b9be093e63f40d11be015787a9b92d1105c8d5",
     "ereignisse/2028/08/perseiden-2028-08-12-30e7567e.jpg": "3eddf2d38d485415b05bc52bb471445706025905abe32865808002f3b8bfcc7e",
-    "ereignisse/2028/08/perseiden.html": "ebfea5c2638b1839d1267c91bcf6233a722d2d82c6660350f3b3cfc1a7d8df78",
-    "ereignisse/2028/index.html": "f93bd2ddece9c9ec2deca0c8120b5c7397d4ef4c40dfac6120772464440c00ce",
+    "ereignisse/2028/08/perseiden.html": "28cec4ed2a2149f8c15b887ac21579f9a441373502353f5190f24fc2a269a264",
+    "ereignisse/2028/10/index.html": "ec650139065ce469908cba3d0c3343c3df33ee6c0bb0dff467aa00270e5bfdf0",
+    "ereignisse/2028/10/orioniden-2028-10-21-a960fe76.jpg": "d89ae34923a6ac57a730fef98b17abd6cb4fa946df6e6d1bfeab988b300c4f55",
+    "ereignisse/2028/10/orioniden.html": "386565b7da447a0925a13814243db6c1683f69ffa69c347c2fa933087da5ba01",
+    "ereignisse/2028/11/index.html": "734929ca2327be935024513423a127fbbf18b317154a86ea2dcb41306f7e355a",
+    "ereignisse/2028/11/leoniden-2028-11-17-dbbdf370.jpg": "7e9a6dc37e90da1b3c74f51af11b941951b18af18550e60fa6209922a2faa22f",
+    "ereignisse/2028/11/leoniden.html": "ff88627250337f80ecf53eef4bb6874542e55a456dfd0bbbfff77ad496fb9f64",
+    "ereignisse/2028/12/geminiden-2028-12-14-689be386.jpg": "e0b04d4791f0a46a783d662d0d6f5e849c81cab2f91232adac47c9bd691fd049",
+    "ereignisse/2028/12/geminiden.html": "0645dcff7869387e470c072d6e833f119460cda653ea532004d3d72d19570d2d",
+    "ereignisse/2028/12/index.html": "67761b993e42c897d72929ce1a7848f87540323b4b73ea4eddda95ef58f803f3",
+    "ereignisse/2028/12/mondfinsternis-2028-12-31-4fd23465.jpg": "73ee1fb09d694a8ef038ba5b313d2737f592d7c0cd551b12a7e208f7ec5e0013",
+    "ereignisse/2028/12/mondfinsternis.html": "f17d7bb5d92f760ecded2433c18d668440b3399052c7fa25244825e51ef47e71",
+    "ereignisse/2028/index.html": "ca0348ea5580e5bc823e7b15ad7520ee9ea3eceec5e910f3154e95d70fe5b931",
     "ereignisse/2029/04/apophis-2029-04-13-e4d58f4d.jpg": "de4ef8e283b13ccbcb2f1a9af98e0cacddba2d9c2a818c3225be21700cef6da5",
     "ereignisse/2029/04/apophis.html": "8df0e376a5238a38494b3f1cc957e1efc5aa3e0789a6bbd8b51a81408e7045c6",
     "ereignisse/2029/04/index.html": "99b2a18670f54b2969544761f0f42e48be706fb7d86c773b645e25646feab057",
     "ereignisse/2029/index.html": "13f291ea192b2341396ed059743a6ac485da8b1ee5dadf52dc802e2a08f40808",
-    "ereignisse/index.html": "1af196d47a5881eed94f9d57855bf9b6c3b378da3a6e6bbe374f0009f1d8bdcd",
-    "index.html": "c1f79ecd3fedba0079d40273c929dc5436e71eff1f7c72696ceee0a2bf35b345",
-    "js/event-pages.js": "a6e4966ca3762c2ebc9589550955e3b6e70fabae632fd3d44bcc584a5c2d01b4",
-    "objekte/jupiter.html": "c94cd91e073b10fcd645ea70fac36e159e882758cd4226ed75e7377fbdee2dbf",
-    "objekte/mars.html": "3d17e6f98099f86c800b5f4bf1bc74070e0ee4df883092b5003895bba54d4b3f",
-    "objekte/merkur.html": "79170be38c1678dbb3b43317a4bc5a295826152b7bd8dc4b74244eaae2a24397",
-    "objekte/mond.html": "8ed08b6723446a02c4fcd1e14165a4dffb0227dc448cb5791890a0459073d54c",
-    "objekte/saturn.html": "87929b5ebcc0dc76b6132a32a2bdde5320e2fe501dcc9506759c56d3d76000a6",
-    "objekte/sterne.html": "dab317f87ccbfc92433298626e8691f2fb19273b8ebac993b4fdd53fe4073f7a",
-    "objekte/venus.html": "42d428afb60aecbb73cce7311675db08731934c8a347ef8e52dfb4dab9f92ac3",
-    "orte/berlin.html": "d74bb21ad565d48c9a5af09ff823c0d921f1e5d37ac8374e4f9474a9260c27d3",
-    "orte/dresden.html": "56acc7b2b4c7dfa385fa7ee3b975ba1cc2f61f38665c1e85a7a16063a63107dc",
-    "orte/frankfurt_am_main.html": "beb1c4e46aeaa91c86d582d243881b99d7544f0aa61794644848b019c89b7789",
-    "orte/hamburg.html": "725e1e5c9cbc0701d297f6921a7d90c168bbbee869ec56d25236689b91491b4c",
-    "orte/koeln.html": "5513afbb5424c2bb23993bfd6d661019f4757fe9f7f32391c74ff912982a2fd9",
-    "orte/muenchen.html": "4015892f8c594503975c2f9618a06f19a73e4e95ef03b922318f58e786dc8952",
-    "orte/stuttgart.html": "99eb1021de990b9444e7cb08c589a679433e7376401b914c48996f27dbae8939",
-    "orte/wien.html": "88a3bf0ad44e7c79c62b406748586506ff3507a5aad234c2b4aaff9a7ba855e8",
-    "orte/zuerich.html": "a3d4f7714e725f2b14eb5607a2387f121b93af01c98f1fcf214a4f107a4d2b04",
-    "sitemap.xml": "ec4f53a3a626e03812ea8a46e72096f2053378a9db0d37a6385cd65e2cf538e3",
-    "wissen/astronomische-daemmerung.html": "2e337db6ac745b9337ef2dd3b84af5bc2ee522e82358c6cbb9aa78bff9547097"
+    "ereignisse/2030/06/index.html": "9f19266a1a6023281d9ef3a19ceaf49cc6586fa4e828694d23e6a94deed63bd6",
+    "ereignisse/2030/06/sonnenfinsternis-2030-06-01-1801fb8e.jpg": "43bfad2c20e506f78291150fe018341a4b78b7f3fe675ed4105ad70fbbd38bbc",
+    "ereignisse/2030/06/sonnenfinsternis.html": "ee5188d2b06b2d2121182fc0a19ce496b6ce4ab8689bb8210bf00eaa56ac6f13",
+    "ereignisse/2030/index.html": "da60f2e7e3099700523d33796eb0437b234098b047d3f26c42b4f367a542d802",
+    "ereignisse/index.html": "dfdef6782d6efbfbce4287cc433725775d53cf0cd78b1089670c656f616b3b8a",
+    "index.html": "38d8015eb9306afdb03854e5de0f48fab8604a76c53c71a9b5d5066a61823098",
+    "js/event-pages.js": "9fc6f20f549449400ee6f376eac27241e5db4da8c9c59154e5b083b983f74398",
+    "objekte/jupiter.html": "d5a1d9b20e783f8f0bbbe76319bd9c84e9b903f006775b7d41896231bc3b836b",
+    "objekte/mars.html": "5d77527ed4d426fc6eb383bbde35e9e4029a0e249e49cc4a709fa779bb5e1a7a",
+    "objekte/merkur.html": "1437947d7d5886038fdee522f102d054e19afa8d56d144c8b45f7434ab404e19",
+    "objekte/mond.html": "f773f40e8ed08923e5f0ba595b347d4f55be678c26c9162347e98a9abe3348f9",
+    "objekte/saturn.html": "dea15c07b6f6bff078fc1f6ec7d93ff0d4ff6954ed0f0138999ba4f1cf9b3fe3",
+    "objekte/sterne.html": "78e4c74d4a2ee2b97af57328d01eca70160e7e9d862c5e788013247300479708",
+    "objekte/venus.html": "714f4b120e9b9fc72e5d3d2f05455df039317932a2cfba2ed99104232e87a6ad",
+    "orte/berlin.html": "859eb55f57ea4cc2187c1c9043e770b2caadb275689cc5da6979dcda6ebb35f4",
+    "orte/dresden.html": "08f4dfe682d8308c5d198e46fcdaa3f2e607e500216bae57a8226fe4bd153e3a",
+    "orte/frankfurt_am_main.html": "0bb5cd1994efbbe52f6240caf23683da04e285899e9dbea9a53e7819bd278cf3",
+    "orte/hamburg.html": "abcbd7014a1283f744966404b1e20ff86d33a5d3654de2e128947ec44768e594",
+    "orte/koeln.html": "0f7a2c378f6611777905ee04a6d8e547d721bdf5f804e8cd7845ccac5ec9f927",
+    "orte/muenchen.html": "b6b4a7424ce9a44bba3238910189273a771df6461bb01846eef779f6232c18e4",
+    "orte/stuttgart.html": "a7a8c47aef11a35008c8f4747aaa02747d5ddcdac62c1e4f5832a19a5244d5ca",
+    "orte/wien.html": "aa71377cd4c2c9637ef2d66b449f0dac336c47c306c63f22dff7e0b91dfa1b0d",
+    "orte/zuerich.html": "80c4144778ced0edd92ca598ad6d9e3b30b5b497344946b6955129c797c9df98",
+    "sitemap.xml": "2228e60b6f4fd772c77231fb923a14c6c0bf2e85dfc6f6b8c8e17950c46eb56d",
+    "wissen/astronomische-daemmerung.html": "5406165099a43008dec4515514d8e34f9434e6ba66ae8eee6f46cef3e7eaf528",
+    "wissen/geminiden.html": "be2aa29c3ea5a9ab528dd35b83940b5bfb40098ec750a8e2e55496d7fe1e0a55",
+    "wissen/leoniden.html": "602580c6b88ea430cd9d173ffeed51af8a387a3ad2f1dd54ea74215199d7a8d4",
+    "wissen/lyriden.html": "bd0b705c96b09e92c0d44a379f9e118bc798993026d64eb8ea510afc620d0413",
+    "wissen/mondfinsternis.html": "71ce7060e5d9e6f35e15894d9e208c9227820ca212af4cc9a24fa4c99fd9a1ea",
+    "wissen/orioniden.html": "2736b93ac20971ef101b43d317e6b46786191f7bcb24daf0cdf61c1faecace10",
+    "wissen/perseiden.html": "d659a7b45d2f1ef968cda3f7e0e496d43fc306e6dd29bd660d1c457ca65d092f",
+    "wissen/quadrantiden.html": "316393619034b5a408c8ef5e6322af222ff4cde287f56feaabfec6ad24d7412b",
+    "wissen/sonnenfinsternis.html": "05699c6bca32ccdb6670f488a6318f911337048bd65c7d9def84f38767bbce92"
   },
-  "revision": "2b95a42acc72894f27adc96ef2fbe9b7bda4d80b",
-  "publishedRevision": "6f0c2e7f85e74f7d73e279e2d08f3cd682635a78"
+  "revision": "e026fb82d643863e7a26a6c03ddee756f0e1ea24",
+  "publishedRevision": "e026fb82d643863e7a26a6c03ddee756f0e1ea24"
 }

@@ -103,14 +103,62 @@ globalThis.SkyChart = (() => {
           : '700 ' + (compact ? 19 : 16) + 'px DM Sans, sans-serif';
       c.fillText(s, x, y);
     });
-    for (const { path, color } of tracks) {
+    for (const { path, color, flight, zone } of tracks) {
+      let offset = 0;
       c.setLineDash([4, 4]);
       for (let i = 1; i < path.length; i++) {
         const a = path[i - 1],
           b = path[i];
-        if (a.alt >= 0 && b.alt >= 0) line([point(a), point(b)], color, 1.55);
+        const excluded = flight && (a.excluded || b.excluded);
+        if (flight) {
+          c.setLineDash(excluded ? [4, 4] : []);
+          const [x, y] = point(a),
+            [u, v] = point(b);
+          c.lineDashOffset = offset;
+          offset += Math.hypot(u - x, v - y);
+        }
+        if (a.alt >= 0 && b.alt >= 0)
+          line([point(a), point(b)], excluded ? '#94a9c5' : color, flight ? 2.3 : 1.55);
       }
       c.setLineDash([]);
+      c.lineDashOffset = 0;
+      if (flight) {
+        const visible = path.filter((p) => p.alt >= 0 && !p.excluded);
+        if (!visible.length) continue;
+        const last = visible.at(-1),
+          first = visible[0],
+          peak = visible.reduce((a, b) => (a.alt > b.alt ? a : b));
+        const used = [];
+        for (const p of new Set([first, peak, last])) {
+          const [x, y] = point(p);
+          circle(x, y, 4, color, '#091625');
+          if (used.some(([a, b]) => Math.abs(a - x) < 80 && Math.abs(b - y) < 28)) continue;
+          used.push([x, y]);
+          const text = NightTime.fmt(p.at, zone, {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hourCycle: 'h23',
+          });
+          c.font = '600 14px DM Sans, sans-serif';
+          c.strokeStyle = '#091625';
+          c.lineWidth = 4;
+          c.fillStyle = color;
+          const yy = y + (y < 0 ? 15 : -15),
+            xx = Math.max(-181, Math.min(181, x));
+          c.strokeText(text, xx, yy);
+          c.fillText(text, xx, yy);
+        }
+        const [x, y] = point(last),
+          tail = visible.findLast((p) => Math.hypot(point(p)[0] - x, point(p)[1] - y) > 10);
+        if (tail) {
+          const [a, b] = point(tail),
+            angle = Math.atan2(y - b, x - a);
+          const tip = (d) => [x - 12 * Math.cos(angle + d), y - 12 * Math.sin(angle + d)];
+          line([tip(-0.48), [x, y], tip(0.48)], color, 3);
+        }
+        continue;
+      }
       path.forEach((p, i) => {
         if (p.alt >= 0 && i % 4 === 0) circle(...point(p), 2, color);
       });

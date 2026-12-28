@@ -3,6 +3,42 @@
 Generated from [the source registry](sources.json) and [the last calendar update](catalog.json).
 Run `node tools/update-events.cjs` to refresh these links and the calendar. The counts are parsed source records before filtering.
 
+## Satelliten im Browser
+
+- [CelesTrak · Bahndaten](<https://celestrak.org/NORAD/elements/>) · GP nach Gruppe, NORAD-Nummer oder Startkennung bei Bedarf
+- [CelesTrak · SATCAT](<https://celestrak.org/pub/satcat.csv>) · Gesamtkatalog einschließlich historischer Objekte
+- [AMSAT · nasabare.txt](<https://www.amsat.org/amsat/ftp/keps/current/nasabare.txt>) · Amateurfunk, TLE-Import
+- [AMSAT · GP-JSON](<https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json>) · Amateurfunk, auch sechsstellige Kennungen
+
+## Raumfahrt und Online-Beobachtungen
+
+Der Browser liest die markierten Live-Quellen bei Auswahl der Kategorie. Die übrigen Links dienen zur manuellen Recherche.
+
+### Automatisch geladene Termine
+
+- [The Space Devs · Starts](<https://thespacedevs.com/llapi>) · Startfenster, Status und Übertragungen · [Live-Abruf](<https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=30&mode=detailed>)
+- [The Space Devs · Missionen](<https://ll.thespacedevs.com/docs/>) · Außenbordeinsätze, Andockmanöver und Vorbeiflüge · [Live-Abruf](<https://ll.thespacedevs.com/2.3.0/events/upcoming/?limit=30&mode=list>)
+- [Everyday Astronaut](<https://everydayastronaut.com/launches/>) · Nächster Start und Archiv, ebenfalls auf Basis von Launch Library 2 · [Live-Abruf](<https://everydayastronaut.com/wp-json/ea26/v1/tiles>)
+- [The Virtual Telescope Project](<https://www.virtualtelescope.eu/upcoming-events/>) · Gianluca Masi · angekündigte Online-Beobachtungen · [Live-Abruf](<https://www.virtualtelescope.eu/wp-json/wp/v2/pages/1099?_fields=link,modified_gmt,content>)
+
+### Kanäle und Liveberichte
+
+- [Senkrechtstarter](<https://www.youtube.com/channel/UCxKve2IFHOPx7NR4BQw16zw>) · Deutschsprachige Startbegleitung
+- [Astro-Tim](<https://www.youtube.com/channel/UCTkYT9IjUuhmkXbwYEohIwQ>) · Tim Ruster · Livestreams zu Finsternissen
+- [Astro & Co](<https://www.haus-der-astronomie.de/astro-und-co>) · Livegespräche mit dem Haus der Astronomie
+- [NASASpaceflight](<https://www.youtube.com/channel/UCSUu1lih2RifWkKtDOJdsBA>) · Livebilder von Starts und Tests
+- [What about it!?](<https://www.youtube.com/channel/UC1XvxnHFtWruS9egyFasP1Q>) · Felix Schlang · Hintergründe zu Missionen
+- [Orbitaria](<https://orbitaria.space/de/blogs>) · Weitere Kanäle und Streams nach Sprache
+
+### Startpläne und Sichtungsprognosen
+
+- [Next Spaceflight](<https://nextspaceflight.com/launches/>) · Internationaler Startkalender
+- [Space Jellyfish Predictor](<https://spacejellyalert.com/>) · Beleuchtete Abgaswolken in der Dämmerung
+- [Marco Langbroek · Launchtower](<https://www.langbroek.org/launchtower.html>) · Vorläufige Bahnen für ausgewählte erste Erdumläufe
+- [Marco Langbroek · Wiedereintritte](<https://reentry.langbroek.org/>) · Experimentelle Vorhersagen mit zeitlicher Unsicherheit
+
+## Static release requests
+
 | Source | Request | Records | Checked (UTC) |
 | --- | --- | ---: | --- |
 | [NASA GSFC · Sonnenfinsternisse](<https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html>) | solar-2021 | 22 | 2026-12-26T10:25:44.987Z |

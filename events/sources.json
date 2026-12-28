@@ -1,4 +1,8 @@
 [
+  {"id":"sat-gp","name":"CelesTrak · Bahndaten","url":"https://celestrak.org/NORAD/elements/","satellite":"GP nach Gruppe, NORAD-Nummer oder Startkennung bei Bedarf"},
+  {"id":"sat-index","name":"CelesTrak · SATCAT","url":"https://celestrak.org/pub/satcat.csv","satellite":"Gesamtkatalog einschließlich historischer Objekte"},
+  {"id":"sat-tle","name":"AMSAT · nasabare.txt","url":"https://www.amsat.org/amsat/ftp/keps/current/nasabare.txt","satellite":"Amateurfunk, TLE-Import"},
+  {"id":"sat-amsat","name":"AMSAT · GP-JSON","url":"https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json","satellite":"Amateurfunk, auch sechsstellige Kennungen"},
   {"id":"upcoming","name":"The Space Devs · Starlink-Startplan","url":"https://ll.thespacedevs.com/2.3.0/launches/upcoming/?search=Starlink&limit=30&mode=list"},
   {"id":"previous","name":"The Space Devs · Starlink-Startarchiv","url":"https://ll.thespacedevs.com/2.3.0/launches/previous/?search=Starlink&limit=20&mode=list"},
   {"id":"prelaunch","name":"CelesTrak · SpaceX-Startfenster","url":"https://celestrak.org/NORAD/elements/supplemental/"},
@@ -21,5 +25,19 @@
   {"id":"imo","name":"International Meteor Organization · Beobachtungskalender 2027","url":"https://www.imo.net/files/meteor-shower/cal2027.pdf"},
   {"id":"phases","name":"NASA GSFC · Mondphasen 2001–2100","url":"https://eclipse.gsfc.nasa.gov/phase/phases2001.html"},
   {"id":"annual","name":"Dominic Ford · In-The-Sky.org · Jahreskalender","url":"https://in-the-sky.org/newscalyear_ical.php?year={year}&maxdiff=7"},
-  {"id":"bright","name":"Gideon van Buitenen · Helle Kleinplaneten","url":"https://astro.vanbuitenen.nl/asteroids"}
+  {"id":"bright","name":"Gideon van Buitenen · Helle Kleinplaneten","url":"https://astro.vanbuitenen.nl/asteroids"},
+  {"id":"launches","name":"The Space Devs · Starts","url":"https://thespacedevs.com/llapi","space":"Startfenster, Status und Übertragungen","feed":"https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=30&mode=detailed"},
+  {"id":"missions","name":"The Space Devs · Missionen","url":"https://ll.thespacedevs.com/docs/","space":"Außenbordeinsätze, Andockmanöver und Vorbeiflüge","feed":"https://ll.thespacedevs.com/2.3.0/events/upcoming/?limit=30&mode=list"},
+  {"id":"everyday","name":"Everyday Astronaut","url":"https://everydayastronaut.com/launches/","space":"Nächster Start und Archiv, ebenfalls auf Basis von Launch Library 2","feed":"https://everydayastronaut.com/wp-json/ea26/v1/tiles"},
+  {"id":"virtual","name":"The Virtual Telescope Project","url":"https://www.virtualtelescope.eu/upcoming-events/","space":"Gianluca Masi · angekündigte Online-Beobachtungen","feed":"https://www.virtualtelescope.eu/wp-json/wp/v2/pages/1099?_fields=link,modified_gmt,content"},
+  {"id":"senkrecht","channel":true,"name":"Senkrechtstarter","url":"https://www.youtube.com/channel/UCxKve2IFHOPx7NR4BQw16zw","space":"Deutschsprachige Startbegleitung"},
+  {"id":"astro-tim","channel":true,"name":"Astro-Tim","url":"https://www.youtube.com/channel/UCTkYT9IjUuhmkXbwYEohIwQ","space":"Tim Ruster · Livestreams zu Finsternissen"},
+  {"id":"astro-co","channel":true,"name":"Astro & Co","url":"https://www.haus-der-astronomie.de/astro-und-co","space":"Livegespräche mit dem Haus der Astronomie"},
+  {"id":"nsf","channel":true,"name":"NASASpaceflight","url":"https://www.youtube.com/channel/UCSUu1lih2RifWkKtDOJdsBA","space":"Livebilder von Starts und Tests"},
+  {"id":"wai","channel":true,"name":"What about it!?","url":"https://www.youtube.com/channel/UC1XvxnHFtWruS9egyFasP1Q","space":"Felix Schlang · Hintergründe zu Missionen"},
+  {"id":"orbitaria","channel":true,"name":"Orbitaria","url":"https://orbitaria.space/de/blogs","space":"Weitere Kanäle und Streams nach Sprache"},
+  {"id":"nextspace","name":"Next Spaceflight","url":"https://nextspaceflight.com/launches/","space":"Internationaler Startkalender"},
+  {"id":"jelly","name":"Space Jellyfish Predictor","url":"https://spacejellyalert.com/","space":"Beleuchtete Abgaswolken in der Dämmerung"},
+  {"id":"tower","name":"Marco Langbroek · Launchtower","url":"https://www.langbroek.org/launchtower.html","space":"Vorläufige Bahnen für ausgewählte erste Erdumläufe"},
+  {"id":"reentry","name":"Marco Langbroek · Wiedereintritte","url":"https://reentry.langbroek.org/","space":"Experimentelle Vorhersagen mit zeitlicher Unsicherheit"}
 ]

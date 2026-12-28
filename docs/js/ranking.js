@@ -60,6 +60,8 @@ globalThis.Ranking = (() => {
     const counts = {};
     const candidates = visible.length ? visible : remaining.filter((s) => s.reason !== 'light');
     for (const s of candidates) counts[s.reason] = (counts[s.reason] || 0) + 1;
+    const obstruction = remaining.find((s) => s.reason === 'obstacle');
+    if (!geometry && obstruction) return { windows, reason: 'obstacle', example: obstruction };
     const reason =
       Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || (remaining.length ? 'light' : 'past');
     // If no hour qualifies, show the highest position in the dark or the
@@ -111,7 +113,12 @@ globalThis.Ranking = (() => {
           : 40;
       const relative = clip(1 - ((optimum.weight ?? 0) - (point.weight ?? 0)) / scale);
       const altitude =
-        kind === 'solar' || kind === 'transit' || kind === 'lunar' || kind === 'starlink'
+        kind === 'solar' ||
+        kind === 'transit' ||
+        kind === 'lunar' ||
+        kind === 'starlink' ||
+        kind === 'iss' ||
+        kind === 'satellite'
           ? 1
           : 0.35 + 0.65 * clip(point.alt / 50);
       const moon = point.moon ? 1 - 0.65 * point.moon.fraction * clip(point.moon.alt / 45) : 1;
@@ -127,7 +134,11 @@ globalThis.Ranking = (() => {
     }
     // A fixed pass or contact can cross an hourly boundary. Show the
     // weather on both sides without moving its scheduled time.
-    if (['mutual', 'starlink'].includes(kind) && options.length) {
+    if (
+      !candidates?.length &&
+      ['mutual', 'starlink', 'iss', 'satellite'].includes(kind) &&
+      options.length
+    ) {
       const first = Math.floor(geometry.start / H) * H;
       for (let t = first; t < geometry.end; t += H) {
         if (weatherHours.has(t)) continue;
@@ -142,6 +153,9 @@ globalThis.Ranking = (() => {
         (a, b) =>
           b.weather.score - a.weather.score || b.peak.weight - a.peak.weight || a.peak.at - b.peak.at,
       );
+    // A mutual event is timed from first contact. Small altitude gains in
+    // the same weather must not delay the start of the observation.
+    if (kind === 'mutual') ranked.sort((a, b) => a.peak.at - b.peak.at);
     const preferred = clearOnly && ranked.find((x) => clear(x.weather));
     const best = preferred || ranked[0];
     if (best) {
@@ -169,5 +183,5 @@ globalThis.Ranking = (() => {
     if (geometry.at < forecast.start) return pending('before');
     return pending('missing');
   }
-  return { limits, evaluate, choose, clear, event };
+  return { limits, evaluate, choose, clear, event, scoreWeather };
 })();

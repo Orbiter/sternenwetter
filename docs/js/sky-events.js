@@ -119,6 +119,45 @@ globalThis.SkyEvents = (() => {
     } else for (let i = -Math.floor(minutes); i <= minutes; i++) yield i;
   }
   const planning = 14 * day;
+  function minorPosition(obs, at, a, b) {
+    const f = (at - a[0]) / (b[0] - a[0]);
+    const mix = (k) => a[k] + f * (b[k] - a[k]);
+    const ra = a[1] + f * (((b[1] - a[1] + 540) % 360) - 180);
+    const obj = fromRa(obs, at, ra, mix(2), mix(3));
+
+    const mag = a[5] != null && b[5] != null ? mix(5) : null;
+    return { ...obj, mag };
+  }
+  // The graph also needs positions below a cutoff. Only the original
+  // local candidate list establishes actual phases and observation windows.
+  function position(e, p, sky, at) {
+    const obs = observer(p),
+      kind = e.kind;
+    if (['solar', 'transit'].includes(kind)) return sky.position('Sun', at);
+    if (['lunar', 'fullmoon'].includes(kind)) return sky.position('Moon', at);
+    if (kind === 'mutual') return sky.position('Jupiter', at);
+    if (['iss', 'starlink', 'satellite'].includes(kind) || e.target === 'Stars') return;
+    if (['meteor', 'trail'].includes(kind)) {
+      const r = e.radiant || radiants[e.target];
+      return r && fromRa(obs, at, ...r);
+    }
+    if (['minor', 'asteroid', 'comet'].includes(kind)) {
+      const i = e.samples?.findIndex((b) => b[0] >= at);
+      if (i == null || i < 0) return;
+      const a = e.samples[Math.max(0, i - 1)],
+        b = e.samples[Math.max(1, i)];
+      if (!b || a[0] > at || b[0] - a[0] > 6 * H) return;
+      return minorPosition(obs, at, a, b);
+    }
+    if (kind === 'fixed') return starAt(e.target, obs, at, e.star);
+    const obj = sky.position(e.target, at);
+    if (!['pair', 'trio', 'star'].includes(kind)) return obj;
+    const other = kind === 'star' ? starAt(e.other, obs, at, e.star) : sky.position(e.other, at);
+    if (!other) return;
+    return kind === 'trio'
+      ? { ...sky.position('Moon', at), companions: [obj, other] }
+      : { ...obj, companions: [other] };
+  }
   function best(e, p, sky, now, detailed) {
     const t = Date.parse(e.at),
       obs = observer(p),
@@ -137,7 +176,10 @@ globalThis.SkyEvents = (() => {
       if (start >= end) return choice;
       const at = Math.ceil(start / 1000) * 1000;
       if (at >= end || sky.position('Sun', at).geometric > -6) return choice;
-      consider(at, sky.position('Jupiter', at), 1, { start: at, end });
+      choice.step = 10000;
+      for (let time = at; time < end; time += choice.step)
+        if (sky.position('Sun', time).geometric <= -6)
+          consider(time, sky.position('Jupiter', time), 1, { start: at, end });
       return choice;
     }
     if (kind === 'transit') return transit(e, obs, sky, now);
@@ -203,12 +245,9 @@ globalThis.SkyEvents = (() => {
         if (b[0] < now || b[0] - a[0] > 6 * H || Math.min(a[4], b[4]) < 25) continue;
         for (let at = a[0]; at < b[0]; at += step) {
           if (at < now || sky.position('Sun', at).geometric > -12) continue;
-          const f = (at - a[0]) / (b[0] - a[0]);
-          const mix = (k) => a[k] + f * (b[k] - a[k]);
-          const ra = a[1] + f * (((b[1] - a[1] + 540) % 360) - 180);
-          const obj = fromRa(obs, at, ra, mix(2), mix(3));
+          const obj = minorPosition(obs, at, a, b);
           if (obj.alt < 10) continue;
-          const mag = a[5] != null && b[5] != null ? mix(5) : null;
+          const mag = obj.mag;
           const proximity = Math.abs(at - t) / (kind === 'asteroid' ? H : day);
           consider(
             at,
@@ -269,9 +308,9 @@ globalThis.SkyEvents = (() => {
               d2 = separation(other, moon);
             const width = Math.max(gap, d1, d2);
             if (moon.alt >= 10 && Math.min(d1, d2) > 0.3 && width <= 6)
-              consider(at, moon, -width, { gap: width });
+              consider(at, moon, -width, { gap: width, companions: [obj, other] });
           } else if (gap <= 4 && (gap > 0.3 || !(e.target === 'Moon' || e.other === 'Moon'))) {
-            consider(at, obj, -gap, { gap });
+            consider(at, obj, -gap, { gap, companions: [other] });
           }
         } else consider(at, obj, obj.alt - Math.abs(i) / 80);
       }
@@ -293,7 +332,7 @@ globalThis.SkyEvents = (() => {
       for (let i = 0; i < close.length; i++)
         for (let j = i + 1; j < close.length; j++) {
           const gap = separation(close[i], close[j]);
-          if (gap >= 0.1 && gap <= 12) return a;
+          if (gap >= 0.1 && gap <= 12) return { ...a, companions: [close[i], close[j]] };
         }
     }
   }
@@ -366,5 +405,5 @@ globalThis.SkyEvents = (() => {
     cache.set(e, { choice, from: now, until });
     return choice;
   }
-  return { local, fromRa, sunlit, separation, cluster, radiants };
+  return { local, position, fromRa, sunlit, separation, cluster, radiants };
 })();

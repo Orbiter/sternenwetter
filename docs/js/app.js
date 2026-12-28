@@ -30,7 +30,10 @@
   const lookup = (t, b = m.body) => {
     const sky = m.e.sample(b, t + H / 2);
     const weather = m.status === 'fresh' ? W.slot(m.forecast, t) : {};
-    return { t, ...sky, ...weather, ...Ranking.evaluate(b, sky, weather, m.status) };
+    const rating = Ranking.evaluate(b, sky, weather, m.status);
+    if (rating.g != null && Observation.check({ target: b }, sky, m.site, m.reserve).status === 'hidden')
+      return { t, ...sky, ...weather, reason: 'obstacle' };
+    return { t, ...sky, ...weather, ...rating };
   };
   function plan(n, b = m.body) {
     const slots = n.hours.map((t) => lookup(t, b));
@@ -44,6 +47,7 @@
     m.distance = P.distance(m.place, f || m.station);
     m.status =
       m.distance > W.config.radiusKm ? 'far' : f ? (W.fresh(f, m.now) ? 'fresh' : 'stale') : m.load;
+    ObservationMap.sync();
     const prev = T.noon(m.now, m.zone, -1),
       today = T.noon(m.now, m.zone);
     const nextFull = Math.ceil(m.now / H) * H;
@@ -116,6 +120,7 @@
   function sync(scroll) {
     m.slot = m.n.slots.find((s) => s.t === m.t);
     m.mid = m.t + H / 2;
+    ObservationMap.follow();
     V.hour(m, scroll);
     V.chart(m);
   }
@@ -416,7 +421,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && e.target.closest('#eventLocation')) close();
-    if ($('dialog').open || e.target.closest('#special, input, textarea, select')) return;
+    if ($('dialog').open || e.target.closest('#special, #obsPanel, input, textarea, select')) return;
     if (e.key === 'Escape' && document.body.classList.contains('full')) expand();
     if (['ArrowRight', 'ArrowLeft'].includes(e.key) && !e.altKey && !e.metaKey) {
       e.preventDefault();
@@ -454,7 +459,8 @@
     if (!$('mobileNav').offsetHeight) return;
     let active = 0;
     for (let i = 1; i < sections.length; i++) {
-      if (sections[i].getBoundingClientRect().top <= Math.min(150, innerHeight / 4)) active = i;
+      if (!sections[i].hidden && sections[i].getBoundingClientRect().top <= Math.min(150, innerHeight / 4))
+        active = i;
     }
     if ($('objects').getBoundingClientRect().top <= 100) active = -1;
     if (active === markedSection) return;
@@ -464,8 +470,20 @@
       else link.removeAttribute('aria-current');
     });
   }
+  $('obsShortcut').onclick = (ev) => {
+    ev.preventDefault();
+    if ($('obsPanel').hidden) $('openObservation').click();
+    else $('obsPanel').scrollIntoView({ block: 'start' });
+    markSection();
+  };
   window.addEventListener('scroll', markSection, { passive: true });
   window.addEventListener('resize', markSection);
+  ObservationMap.init(m, update, (p, at) => {
+    const station = P.nearest(p, m.list);
+    const timezone = P.distance(station, p) > W.config.radiusKm ? 'UTC' : station.timezone;
+    setup(station, { ...p, timezone });
+    move(Math.floor(at / H) * H);
+  });
   const bundled = city(wanted, Catalog);
   setup(bundled || city('hamburg', Catalog), null, !bundled);
   loadIndex(!bundled);

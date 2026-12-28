@@ -5,11 +5,46 @@ process.chdir(path.join(__dirname, '..'));
 global.Astronomy = require('../docs/vendor/astronomy.js');
 const catalog = JSON.parse(fs.readFileSync('events/catalog.json', 'utf8'));
 fs.writeFileSync('docs/js/event-data.js', 'globalThis.EventData = ' + JSON.stringify(catalog) + ';\n');
+const registry = JSON.parse(fs.readFileSync('events/sources.json', 'utf8'));
+const spaceSources = registry.filter((s) => s.space);
+const attribute = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const spaceGroups = [
+  ['Automatisch geladene Termine', spaceSources.filter((s) => s.feed)],
+  ['Kanäle und Liveberichte', spaceSources.filter((s) => s.channel)],
+  ['Startpläne und Sichtungsprognosen', spaceSources.filter((s) => !s.feed && !s.channel)],
+];
+const spaceLinks = spaceGroups
+  .map(([heading, sources]) => {
+    const links = sources.map(
+      (s) =>
+        `<li><a href="${attribute(s.url)}" rel="noreferrer" target="_blank" data-source="${attribute(s.id)}"${s.feed ? ' data-feed="' + attribute(s.feed) + '"' : ''}>${attribute(s.name)} ↗</a> · ${attribute(s.space)}</li>`,
+    );
+    return `<h4>${heading}</h4><ul>${links.join('\n')}</ul>`;
+  })
+  .join('\n');
 const report = [
   '# Event source links',
   '',
   'Generated from [the source registry](sources.json) and [the last calendar update](catalog.json).',
   'Run `node tools/update-events.cjs` to refresh these links and the calendar. The counts are parsed source records before filtering.',
+  '',
+  '## Satelliten im Browser',
+  '',
+  ...registry.filter((s) => s.satellite).map((s) => `- [${s.name}](<${s.url}>) · ${s.satellite}`),
+  '',
+  '## Raumfahrt und Online-Beobachtungen',
+  '',
+  'Der Browser liest die markierten Live-Quellen bei Auswahl der Kategorie. Die übrigen Links dienen zur manuellen Recherche.',
+  '',
+  ...spaceGroups.flatMap(([heading, sources]) => [
+    '### ' + heading,
+    '',
+    ...sources.map(
+      (s) => `- [${s.name}](<${s.url}>) · ${s.space}${s.feed ? ' · [Live-Abruf](<' + s.feed + '>)' : ''}`,
+    ),
+    '',
+  ]),
+  '## Static release requests',
   '',
   '| Source | Request | Records | Checked (UTC) |',
   '| --- | --- | ---: | --- |',
@@ -37,10 +72,25 @@ const modules = [
   'de',
   'event-data',
   'sky-events',
+  'iss',
+  'satellite-sources',
+  'satellite-catalog',
+  'satellite-passes',
+  'satellite-panel',
   'observation-filters',
+  'site-tiles',
+  'site-profile',
+  'observation',
   'live-events',
   'event-weather',
+  'spaceflight',
   'event-calendar',
+  'observation-path',
+  'observation-view',
+  'observation-heat',
+  'observation-basemap',
+  'observation-overlay',
+  'observation-map',
   'app',
 ];
 for (const name of modules.slice(0, -1)) require('../docs/js/' + name);
@@ -73,12 +123,25 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
   const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
     <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
     <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>`;
-  const values = { root, canonical, title, description, scripts, place, body, town, sponsor, links, guide };
+  const values = {
+    root,
+    canonical,
+    title,
+    description,
+    scripts,
+    place,
+    body,
+    town,
+    sponsor,
+    links,
+    guide,
+    spaceLinks,
+  };
   fs.mkdirSync('docs/' + path.dirname(file), { recursive: true });
   fs.writeFileSync(
     'docs/' + file,
     template.replace(
-      /@@(root|canonical|title|description|scripts|place|body|town|sponsor|links|guide)/g,
+      /@@(root|canonical|title|description|scripts|place|body|town|sponsor|links|guide|spaceLinks)/g,
       (_, key) => values[key],
     ),
   );

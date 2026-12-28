@@ -4,7 +4,7 @@ const importer = require('../tools/update-events.cjs');
 const catalog = require('../events/catalog.json');
 global.Astronomy = require('../docs/vendor/astronomy.js');
 global.satellite = require('../docs/vendor/satellite.js');
-for (const f of ['catalog', 'time', 'ephemeris', 'sky-events', 'de', 'event-calendar'])
+for (const f of ['catalog', 'time', 'ephemeris', 'sky-events', 'de', 'observation', 'event-calendar'])
   require('../docs/js/' + f);
 const hh = Catalog.find((c) => c.title === 'Hamburg'),
   sky = Ephemeris.create(hh);
@@ -530,4 +530,54 @@ test('hourly ratings and exported intervals follow the chosen weather, respectin
   const exported = EventCalendar.ics([{ e, ...strict }], hh.timezone, hh.title, ctx.now);
   assert.match(exported, /DTSTART:20261227T200000Z\r\nDTEND:20261227T201500Z/);
   assert.match(exported, /Beste Zeit 21:15 Uhr/);
+});
+
+require('../docs/js/iss');
+test('ISS elements yield local illuminated passes with fixed contact times and separate export IDs', () => {
+  const orbit = require('./iss.json')[0],
+    now = Date.parse('2026-12-27T21:00:00Z'),
+    H = NightTime.H;
+  const e = ISS.event({ orbit, retrieved: now }, now);
+  assert.equal(ISS.event({ orbit: { ...orbit, NORAD_CAT_ID: 5 }, retrieved: now }, now), null);
+  assert.equal(ISS.event({ orbit, retrieved: now }, now + 4 * 24 * H), null);
+  const city = Catalog.find((c) => c.title === 'Berlin'),
+    sky = Ephemeris.create(city);
+  const pass = ISS.local(e, city, sky, now);
+  assert.ok(pass.passes.length > 1);
+  assert.notEqual(pass.peak.az, ISS.local(e, hh, Ephemeris.create(hh), now).peak.az);
+  const sat = satellite.json2satrec(orbit);
+  for (const p of pass.passes) {
+    assert.ok(p.start <= p.at && p.at <= p.end && p.end <= pass.finish);
+    for (const c of p.samples) {
+      const date = new Date(c.at);
+      assert.ok(c.alt >= 10 && sky.position('Sun', c.at).geometric <= -6);
+      assert.ok(
+        SkyEvents.sunlit(
+          satellite.propagate(sat, date).position,
+          satellite.sunPos(satellite.jday(date)).rsun,
+        ),
+      );
+    }
+  }
+  const rows = new Map(Array.from({ length: 200 }, (_, i) => [now + i * H, { N: 0, RR1c: 0 }]));
+  const ctx = { now, status: 'fresh', forecast: { start: now, end: now + 199 * H, issue: now, rows } };
+  const plans = () => EventCalendar.derive({ events: [e] }, city, sky, now, ctx);
+  const dry = plans();
+  assert.ok(dry.every((r) => r.recommended && r.track.length >= 2));
+  assert.equal(dry[0].at, pass.peak.at);
+  const ics = EventCalendar.ics(dry, city.timezone, city.title, now);
+  assert.match(ics, /DTSTART:20261228T040820Z\r\nDTEND:20261228T040930Z/);
+  assert.equal(new Set(ics.match(/^UID:.*$/gm)).size, pass.passes.length);
+  rows.get(dry[0].weather.t + H).RR1c = 1;
+  const wet = plans();
+  assert.equal(wet[0].at, dry[0].at);
+  assert.equal(wet[0].weather.reason, 'rain');
+  assert.ok(wet[0].blocked);
+  const filtered = EventCalendar.derive({ events: [e] }, city, sky, now, ctx, {
+    time: [0, 1440],
+    alt: [10, 90],
+    directions: [3],
+  });
+  assert.ok(filtered.length > 0 && filtered.length < wet.length);
+  assert.ok(filtered.every((r) => ObservationFilters.sector(r.peak.az) === 3));
 });

@@ -245,18 +245,21 @@ globalThis.EventWeather = (() => {
             ? 'Planungszeit speichern'
             : 'Planungszeiten speichern'
           : 'Termine speichern';
-      return { filtered, exportRows: weatherExport ? matches : filtered, splitAt };
+      return { mode, filtered, exportRows: weatherExport ? matches : filtered, splitAt };
     }
     return {
+      count(list, mode) {
+        return select(list, mode, preference, quality).filtered.length;
+      },
       get clearOnly() {
         return preference === 'clear';
       },
       get all() {
         return scope === 'all';
       },
-      reset() {
+      reset(next = 'all') {
         const redo = preference === 'clear';
-        scope = 'all';
+        scope = next;
         quality = null;
         preference = 'gaps';
         return redo;
@@ -306,26 +309,30 @@ globalThis.EventWeather = (() => {
         T.fmt(t, z, { day: '2-digit', month: '2-digit' }) + ' ' + T.label(t, z) + ' Uhr · ' + detail;
       const clock = T.label(t, z, true).split(' ');
       const sun = m.e.position('Sun', t + H / 2).geometric;
-      const fixed = r.phase;
       let marker = '';
-      if (fixed && fixed.end > t && fixed.start < t + H) {
+      for (const fixed of r.segments || [r.phase]) {
+        if (!fixed || fixed.end <= t || fixed.start >= t + H) continue;
         const left = 100 * Math.max(0, (fixed.start - t) / H);
         const right = 100 * Math.max(0, (t + H - fixed.end) / H);
-        marker = '<i class="phaseBar" style="left:' + left + '%;right:' + right + '%"></i>';
+        marker += '<i class="phaseBar" style="left:' + left + '%;right:' + right + '%"></i>';
       }
       cells.push(`<button data-quality="${quality}" aria-label="${label}" aria-pressed="false" ${t === center ? 'aria-current="true"' : ''}>
         <span>${clock[0]}${clock[1] ? '<small>' + clock[1] + '</small>' : ''}</span>${German.weatherSymbol({ ...values, sun })}${marker}
       </button>`);
     }
     const fixed =
-      r.phase && r.phase.end > r.phase.start
+      r.phase && !r.segments && r.phase.end > r.phase.start
         ? '<span class="phaseLabel">Ereignis · ' +
-          range(r.phase, z, ['mutual', 'starlink'].includes(r.e.kind)) +
+          range(r.phase, z, ['mutual', 'starlink', 'iss', 'satellite'].includes(r.e.kind)) +
           '</span>'
+        : '';
+    const segment =
+      r.segments?.length === 1
+        ? '<span class="phaseLabel">Sichtbarer Abschnitt · ' + range(r.segments[0], z, true) + '</span>'
         : '';
     const window = r.weatherWindow ? '<span>Wetterfenster · ' + range(r.weatherWindow, z) + '</span>' : '';
     return `<figure class="eventHours"><div role="group" aria-label="Stundenwetter am Beobachtungsort">${cells.join('')}</div>
-      <figcaption>${window}${fixed}</figcaption><output hidden></output></figure>`;
+      <figcaption>${window}${segment}${fixed}</figcaption><output hidden></output></figure>`;
   }
   function inspect(button) {
     const chart = button.closest('.eventHours');

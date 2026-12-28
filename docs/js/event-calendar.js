@@ -49,7 +49,7 @@ globalThis.EventCalendar = (() => {
   };
   const eclipse = { partial: 'partiell', penumbral: 'Halbschatten', annular: 'ringförmig', total: 'total' };
   const direction = (a) =>
-    ['Norden', 'Nordost', 'Osten', 'Südost', 'Süden', 'Südwest', 'Westen', 'Nordwest'][
+    ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][
       Math.round(a / 45) % 8
     ];
   const fmt = (at, z) =>
@@ -76,6 +76,8 @@ globalThis.EventCalendar = (() => {
     const target = names[e.target] || e.target;
     const other = names[e.other] || e.other;
     return {
+      satellite: e.target + ' · NORAD ' + e.norad,
+      iss: 'ISS · Internationale Raumstation',
       starlink: 'Starlink ' + e.target,
       solar: 'Sonnenfinsternis',
       lunar: 'Mondfinsternis',
@@ -106,6 +108,7 @@ globalThis.EventCalendar = (() => {
     }[e.kind];
   };
   const reason = {
+    obstacle: 'Der örtliche Horizont verdeckt das Ziel',
     launch: 'Start geplant · keine Sichtungsprognose',
     noOrbit: 'Bahndaten fehlen',
     expired: 'Bahndaten abgelaufen',
@@ -114,11 +117,24 @@ globalThis.EventCalendar = (() => {
     oldPlan: 'Startplan veraltet',
     pending: 'Start und Bahndaten noch nicht bestätigt',
   };
+  const safety = {
+    transit:
+      'Der Planet zieht als dunkler Punkt vor der Sonne vorbei. Nur mit einem geeigneten, sicher vor der Öffnung befestigten Sonnenfilter am Teleskop beobachten. Eine Sonnenfinsternisbrille schützt am Teleskop nicht.',
+    solar:
+      'Nur mit geeigneter Sonnenfinsternisbrille beobachten. Niemals mit ungeschützter Optik zur Sonne schauen.',
+  };
   function description(row, z, visual = false) {
     const { e, peak: v, finish, reason: why } = row;
     const at = Date.parse(e.at),
       time = fmt(at, z);
     const main = {
+      satellite:
+        (e.stationary ? 'Nahezu ortsfest · Beobachtungsintervall' : e.type || 'Satellit') +
+        ' · ' +
+        (e.bright ? 'Visuelle Auswahl' : 'Helligkeit offen') +
+        ' · Bahnepoche ' +
+        time,
+      iss: 'Die ISS zieht als heller Lichtpunkt über den Himmel',
       starlink: e.launched ? 'Start am ' + time : 'Geplante Startzeit laut Launch Library 2',
       meteor: e.approx
         ? 'Mögliche Aktivität um den ' +
@@ -161,6 +177,54 @@ globalThis.EventCalendar = (() => {
     if (e.saros) info += 'Saros-Serie ' + e.saros + '. ';
     if (e.star) info += e.star.name + ' (' + e.star.hr + ') · ' + n(e.star.mag, 2) + ' mag. ';
     if (e.parent) info += 'Ursprungskörper laut Telescopius · ' + e.parent + '. ';
+    if (e.kind === 'satellite' && v && row.track?.length) {
+      const a = row.track[0],
+        b = row.track.at(-1);
+      info =
+        'Ab ' +
+        exact(a.at, z) +
+        ' Uhr im ' +
+        direction(a.az) +
+        ' suchen. ' +
+        (e.stationary
+          ? 'Nahezu konstante Richtung'
+          : 'Höchster Punkt im Abschnitt um ' + exact(v.at, z) + ' Uhr bei ' + n(v.alt) + '°') +
+        ' · rund ' +
+        n(v.distance) +
+        ' km entfernt. Bis ' +
+        exact(b.at, z) +
+        ' Uhr im ' +
+        direction(b.az) +
+        '. ' +
+        (row.endNote || '') +
+        ' ' +
+        info;
+      if (visual)
+        info =
+          (e.type ? e.type + ' · ' : '') +
+          (e.bright ? 'Visuelle Auswahl' : 'Helligkeit offen') +
+          ' · Entfernung rund ' +
+          n(v.distance) +
+          ' km. ' +
+          (row.endNote || '');
+      if (!visual)
+        info +=
+          ' Startazimut ' +
+          n(a.az) +
+          '°, Endazimut ' +
+          n(b.az) +
+          '°. ' +
+          SatelliteSources.source(e.sources[0]).name +
+          '.';
+      if (row.weather?.reason === 'outside' || row.weather?.reason === 'before')
+        info += ' Planungszeit · Wetter noch offen.';
+    }
+    if (e.kind === 'iss' && v) {
+      const samples = row.track;
+      if (samples?.length > 1 && direction(samples[0].az) !== direction(samples.at(-1).az))
+        info += 'Von ' + direction(samples[0].az) + ' nach ' + direction(samples.at(-1).az) + '. ';
+      info += 'Sei ein paar Minuten vorher bereit. Bahnänderungen können die Zeiten verschieben.';
+    }
     if (e.kind === 'starlink') {
       if (!e.launched) info = why === 'pending' ? 'Letzter Planstand. ' : '';
       if (e.alternate && Math.abs(Date.parse(e.alternate) - at) > 60000)
@@ -174,12 +238,7 @@ globalThis.EventCalendar = (() => {
         info +=
           'Mehrere beleuchtete Satelliten stehen dicht beieinander. Helligkeit und Ausrichtung sind unsicher.';
     }
-    if (e.kind === 'transit')
-      info +=
-        'Der Planet zieht als dunkler Punkt vor der Sonne vorbei. Nur mit einem geeigneten, sicher vor der Öffnung befestigten Sonnenfilter am Teleskop beobachten. Eine Sonnenfinsternisbrille schützt am Teleskop nicht.';
-    if (e.kind === 'solar')
-      info +=
-        'Nur mit geeigneter Sonnenfinsternisbrille beobachten. Niemals mit ungeschützter Optik zur Sonne schauen.';
+    if (safety[e.kind]) info += safety[e.kind];
     if (e.kind === 'lunar' && e.type === 'penumbral')
       info += 'Die leichte Abschattung ist oft schwer zu erkennen.';
     if (e.kind === 'mutual') {
@@ -347,17 +406,41 @@ globalThis.EventCalendar = (() => {
     while (times.has(end + step)) end += step;
     return { ...peak, start, end };
   }
+  function satelliteEnd(peak, original, vision) {
+    if (!peak) return '';
+    const next = original.samples.find((p) => p.at > peak.end);
+    if (next) {
+      if (vision(next).status === 'hidden') return 'Danach hinter der Horizontkante.';
+      const prev = original.samples[original.samples.indexOf(next) - 1];
+      if (prev && next.seq - prev.seq > 1) return 'Danach im Erdschatten.';
+      return 'Ende des passenden Abschnitts.';
+    }
+    return {
+      shadow: 'Eintritt in den Erdschatten.',
+      low: 'Sinkt unter 10°.',
+      light: 'Der Himmel wird zu hell.',
+      end: 'Ende des geprüften Zeitraums.',
+    }[original.exit];
+  }
   function derive(catalog, p, sky, now, context, limits = null, clearOnly = false) {
     const rows = [];
     const zone = context?.zone ?? p.timezone;
     for (const e of catalog.events) {
       const at = Date.parse(e.at);
-      const last =
-        e.kind === 'starlink' && e.launched ? at + 7 * day : (e.samples?.at(-1)?.[0] ?? at + day);
+      const sat = e.kind === 'satellite';
+      const pass = sat || e.kind === 'iss' || e.kind === 'starlink';
+      const last = sat
+        ? e.finish
+        : e.kind === 'iss'
+          ? at + 7 * day
+          : e.kind === 'starlink' && e.launched
+            ? at + 7 * day
+            : (e.samples?.at(-1)?.[0] ?? at + day);
       if (last < now || e.archived) continue;
       // Distant eclipses usually stop at their peak. A restricted search
       // needs all phases. Narrow time ranges also need sub-hourly samples.
       const detailed =
+        (context?.site?.hasHorizon && ['solar', 'lunar'].includes(e.kind)) ||
         (['minor', 'comet'].includes(e.kind) &&
           context?.status === 'fresh' &&
           e.samples?.[0]?.[0] < context.forecast.end) ||
@@ -365,59 +448,144 @@ globalThis.EventCalendar = (() => {
           (['solar', 'lunar'].includes(e.kind) ||
             (limits.time[1] - limits.time[0] < 60 &&
               ['minor', 'comet', 'meteor', 'opposition', 'fullmoon'].includes(e.kind))));
-      const result = SkyEvents.local(e, p, sky, now, detailed);
+      const result = sat
+        ? catalog.local
+        : e.kind === 'iss'
+          ? ISS.local(e, p, sky, now)
+          : SkyEvents.local(e, p, sky, now, detailed);
+      if ((sat || e.kind === 'iss') && !result?.peak) continue;
       if (!result.peak && at < now && e.kind !== 'starlink') continue;
       if (e.kind === 'starlink' && !e.launched) {
         if (now - Date.parse(e.updated) > day) result.reason = 'oldPlan';
         if (at < now) result.reason = 'pending';
       }
       for (const original of result.passes?.length ? result.passes : [result.peak]) {
-        let geometry = original,
-          candidates = result.candidates;
-        if (limits) {
-          if (!original) continue;
-          // All constraints must hold at the same instant, in local civil time.
-          candidates = (original.samples ?? candidates ?? [original]).filter((c) =>
-            ObservationFilters.matches(c, limits, zone),
-          );
-          if (!candidates.length) continue;
-          geometry = candidates.reduce((a, b) => (a.weight < b.weight ? b : a));
-          if (e.kind === 'starlink') {
-            // Use one real overflight. Weather cannot move it to another hour.
-            geometry = boundedPhase(candidates, geometry, 20000);
-            candidates = undefined;
+        const originalPoints =
+          sat && (limits || context?.site?.hasHorizon)
+            ? SatellitePasses.refine(e, original.samples, p, context, limits)
+            : (original?.samples ?? result.candidates ?? (original ? [original] : []));
+        const points = limits
+          ? originalPoints.filter((c) => ObservationFilters.matches(c, limits, zone))
+          : originalPoints;
+        if (limits && !points.length) continue;
+        const step = result.step ?? (pass ? 20000 : undefined);
+        const site = context?.site;
+        const assessed = site?.hasHorizon && original && !Observation.area(e);
+        const vision = (c) => Observation.check(e, c, site, context?.reserve);
+        const valid = assessed ? points.filter((c) => Observation.allowed(vision(c), false)) : points;
+        const build = (available) => {
+          const changed = available.length !== originalPoints.length;
+          let geometry = original;
+          if (sat) {
+            const { samples, ...summary } = original;
+            geometry = summary;
           }
+          if (changed) geometry = available.reduce((a, b) => (!a || a.weight < b.weight ? b : a), null);
+          const isFixed = pass || e.kind === 'mutual';
+          const crossesHour =
+            context?.status === 'fresh' &&
+            original &&
+            Math.floor(original.start / H) !== Math.floor(original.end / H);
+          const split =
+            isFixed &&
+            (assessed ||
+              limits ||
+              crossesHour ||
+              (sat && originalPoints.at(-1).seq - originalPoints[0].seq !== originalPoints.length - 1));
+          const candidates = isFixed && !split ? undefined : available;
+          if (!sat && geometry && isFixed && (limits || assessed))
+            geometry = boundedPhase(available, geometry, step);
+          const plan = context
+            ? Ranking.event(e.kind, geometry, candidates, context, original, { clearOnly, step })
+            : { peak: geometry };
+          if (
+            !sat &&
+            plan.peak &&
+            (split || ((limits || assessed) && ['solar', 'transit'].includes(e.kind)))
+          )
+            plan.peak = boundedPhase(available, plan.peak, step ?? 60000);
+          if (plan.peak && split) {
+            const spans = Observation.segments(
+              available,
+              step,
+              context,
+              clearOnly && plan.clearOnly,
+              e.kind,
+              original,
+            );
+            const current = spans.find((s) => s.start <= plan.peak.at && s.end >= plan.peak.at);
+            if (current) {
+              plan.segments = spans.filter(
+                (s) =>
+                  !plan.recommended || (s.start >= context.forecast.start && s.end < context.forecast.end),
+              );
+              delete plan.weatherWindow;
+              plan.peak = { ...plan.peak, start: current.start, end: current.end };
+            } else if (sat) {
+              // An unassessed hour or a rejected forecast cannot borrow time from the adjacent hour.
+              const hour = Math.floor(plan.peak.at / H);
+              const samples = available.filter((c) => Math.floor(c.at / H) === hour);
+              const part = Observation.segments(samples, step, null, false, e.kind, original).find(
+                (s) => s.start <= plan.peak.at && s.end >= plan.peak.at,
+              );
+              if (part) plan.peak = { ...plan.peak, start: part.start, end: part.end };
+            }
+          }
+          let cutoff =
+            plan.peak && limits && ObservationFilters.hasTime(limits)
+              ? ObservationFilters.cutoff(plan.peak.at, limits, zone)
+              : undefined;
+          if (!sat && plan.peak && changed) {
+            const allowed = new Set(available);
+            const next = originalPoints.find((c) => c.at > plan.peak.at && !allowed.has(c));
+            if (next) cutoff = Math.min(cutoff ?? Infinity, next.at);
+          }
+          if (cutoff && plan.peak.end > cutoff) plan.peak = { ...plan.peak, end: cutoff };
+          const track =
+            plan.peak && (sat || e.kind === 'iss' || (e.kind === 'asteroid' && e.au < 0.001))
+              ? available.filter((c) =>
+                  sat || e.kind === 'iss'
+                    ? [plan.peak.start, plan.peak.at, plan.peak.end].includes(c.at)
+                    : [0, 600000].includes(Math.abs(c.at - plan.peak.at)),
+                )
+              : undefined;
+          return {
+            e,
+            ...plan,
+            track,
+            cutoff,
+            originalAt: original?.at,
+            phase:
+              original?.start != null
+                ? { start: original.start, end: original.end }
+                : e.kind === 'lunar' && result.candidates?.length > 1
+                  ? { start: result.candidates[0].at, end: result.candidates.at(-1).at }
+                  : undefined,
+            passStart: pass ? (original?.uid ?? original?.start) : undefined,
+            ...(sat
+              ? {
+                  arc: { start: original.arcStart, end: original.arcEnd },
+                  endNote: satelliteEnd(
+                    plan.peak,
+                    { exit: original.exit, samples: originalPoints },
+                    vision,
+                  ),
+                }
+              : {}),
+            reason: assessed && !geometry ? 'obstacle' : result.reason,
+            finish: result.finish,
+            at: plan.peak?.at ?? original?.at ?? (e.launched ? now : at),
+            sight: site && original ? vision(plan.peak || original) : undefined,
+            light: site ? Observation.light(e, site) : undefined,
+          };
+        };
+        const row = build(valid);
+        if (assessed && valid.length) {
+          const free = valid.filter((c) => vision(c).status === 'free');
+          if (free.length === valid.length) row.allFree = true;
+          else if (free.length) row.freePlan = build(free);
         }
-        const plan = context
-          ? Ranking.event(e.kind, geometry, candidates, context, original, { clearOnly, step: result.step })
-          : { peak: geometry };
-        if (limits && ['solar', 'transit'].includes(e.kind))
-          plan.peak = boundedPhase(candidates, plan.peak);
-        const cutoff =
-          limits && ObservationFilters.hasTime(limits)
-            ? ObservationFilters.cutoff(plan.peak.at, limits, zone)
-            : undefined;
-        if (cutoff && plan.peak.end > cutoff) plan.peak = { ...plan.peak, end: cutoff };
-        const track =
-          e.kind === 'asteroid' && e.au < 0.001 && plan.peak
-            ? candidates.filter((c) => [0, 600000].includes(Math.abs(c.at - plan.peak.at)))
-            : undefined;
-        rows.push({
-          e,
-          phase:
-            original?.start != null
-              ? { start: original.start, end: original.end }
-              : e.kind === 'lunar' && result.candidates?.length > 1
-                ? { start: result.candidates[0].at, end: result.candidates.at(-1).at }
-                : undefined,
-          track,
-          cutoff,
-          passStart: e.kind === 'starlink' ? original?.start : undefined,
-          reason: result.reason,
-          finish: result.finish,
-          ...plan,
-          at: plan.peak?.at ?? (e.launched ? now : at),
-        });
+        rows.push(row);
       }
     }
     return rows.sort((a, b) => a.at - b.at);
@@ -430,11 +598,29 @@ globalThis.EventCalendar = (() => {
         .replace(/([,;])/g, '\\$1')
         .replace(/[\r\n]+/g, '\\n');
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sternenwetter//Himmelskalender DE//DE'];
-    for (const r of rows.filter((r) => r.peak && !r.blocked)) {
+    const parts = rows
+      .filter((r) => r.peak && !r.blocked)
+      .flatMap((r) =>
+        r.segments?.length > 1
+          ? r.segments.map((seg, i) => ({
+              ...r,
+              peak: { ...r.peak, ...seg.peak, start: seg.start, end: seg.end },
+              at: seg.peak.at,
+              track: [seg.first, seg.last],
+              endNote: i === r.segments.length - 1 ? r.endNote : 'Ende des passenden Abschnitts.',
+              part: i + 1,
+              cutoff: seg.end,
+            }))
+          : r,
+      );
+    for (const r of parts) {
       const { peak: v, e } = r,
         { label, info } = description(r, z);
-      const uid = e.id + (e.kind === 'starlink' ? '-' + (r.passStart ?? v.start) : '');
-      const timed = r.recommended && !['starlink', 'mutual'].includes(e.kind);
+      const uid =
+        e.id +
+        (['starlink', 'iss', 'satellite'].includes(e.kind) ? '-' + (r.passStart ?? v.start) : '') +
+        (r.part ? '-teil-' + r.part : '');
+      const timed = r.recommended && !['starlink', 'mutual', 'iss', 'satellite'].includes(e.kind);
       const start = timed ? (r.weatherWindow?.start ?? v.at) : (v.start ?? v.at);
       const finish = timed
         ? (r.weatherWindow?.end ?? Math.min(v.at + 30 * 60000, r.weather.t + H, v.end ?? Infinity))
@@ -480,7 +666,10 @@ globalThis.EventCalendar = (() => {
       })
       .join('\r\n');
   }
-  let weatherView,
+  let calendarDirty = false,
+    weatherView,
+    spaceView,
+    satView,
     livePeriod,
     entries,
     rows = [],
@@ -489,6 +678,10 @@ globalThis.EventCalendar = (() => {
     limits = null,
     limit = 18,
     observer,
+    observerSite,
+    observerReserve,
+    onlyFree = false,
+    lightMode = 'all',
     forecast,
     status,
     generation = 0,
@@ -551,21 +744,122 @@ globalThis.EventCalendar = (() => {
       r.track
         .map(
           (point) =>
-            `<li${point.at === r.at ? ' aria-current="step"' : ''}><strong>${T.label(point.at, z)} Uhr</strong><span>${n(point.az)}°</span><span>${n(point.alt)}° Höhe</span></li>`,
+            `<li${point.at === r.at ? ' aria-current="step"' : ''}><strong>${['iss', 'satellite'].includes(r.e.kind) ? exact(point.at, z) : T.label(point.at, z)} Uhr</strong><span>${n(point.az)}°</span><span>${n(point.alt)}° Höhe</span></li>`,
         )
         .join('') +
       '</ol></figure>'
     );
   }
+  let orbit,
+    orbitLoading = false,
+    orbitCheck = 0;
+  function stationRows(wanted) {
+    $('issInfo').hidden = !wanted;
+    $('liveStatus').hidden = wanted;
+    if (
+      wanted &&
+      !orbitLoading &&
+      (Date.now() - orbitCheck >= ISS.refreshAfter || Date.now() < orbitCheck)
+    ) {
+      orbitLoading = true;
+      orbitCheck = Date.now();
+      ISS.load()
+        .then((data) => {
+          orbit = data;
+        })
+        .catch(() => {
+          orbit = null;
+        })
+        .finally(() => {
+          orbitLoading = false;
+          render();
+        });
+    }
+    const e = orbit && ISS.currentEpoch(Date.parse(orbit.at), model.now) ? orbit : null;
+    const passes =
+      e && (wanted || !$('category').value)
+        ? derive({ events: [e] }, model.place, model.e, model.now, model, limits, weatherView.clearOnly)
+        : [];
+    if (wanted) {
+      $('issRetry').hidden = !!e || orbitLoading;
+      let text;
+      if (orbitLoading) text = 'Bahndaten der ISS werden geladen …';
+      else if (!e)
+        text =
+          'Keine aktuellen ISS-Bahndaten von CelesTrak verfügbar. Überflüge lassen sich gerade nicht berechnen.';
+      else {
+        const { finish, passes: visible } = ISS.local(e, model.place, model.e, model.now);
+        const end = fmt(finish, model.zone).replace(' · ', ' um ');
+        text = !visible.length
+          ? 'Bis ' +
+            end +
+            ' ist hier kein beleuchteter Überflug ab 10° Höhe bei ausreichend dunklem Himmel zu sehen.'
+          : !passes.length
+            ? 'Kein Überflug passt zu Uhrzeit, Höhe und Blickrichtung. Prüfe die Filter.'
+            : 'Beleuchtete Überflüge ab 10° Höhe · berechnet bis ' + end + '.';
+      }
+      $('issStatus').textContent = text;
+    }
+    return passes;
+  }
+
+  function initTargets() {
+    const more = $('targetMore'),
+      other = $('otherTargets');
+    const direct = new Set(
+      [...$('eventTargets').querySelectorAll('[data-category]')].map((b) => b.dataset.category),
+    );
+    // Keep the compact picker in sync with the calendar's categories.
+    for (const option of $('category').options) {
+      if (!option.value || direct.has(option.value) || option.value === 'solar,lunar') continue;
+      const button = document.createElement('button');
+      button.dataset.category = option.value;
+      button.textContent = option.textContent;
+      other.append(button);
+    }
+    function expand(open) {
+      other.hidden = !open;
+      more.setAttribute('aria-expanded', open);
+    }
+    more.onclick = () => expand(other.hidden);
+    $('targetPicker').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !other.hidden) {
+        expand(false);
+        more.focus();
+      }
+    });
+    $('targetPicker').addEventListener('click', (ev) => {
+      const button = ev.target.closest('button');
+      if (!button || button === more) return;
+      if (button.dataset.body) expand(false);
+      if (!button.dataset.category) return;
+      expand(false);
+      $('eventYear').value = $('eventMonth').value = $('eventSearch').value = '';
+      $('category').value = button.dataset.category;
+      $('targetContext').hidden = false;
+      $('targetContext').querySelector('strong').textContent = $('category').selectedOptions[0].textContent;
+      filterChanged(weatherView.reset(null));
+      $('eventSidebar').scrollTop = 0;
+      const results = $('eventResults');
+      results.focus({ preventScroll: true });
+      results.scrollIntoView({ block: 'start' });
+    });
+  }
   function filterChanged(recalculate = false) {
-    livePeriod();
+    if (!['space', 'satellite'].includes($('category').value)) livePeriod();
     limit = 18;
     // Keep the first match in view when filtering from the sticky sidebar.
     const results = $('eventResults');
     if (results.getBoundingClientRect().top < 0 && $('eventSidebar').getBoundingClientRect().top >= 0)
       results.scrollIntoView();
-    if (recalculate) update(model, true);
-    else render();
+    ObservationMap.recheck({ limits, onlyFree, clearOnly: weatherView.clearOnly });
+    if ($('category').value === 'satellite') {
+      calendarDirty ||= recalculate;
+      render();
+    } else if (recalculate || calendarDirty) {
+      calendarDirty = false;
+      update(model, true);
+    } else render();
   }
   function render() {
     if (pending) return;
@@ -587,74 +881,187 @@ globalThis.EventCalendar = (() => {
         ),
       );
     }
-    const matching = rows.filter(
-      (r) =>
-        (kinds === 'rare' ? rare(r) : !kinds || kinds.split(',').includes(r.e.kind)) &&
-        (!year || T.parts(r.at, z).year === +year) &&
-        (!month || T.parts(r.at, z).month === +month) &&
-        matchesSearch(r.e, query),
+    const sat = kinds === 'satellite';
+    if (!sat) satView.leave();
+    const space = kinds === 'space';
+    $('special').classList.toggle('spaceMode', space);
+    $('spaceInfo').hidden = !space;
+    $('eventSearch').placeholder = space
+      ? 'Suche, z. B. Livestream oder NASA'
+      : 'Ereignis suchen, z. B. Apophis';
+    if (space) {
+      $('targetContext').hidden = false;
+      $('targetContext').querySelector('strong').textContent = $('category').selectedOptions[0].textContent;
+      filtered = exportable = [];
+      $('exportEvents').disabled = true;
+      spaceView(model, { query, year, month, limit });
+      return;
+    }
+    let satelliteRows;
+    if (sat) {
+      $('targetContext').hidden = false;
+      $('targetContext').querySelector('strong').textContent = 'Satelliten';
+      $('issInfo').hidden = true;
+      filtered = exportable = [];
+      satelliteRows = satView.show(model, limits, weatherView.clearOnly);
+      $('special').classList.toggle('satWaiting', !satelliteRows);
+      if (!satelliteRows) return;
+    } else $('special').classList.remove('satWaiting');
+    const wantsISS = kinds === 'iss' || (!kinds && /\biss\b|raumstation/.test(query));
+    const passes = stationRows(wantsISS);
+    const saved = !kinds
+      ? satView
+          .mixed(model, limits, weatherView.clearOnly)
+          .filter((r) => r.e.norad !== '25544' || !passes.length)
+      : [];
+    const available =
+      kinds === 'iss'
+        ? passes
+        : passes.length || saved.length
+          ? [...rows, ...saved, ...passes].sort((a, b) => a.at - b.at)
+          : rows;
+    const matching = sat
+      ? satelliteRows
+      : available.filter(
+          (r) =>
+            (kinds === 'rare' ? rare(r) : !kinds || kinds.split(',').includes(r.e.kind)) &&
+            (!year || T.parts(r.at, z).year === +year) &&
+            (!month || T.parts(r.at, z).month === +month) &&
+            matchesSearch(r.e, query),
+        );
+    $('targetContext').hidden = !kinds && !wantsISS;
+    $('targetContext').querySelector('strong').textContent = wantsISS
+      ? 'ISS-Überflüge'
+      : $('category').selectedOptions[0].textContent;
+    const free = matching
+      .map((r) => (r.allFree ? r : r.freePlan))
+      .filter(Boolean)
+      .sort((a, b) => a.at - b.at);
+    const byLight = (list) => (lightMode === 'all' ? list : list.filter((r) => r.light === lightMode));
+    const bySight = onlyFree ? free : matching;
+    const scoped = byLight(bySight);
+    const view = weatherView.render(scoped, model, titles);
+    const count = (list) => weatherView.count(list, view.mode);
+    $('freeCount').textContent = n(count(byLight(free)));
+    $('freeSight').setAttribute('aria-pressed', String(onlyFree));
+    for (const btn of $('siteFilters').querySelectorAll('[data-light]')) {
+      const key = btn.dataset.light;
+      btn.setAttribute('aria-pressed', String(key === lightMode));
+      btn.querySelector('b').textContent = n(
+        count(key === 'all' ? bySight : bySight.filter((r) => r.light === key)),
+      );
+    }
+    const unknown = count(
+      matching.filter((r) => r.light === 'unknown' || !r.sight || r.sight.status === 'unknown'),
     );
-    const view = weatherView.render(matching, model, titles);
-    filtered = view.filtered;
+    $('siteNotice').textContent =
+      (onlyFree || lightMode !== 'all') && unknown
+        ? n(unknown) + ' Termine mit offenen Standortangaben. „Alle“ zeigt auch ungeprüfte Ziele.'
+        : '';
+    $('siteNotice').hidden = !$('siteNotice').textContent;
+    filtered = sat ? satView.sort(view.filtered, view.splitAt) : view.filtered;
     exportable = view.exportRows;
-    $('eventTotal').textContent = filtered.length === 1 ? '1 Eintrag' : n(filtered.length) + ' Einträge';
+    $('eventTotal').textContent =
+      wantsISS && orbitLoading
+        ? 'Berechne Überflüge …'
+        : filtered.length === 1
+          ? '1 Eintrag'
+          : n(filtered.length) + ' Einträge';
     $('eventJumpCount').textContent = n(filtered.length) + ' Treffer';
     $('exportEvents').disabled = !exportable.some((r) => r.peak && !r.blocked);
-    $('eventRows').innerHTML =
-      filtered
-        .slice(0, limit)
-        .map((r, i) => {
-          const { e, peak: v } = r,
-            { info, label } = description(r, z, true);
-          const d = T.parts(r.at, z);
-          const month = T.fmt(r.at, z, { month: 'short' }).replace('.', '');
-          const when =
-            e.launched && !v
-              ? 'Starlink-Check'
-              : v
-                ? (e.kind === 'mutual' ? exact(v.at, z) : T.label(v.at, z)) + ' Uhr'
-                : e.basis === 'perihelion'
-                  ? 'Sonnennähe'
-                  : e.kind === 'minor' || e.approx
-                    ? 'Ungefährer Termin'
-                    : T.label(r.at, z) + ' Uhr';
-          const links = e.sources
-            .map(
-              (key) =>
-                LiveEvents.sources.find((s) => s.key === key) ||
-                EventData.sources.find((s) => s.key === key),
-            )
-            .filter(Boolean);
-          const outside = EventWeather.outsideForecast(r);
-          const section =
-            i === view.splitAt
-              ? `<h3 class="planHeading">${icon('clock', 18)}Termine außerhalb der Wetterprognose</h3>`
-              : '';
-          return `${section}<article class="eventRow ${r.recommended ? 'possible' : r.blocked ? 'unsuitable' : outside ? 'futurePlan' : ''}">
+    const card = (r, i, inBlock = false) => {
+      const { e, peak: v } = r,
+        { info, label } = description(r, z, true);
+      const d = T.parts(r.at, z);
+      const month = T.fmt(r.at, z, { month: 'short' }).replace('.', '');
+      const precise = ['mutual', 'iss', 'satellite'].includes(e.kind);
+      const when =
+        e.launched && !v
+          ? 'Starlink-Check'
+          : v
+            ? (precise ? exact(v.at, z) : T.label(v.at, z)) + ' Uhr'
+            : e.basis === 'perihelion'
+              ? 'Sonnennähe'
+              : e.kind === 'minor' || e.approx
+                ? 'Ungefährer Termin'
+                : T.label(r.at, z) + ' Uhr';
+      const flight = e.kind === 'satellite' && v && r.track?.length;
+      const action = flight
+        ? e.stationary
+          ? 'Beobachtungszeit ' + exact(v.start, z) + '–' + exact(v.end, z) + ' Uhr · ' + direction(v.az)
+          : 'Ab ' +
+            exact(v.start, z) +
+            ' Uhr im ' +
+            direction(r.track[0].az) +
+            ' suchen · ' +
+            n(v.alt) +
+            '° um ' +
+            exact(v.at, z) +
+            ' Uhr · bis ' +
+            exact(v.end, z) +
+            ' Uhr im ' +
+            direction(r.track.at(-1).az)
+        : null;
+      const links = e.sources
+        .map(
+          (key) =>
+            (e.kind === 'satellite' ? SatelliteSources.source(key) : null) ||
+            (key === 'iss' ? ISS.source : null) ||
+            LiveEvents.sources.find((s) => s.key === key) ||
+            EventData.sources.find((s) => s.key === key),
+        )
+        .filter(Boolean);
+      const outside = EventWeather.outsideForecast(r);
+      const section =
+        !inBlock && i === view.splitAt
+          ? `<h3 class="planHeading">${icon('clock', 18)}Termine außerhalb der Wetterprognose</h3>`
+          : '';
+      return `${section}<article class="eventRow ${r.recommended ? 'possible' : r.blocked ? 'unsuitable' : outside ? 'futurePlan' : ''}">
        <div class="dateBlock"><span>${d.day}. ${month}</span> <small>${d.year}</small></div>
        <div class="eventCopy"><h3>${esc(titles(e))}</h3>
-         <div class="eventTime">${r.blocked ? 'Nicht empfohlen · ' : r.recommended ? 'Beobachten um ' : outside ? 'Astronomische Planungszeit ' : v && !e.launched ? 'Planungszeit ' : ''}${when} · ${esc(label)}</div>
+         <div class="eventTime">${r.blocked ? 'Nicht empfohlen · ' : flight ? (r.recommended ? '' : outside ? 'Planungszeit · Wetter noch offen · ' : 'Planungszeit · ') : r.recommended ? 'Beobachten um ' : outside ? 'Astronomische Planungszeit ' : v && !e.launched ? 'Planungszeit ' : ''}${action || when + ' · ' + esc(label)}</div>
          ${EventWeather.row(r, model, advice)}
-         ${v?.start && !r.weatherHours ? `<small>${e.kind === 'mutual' ? exact(v.start, z) : T.label(v.start, z)}–${e.kind === 'mutual' ? exact(v.end, z) : T.label(v.end, z)} Uhr</small>` : ''}
-         ${trackMarkup(r, z)}
-         <p>${esc(info)}</p>
-         <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => source(s)).join(' · ')}<br>${e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? ' · Live-Abruf ' + fmt(Date.parse(e.retrieved), z) : ''}</details>
+         ${!flight && v?.start && !r.weatherHours ? `<small>${precise ? exact(v.start, z) : T.label(v.start, z)}–${precise ? exact(v.end, z) : T.label(v.end, z)} Uhr</small>` : ''}
+         ${flight ? '<p>' + esc(info) + '</p><details class="satTrack"><summary>Azimut und Höhe</summary>' + trackMarkup(r, z) + '</details>' : trackMarkup(r, z)}
+         ${ObservationMap.row(r, i)}
+         ${e.kind === 'satellite' ? satView.favorite(e.norad) : ''}
+         ${flight ? '' : '<p>' + esc(info) + '</p>'}
+         <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => (s.url ? source(s) : esc(s.name))).join(' · ')}<br>${e.kind === 'satellite' ? 'Bahnepoche ' : e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? (e.kind === 'satellite' ? ' · Geladen ' : ' · Live-Abruf ') + fmt(Date.parse(e.retrieved), z) : ''}</details>
        </div>
        ${v && !r.blocked ? `<button class="square saveEvent" data-eventindex="${i}" title="Termin speichern" aria-label="${esc(titles(e))} speichern">${icon('calendar', 18)}</button>` : ''}
      </article>`;
-        })
-        .join('') ||
-      (matching.length
+    };
+    $('eventRows').innerHTML =
+      (sat
+        ? satView.display(filtered, view.splitAt, card)
+        : filtered
+            .slice(0, limit)
+            .map((r, i) => card(r, i))
+            .join('')) ||
+      (scoped.length || (wantsISS && !passes.length)
         ? ''
         : '<p class="emptyEvents">Keine passenden Einträge. Ändere die Filter oder prüfe den nächsten Datenstand.</p>');
+    for (const button of $('eventRows').querySelectorAll('[data-observe]')) {
+      const row = filtered[+button.dataset.observe];
+      button.dataset.id = row.e.id;
+      button.dataset.pass = row.passStart;
+    }
+    if (sat) {
+      satView.bind(filtered, card);
+      return;
+    }
     $('moreEvents').hidden = filtered.length <= limit;
     $('moreEvents').textContent = 'Weitere Ereignisse (' + Math.max(0, filtered.length - limit) + ')';
   }
   function update(m, force = false) {
     model = m;
+    if (!m.site?.hasHorizon) onlyFree = false;
+    if (m.site?.group == null) lightMode = 'all';
     if (
       !force &&
       observer === m.e &&
+      observerSite === m.site &&
+      observerReserve === m.reserve &&
       forecast === m.forecast &&
       status === m.status &&
       minute === Math.floor(m.now / 60000)
@@ -672,10 +1079,35 @@ globalThis.EventCalendar = (() => {
     $('eventWeather').textContent = EventWeather.forecastText(m);
     const first = !observer;
     observer = m.e;
+    observerSite = m.site;
+    observerReserve = m.reserve;
     minute = Math.floor(m.now / 60000);
     if (first) {
       entries = EventData.events;
       weatherView = EventWeather.init(filterChanged);
+      spaceView = Spaceflight.init(render);
+      satView = SatellitePanel.init(render, derive, () => {
+        orbit = null;
+        orbitCheck = 0;
+      });
+      initTargets();
+      $('freeSight').onclick = () => {
+        onlyFree = !onlyFree;
+        filterChanged();
+      };
+      for (const b of $('siteFilters').querySelectorAll('[data-light]'))
+        b.onclick = () => {
+          lightMode = b.dataset.light;
+          filterChanged();
+        };
+      $('sightMargin').onchange = () => {
+        m.reserve = Number($('sightMargin').value);
+        filterChanged(true);
+      };
+      $('issRetry').onclick = () => {
+        orbitCheck = 0;
+        render();
+      };
       livePeriod = LiveEvents.init((events) => {
         entries = events;
         update(model, true);
@@ -692,7 +1124,12 @@ globalThis.EventCalendar = (() => {
         );
       const initial = new URLSearchParams(location.search).get('ereignis');
       if (initial) $('eventSearch').value = initial;
-      $('eventSearch').oninput = $('eventFilters').onchange = () => filterChanged();
+      $('eventSearch').oninput = () => filterChanged();
+      // A search field also fires change on blur. Replacing the list then
+      // would remove the tapped result before the browser dispatches click.
+      $('eventFilters').onchange = (ev) => {
+        if (ev.target !== $('eventSearch')) filterChanged();
+      };
       for (const btn of $('eventSidebar').querySelectorAll('[data-pick]')) {
         const pick = btn.dataset.pick;
         const year = btn.dataset.year || '';
@@ -705,6 +1142,10 @@ globalThis.EventCalendar = (() => {
         )
           btn.hidden = true;
         btn.onclick = () => {
+          if (!pick) {
+            onlyFree = false;
+            lightMode = 'all';
+          }
           $('eventYear').value = year;
           $('eventMonth').value = '';
           $('category').value = pick === 'rare' ? 'rare' : '';
@@ -718,11 +1159,18 @@ globalThis.EventCalendar = (() => {
         };
       }
       $('moreEvents').onclick = () => {
+        if ($('category').value === 'satellite') return satView.more();
         limit += 24;
         render();
       };
       $('exportEvents').onclick = () => exportRows(exportable);
       $('eventRows').onclick = (ev) => {
+        satView.click(ev);
+        const map = ev.target.closest('[data-observe]');
+        if (map) {
+          const row = filtered[+map.dataset.observe];
+          ObservationMap.open(row, limits, onlyFree, weatherView.clearOnly, map);
+        }
         const hour = ev.target.closest('.eventHours button');
         if (hour) EventWeather.inspect(hour);
         const btn = ev.target.closest('[data-eventindex]');
@@ -786,5 +1234,5 @@ globalThis.EventCalendar = (() => {
       status === 'loading' ? 750 : 0,
     );
   }
-  return { update, derive, ics, titles, description };
+  return { update, derive, ics, titles, description, safety };
 })();

@@ -4,7 +4,7 @@ Open [docs/index.html](docs/index.html) in a modern browser. No installation, ac
 
 ## Publish
 
-Upload **the contents of `docs/`** to any static HTTPS host. Keep the subdirectories intact. For GitHub Pages select the branch and its `/docs` folder. There are no server functions, scheduled jobs, runtime CDNs or tracking requests. The browser fetches weather from Laufwetter and live calendar data from Datastro. Telescopius is opt-in. If you have a content security policy, permit connections to `https://laufwetter.de`, `https://www.datastro.eu` and `https://api.telescopius.com` and local fonts, scripts, images and styles, including inline styles for the chart controls.
+Upload **the contents of `docs/`** to any static HTTPS host. Keep the subdirectories intact. For GitHub Pages select the branch and its `/docs` folder. There are no server functions, scheduled jobs, runtime CDNs or tracking requests. The browser fetches weather from Laufwetter, live calendar data from Datastro and satellite catalogs and orbits from CelesTrak on demand. Telescopius and the spaceflight calendar are opt-in. Opening the observation map starts regional data requests. If you have a content security policy, permit connections to `https://laufwetter.de`, `https://celestrak.org`, `https://www.datastro.eu`, `https://api.telescopius.com`, `https://ll.thespacedevs.com`, `https://everydayastronaut.com`, `https://www.virtualtelescope.eu`, `https://tiles.openfreemap.org`, `https://djlorenz.github.io` and `https://elevation-tiles-prod.s3.amazonaws.com`. Allow local fonts, scripts, images and styles, including inline styles for the chart controls. Use `worker-src 'self' blob:` for the satellite and MapLibre workers. The optional AMSAT fetch buttons also require the two AMSAT origins in `connect-src` and provider support for cross-origin reads. File import works without this permission.
 
 The checked-in canonical links, share links from disk and sitemap assume **https://sternenwetter.de/**. To change the origin or mount path, run the following from the project root using Node 20 or newer. Include the trailing slash. This optional step needs no dependencies or network.
 
@@ -16,7 +16,7 @@ The generator renders the entry point, nine city pages with seasonal darkness ca
 
 ## Live weather status
 
-Chrome read both public endpoints on 27 December 2026 from `http://localhost:8473` with credential-free GETs and redirects rejected. The Hamburg forecast was issued at 19:00 UTC. Use `localhost` to preview live weather. Laufwetter currently checks the browser origin. Both the station index and Berlin forecast allowed `https://sternenwetter.de` and `http://localhost:8473`. Neither response included CORS permission for `http://127.0.0.1:8473`, `https://orbiter.github.io` or the null origin of a file URL. The astronomy, bundled forecasts and manual import also work from disk.
+Chrome and Firefox loaded the station index and real forecasts for Berlin, Potsdam and Fürstenwalde from `http://127.0.0.1:8473` on 28 December 2026. All returned HTTP 200 with a matching CORS origin. The observation map used all three forecasts for the 25 km area around Berlin. The separate Chrome check of Hamburg read 240 hourly samples from the 00:00 UTC issue. Laufwetter also allowed `https://sternenwetter.de` and `http://localhost:8473` during testing. The astronomy, bundled forecasts and manual import also work from disk.
 
 | Request | Independent HTTP check | Browser result |
 | --- | --- | --- |
@@ -49,11 +49,26 @@ When changing the published origin, check its CORS permissions with `node tests/
 - `ranking.js` implements the three geometry factors and weather vetoes in [the brief](Sternenwetter.md). The score is a heuristic. Full future hours at 60 or above form favourable runs, ordered by average, duration and earliest start. The same ordering applies to marginal hours from 35 when no favourable run exists. Without weather the app reports geometric visibility only.
 - The calendar export uses UTC. At a recommended peak it saves the whole recommended window. An individually selected hour can be saved when eligible. Weather vetoes disable the button. Print produces a one-page night card. Night mode uses dim red light. The map can go full screen with a CSS fallback.
 
+## Observation map and calendar facets
+
+Open **Beobachtungskarte** below the night strip or in a calendar result. **Sicht am Platz → Karte & Profil** opens the editor. The ground map has east on the right. **Auf der Sternenkarte zeigen** draws a sky view at the same instant, with east on the left. The time slider, weather symbols, viewing direction and local horizon share one UTC instant. A light mark on the timeline means a provisional plan, a tall green mark means weather and geometry coincide. The night strip samples hour midpoints. The independent night plot checks five-minute steps. Event tracks follow their own contact, orbit or ephemeris data.
+
+- **Eigener Horizont & Bortle** supports a personal Bortle estimate, eye height, and azimuth sectors including north-crossing arcs. An added obstruction can rule out a view. A measured skyline can establish clearance and overrides the model within its sector. Use 0° to 360° for a full survey. **Im Browser speichern** stores coordinates, elevation and settings under `stern.profiles` on this device. **Löschen** clears that site's profile. Edits otherwise live only in the open page.
+- Opening the panel loads the vendored [MapLibre GL JS 5.24.2](docs/vendor/maplibre/LICENSE.txt) renderer and fetches regional vector tiles and glyphs from [OpenFreeMap](https://openfreemap.org/) using [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap data](https://www.openstreetmap.org/copyright). The interactive map needs WebGL 2 and a network connection. Manual profiles and sky calculations work offline. A is the starting place. Drag or zoom to explore and tap a point to check it. **Hier prüfen** selects the center of the panned map. The crosshair restores the initial extent.
+- **Sicht** estimates suitability on a Mercator grid within 10, 25 or 50 km. It checks the sky position, local terrain in the target direction (12 directions for wide fields), darkness for faint targets and the nearest station within 50 km. Up to 12 stations are queried per area with three simultaneous lookups. Forecast values apply to a station area. Small cloud gaps and local obstacles cannot be resolved by the grid. Red through green indicates suitability with current forecast data. Violet through blue indicates planning without weather, including dates beyond the forecast. Missing terrain or required light data leaves gaps. **Licht** isolates artificial zenith brightness. **Karte** hides the overlay.
+- The map, terrain and brightness providers can see the IP address and approximate area from the requested tiles. The app sends only station filenames to Laufwetter. It computes the overlay, local profiles and exact coordinates on the device. Changing the radius or selecting a distant point can fetch additional tiles. The app keeps bounded in-memory caches. **So liest du die Karte → Daten aktualisieren** retries missing layers.
+- **Freie Sicht** requires all necessary objects to clear the local horizon with the chosen margin. An unknown direction cannot pass. All-sky targets show the unobstructed fraction when a complete horizon exists. **Hier gut geeignet** and **Dunklerer Ort hilft** concern artificial sky brightness only. Moon, twilight, weather and local visibility are evaluated separately. A broken ISS pass keeps its identity and gets separate UTC calendar entries per usable interval. Distant times keep their provisional status.
+- Enter a second location or tap the map. **Gute Plätze finden** ranks the visibility cells, then checks up to three separated areas with local horizons and the nearest station per place. The same-time view uses the same UTC instant. **Beste Zeit je Ort** searches the displayed period at each site. **Ort übernehmen** applies the preview. **Zurück zu A** restores the original position and time. Suggestions do not verify access, roads, land ownership or nearby obstacles.
+
+[David Lorenz's 2025 atlas](https://djlorenz.github.io/astronomy/lp/index.html) models zenith brightness. [The atlas viewer](https://djlorenz.github.io/astronomy/lp/overlay/dark.html) uses 5° tiles with 600 × 600 cells. The app decodes numeric data into mag/arcsec². The four display bands use thresholds 21.69, 20.49 and 18.94. A 3 × 3 neighbourhood check flags changes across the recommendation threshold. A Bortle class is only shown when supplied by the observer. [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) provide [Terrarium heights](https://github.com/tilezen/joerd/blob/master/docs/formats.md). See [terrain attribution](docs/vendor/terrain-credits.txt) and the [implementation and checks](konzepte/Implementierungsplan.md). The static site contains the decoders and credits. It ships no original regional data, third-party key or server code.
+
 ## Reading the map on a phone
 
 The bottom navigation jumps to the overview, sky map, night strip or calendar. **Wo bin ich?** shows a side view of the sky at the selected place and time. The observer stands below the zenith. The direction arrow under the map uses the same overhead orientation as the dial, with east on the left. The device does not use a compass sensor. On touch devices the map can fill the browser viewport and stays open when the device rotates. Swipe the night strip horizontally to change the visible hours. Tap a cell to update its weather details, map and time together.
 
 ## Rare events and source updates
+
+Under **Was möchtest du beobachten?**, the first row switches the map and night strip between stars, Moon and planets. The second row opens local calendar results for the ISS, satellites, comets, meteor showers or lunar eclipses. **Mehr** expands the other categories inline. These shortcuts retain location, time, altitude and direction, clear any search text and calendar dates, and start with automatic weather selection. **Ziel wechseln** returns to the picker.
 
 Open the **Kalender** link, or choose **Himmelskalender** in the menu on a phone. Choose a location, category, year and month, or search for a name such as Plejaden, Ganymed or Apophis. Use **Seltene Ereignisse** to find close approaches, selected comet returns, planetary transits, close planetary encounters, possible meteor outbursts and locally total or annular solar eclipses. Named shortcuts keep your time, altitude and direction settings. **Alle anzeigen** clears all filters. A link such as `index.html?ort=berlin&ereignis=Apophis#special` starts with a search. The first page contains up to 18 results. Each click on **Weitere Ereignisse** adds up to 24 more.
 
@@ -73,6 +88,35 @@ The calendar sidebar contains the location picker, search, filters and shortcuts
 
 **Uhrzeit** sets a daily time range in 15-minute steps from local noon to the following noon. The start is included and the end is excluded. Use the arc to set the altitude above the horizon and tap one or more of the eight 45° compass sectors to select directions. Tap the centre for all directions. The results update when you release a slider, press a slider key or choose a direction. **Zeit, Höhe und Azimut zurücksetzen** clears only these three limits. When any of these filters is active, an event needs a local observation time that satisfies all selected limits at once. The calendar checks sampled sky positions before ranking the remaining times by weather and visibility. Very short windows between samples can be missed. Exports use the same recommendations as the list.
 
+### Satellite catalog and local passes
+
+Choose **Satelliten** in the observation picker. **Helle Ziele** loads CelesTrak’s VISUAL selection. Toggle **Auch Raketenstufen** for rocket bodies. **Alle** searches the loaded collections. Its two download buttons add the ACTIVE orbits (about 3 MB) and the SATCAT index (about 7 MB). SATCAT includes historical objects, docked components and objects without publicly available orbital elements. Only valid independent orbits can produce predictions. The group menu loads individual CelesTrak sets on demand.
+
+- **Katalog** searches locally by name, alias, NORAD number or international designator. Selecting a number or launch lookup sends only the validated identifier to CelesTrak. The browser joins objects by number. An official, recent direct GP solution takes priority over an equally recent imported solution. Inconsistent identities or conflicting elements are withheld.
+- **Quellen, AMSAT & Import** links to [AMSAT TLE](https://www.amsat.org/amsat/ftp/keps/current/nasabare.txt) and [GP-JSON](https://orbdata.amsat.org/gpdata/AMSAT-GeneralPerturbations.json). The direct calls depend on CORS. If blocked, save the linked file and select it locally. CSV, GP JSON and checksummed two- or three-line TLE files are read in this tab, up to 24 MiB. Prefer GP for six-digit identifiers. Each file format has its own import slot.
+- **Gemerkt** stores IDs locally. The mixed calendar also uses the saved orbits for the next local night. This does not trigger a catalog request at startup. The browser caches the current and previous validated source snapshots in IndexedDB and falls back to tab memory. Minimum refresh intervals are two hours for GP, twelve hours for AMSAT and one day for SATCAT. Clearing the snapshots and clearing the favorites are separate actions.
+- **Überflüge** uses the observer's coordinates and elevation, local noon boundaries, the Sun at or below −6°, full illumination in the shadow model and altitude at least 10°. The orbital epoch controls the planning horizon. Typical elements are used for up to 72 hours, recently launched objects known from SATCAT and fast-changing elements for 24 hours. The dedicated ISS rules are below. These are conservative product limits. True brightness depends on attitude and surface properties.
+- The large search starts with up to 90 dark minutes. Choose an entire night or another upcoming night explicitly. A local worker propagates candidate arcs with SGP4 in 10-second samples, refining transitions to one second. A conservative low-orbit test skips distant blocks and can be disabled in the source section. Local files and pages without worker support yield between batches. Changing the horizon, weather or directional filters reuses the computed arcs. The map follows the same orbit at other sites.
+- Results count a pass once. A blocked middle can produce several separate calendar entries. Constellation summaries group individual passes by ten-minute time slots. They provide no evidence of a Sky Train. Use **Starlink · Sky Trains** for the separate launch-specific checks.
+
+See [Satelliten](konzepte/Satelliten.md) for the selection rules, sources and measurements. Satellite catalogs and local predictions are excluded from the static release data.
+
+### ISS passes
+
+Selecting the ISS or searching for ISS or Raumstation requests [CelesTrak GP elements](https://celestrak.org/NORAD/documentation/gp-data-formats.php) for NORAD 25544. Only the orbit is fetched. The browser reuses a successful download for two hours in line with [CelesTrak's usage policy](https://celestrak.org/usage-policy.php). It can fall back to a cached orbit with an epoch at most three days old. Missing or expired data produces an explicit status. The station is included in the mixed list after being requested.
+
+The bundled satellite.js propagator calculates passes up to seven days after the orbit epoch. The app probes every minute and samples candidate arcs every ten seconds. It keeps illuminated portions with ISS altitude at least 10° and geometric solar altitude at most −6°. The highest matching sample determines the observation time. Local filters narrow the actual pass. Weather cannot move it to a different orbit. Recheck on the day, especially after manoeuvres. The test fixture in `tests/iss.json` is a CelesTrak GP record from 27 December 2026.
+
+### Spaceflight and livestreams
+
+Choose **Mehr → Raumfahrt & Livestreams** or the matching calendar category. The browser requests four public feeds only when this view is selected. It sends no search terms or location to the providers. It reuses results in memory for 20 minutes, reports missing feeds and lets you retry them separately.
+
+- [The Space Devs](https://thespacedevs.com/llapi) supplies the first 30 upcoming launches and 30 upcoming mission events from Launch Library 2. Only future entries with at least day precision are shown. Day-only entries retain their UTC date. Exact times, approximate hours and webcast start times use the selected location's timezone. Webcast slots more than 12 hours from the event may predate a schedule change and are omitted from the time display.
+- [Everyday Astronaut](https://everydayastronaut.com/launches/) uses the same launch database. The browser matches its next-launch countdown to the mission, keeping the Launch Library time. A standalone countdown is labelled provisional.
+- [The Virtual Telescope Project](https://www.virtualtelescope.eu/upcoming-events/) adds upcoming online observations with an explicit UTC time. Both WordPress feeds rely on public page fragments. Changes to markup or CORS can interrupt them.
+
+Search for **Livestream** to show only entries with a stream link, or enter a broadcaster name. Online events have no local sky position, weather rating or observation export. Use **ISS** and **Starlink** for actual pass predictions. **Quellen & Kanäle** also lists channels and specialist sites for manual research. The build reads the [registry](events/sources.json) to generate the in-app links and [source list](events/LINKS.md). Only entries with a `feed` in the spaceflight section trigger browser requests. The release importer does not store these schedules.
+
 ### Live event search
 
 Opening the calendar triggers two browser requests to Datastro. Choosing a year searches that UTC year. With **Alle Jahre**, the live search covers 365 days starting today (UTC), alongside the complete bundled calendar. The browser keeps up to four live search periods in memory. Changes to time, altitude, azimuth, weather, place or free text reuse the current results. The providers receive no observer coordinates, location names or search text. The bundled calendar remains usable if either service fails.
@@ -87,7 +131,7 @@ Run this release command from the project root with Node 20 or newer. It reads t
 
 ```sh
 node tools/update-events.cjs
-node --test tests/core.cjs tests/events.cjs
+node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs
 ```
 
 The [clickable source report](events/LINKS.md) records every concrete URL, retrieval time and result. Review failures, counts and changes to [the global catalog](events/catalog.json) before publishing the refreshed `docs/` directory. The regular `node tools/build.cjs` command only rebuilds from that catalog, so offline builds are reproducible. To change the canonical URL, set SITE_URL for the refresh command as well.
@@ -121,15 +165,20 @@ The local calculation for 2P/Encke over Hamburg on 2027-01-17 at 17:00 UTC yield
 
 ## Verification
 
-Run the deterministic unit, fixture and static link checks with `node --test tests/core.cjs tests/events.cjs`. For browser checks, use an existing environment with Playwright and Google Chrome. Serve `docs/` with any static file preview, for example `python3 -m http.server 8473 --bind 127.0.0.1 --directory docs`. No development server is included in this project.
+Run the deterministic unit, fixture and static link checks with `node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs`. For browser checks, use an existing environment with Playwright and Google Chrome. Serve `docs/` with any static file preview, for example `python3 -m http.server 8473 --bind 127.0.0.1 --directory docs`. No development server is included in this project.
 
 ```sh
 node tests/browser.cjs http://127.0.0.1:8473/
 node tests/mobile.cjs http://127.0.0.1:8473/
 BROWSER=firefox node tests/mobile.cjs http://127.0.0.1:8473/
 node tests/calendar-weather.cjs
+node tests/targets.cjs
+node tests/satellites-browser.cjs
+node tests/spaceflight.cjs
+node tests/observation-browser.cjs
+BROWSER=firefox node tests/observation-browser.cjs
 BROWSER=firefox node tests/calendar-weather.cjs
-node tests/cors.cjs http://localhost:8473/
+node tests/cors.cjs http://127.0.0.1:8473/
 uv run --with ephem==4.2.1 python tests/reference.py
 ```
 
@@ -158,4 +207,4 @@ These are below the 3 minute and 0.5° investigation thresholds. The tests also 
 
 ## Later work
 
-Three-station interpolation, astrophotography profiles and general ISS tracking remain future work.
+Three-station interpolation, astrophotography profiles and calibrated optical magnitudes remain future work.

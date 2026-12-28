@@ -35,6 +35,7 @@ globalThis.German = (() => {
     poor: 'Ungünstige Bedingungen',
     low: 'Zu tief am Horizont',
     light: 'Zu wenig Dunkelheit',
+    obstacle: 'Örtliche Sicht versperrt',
     phase: 'Mondsichel zu schmal',
     past: 'Nacht vorbei',
     good: 'Günstig',
@@ -110,6 +111,7 @@ globalThis.German = (() => {
   const shortReason = (n) =>
     ({
       low: n.example?.alt < 0 ? 'Unter Horizont' : 'Zu tief',
+      obstacle: 'Sicht versperrt',
       phase: 'Zu schmale Sichel',
       light: 'Zu hell',
       rain: 'Niederschlag',
@@ -131,6 +133,11 @@ globalThis.German = (() => {
       };
     }
     if (!s) return { lead: 'Diese Nacht ist vorbei.', detail: 'Wähle die nächste Nacht in der Übersicht.' };
+    if (n.reason === 'obstacle')
+      return {
+        lead: subject(b) + ' bleibt hinter dem örtlichen Horizont.',
+        detail: 'Prüfe die Blickrichtung und andere Plätze auf der Beobachtungskarte.',
+      };
     if (n.reason === 'low') {
       const below = s.alt < 0;
       const height = below
@@ -418,7 +425,7 @@ globalThis.German = (() => {
     const { slot: s, body: b, zone: z, mid, n } = m;
     const time = T.label(mid, z) + ' Uhr';
     $('calendar').disabled =
-      s.t < m.now || ['rain', 'cloud', 'poor', 'low', 'light', 'phase'].includes(s.reason);
+      s.t < m.now || ['rain', 'cloud', 'poor', 'low', 'light', 'phase', 'obstacle'].includes(s.reason);
     $('calendar').title = $('calendar').disabled
       ? 'Keine geeignete volle Stunde'
       : n.peak?.t === m.t

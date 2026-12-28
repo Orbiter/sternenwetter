@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-28T21:02:37.596Z",
+  "checkedAt": "2026-12-28T21:04:37.393Z",
   "lastPublishedAt": "2026-12-28T21:03:09.884Z",
   "missedChangeAt": null,
   "nextChangeAt": "2027-08-02T07:59:58.873Z",
@@ -95,6 +95,6 @@
     "sitemap.xml": "ec4f53a3a626e03812ea8a46e72096f2053378a9db0d37a6385cd65e2cf538e3",
     "wissen/astronomische-daemmerung.html": "2e337db6ac745b9337ef2dd3b84af5bc2ee522e82358c6cbb9aa78bff9547097"
   },
-  "revision": "6f0c2e7f85e74f7d73e279e2d08f3cd682635a78",
+  "revision": "2b95a42acc72894f27adc96ef2fbe9b7bda4d80b",
   "publishedRevision": "6f0c2e7f85e74f7d73e279e2d08f3cd682635a78"
 }

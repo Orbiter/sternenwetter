@@ -15,7 +15,7 @@
   });
   const wanted = sharedEvent?.ort || query.get('ort') || place || P.read('city', 'hamburg');
   const requested = query.get('ziel') || body;
-  const city = (id, list) => list.find((p) => P.id(p) === id);
+  const city = (id, list) => Sternenparks.resolve(id, list);
   const m = {
     root,
     targets,
@@ -146,7 +146,8 @@
     }
   }
   function setup(p, manual, waitForIndex = false) {
-    m.station = p;
+    const station = p.park ? Sternenparks.stationFor(p, m.list) : p;
+    m.station = station;
     $('importError').textContent = '';
     $('weatherImport').open = false;
     m.place = manual || p;
@@ -156,7 +157,7 @@
     m.night = 0;
     m.manual = !!manual;
     automatic = true;
-    m.forecast = W.cached(p);
+    m.forecast = W.cached(station);
     m.weatherSource = 'cache';
     m.load = 'loading';
     if (!manual && !initial) P.save('city', P.id(p));
@@ -181,7 +182,7 @@
       if (f === response) m.weatherSource = 'direct';
       else if (f === local) m.weatherSource = 'snapshot';
       m.load = 'loaded';
-      if (!m.manual && (m.zone !== f.timezone || m.place.elevation !== f.elevation)) {
+      if (!m.manual && !m.place.park && (m.zone !== f.timezone || m.place.elevation !== f.elevation)) {
         m.place = { ...m.place, timezone: f.timezone, elevation: f.elevation };
         m.zone = f.timezone;
         m.e = Ephemeris.create(m.place);
@@ -211,9 +212,10 @@
           initial = true;
           setup(p);
         } else refresh();
-      } else if (m.manual) {
+      } else if (m.manual || m.place.park) {
         const nearest = P.nearest(m.place, list);
-        if (nearest.url !== m.station.url) setup(nearest, m.place);
+        if (nearest.url !== m.station.url)
+          setup(m.place.park ? m.place : nearest, m.manual ? m.place : null);
       }
       if ($('search')) V.results(m);
     } catch {
@@ -241,37 +243,85 @@
     const base =
       location.protocol === 'file:' ? document.querySelector('link[rel=canonical]').href : location.href;
     const url = new URL(root + 'index.html', base);
-    url.searchParams.set('ort', P.id(m.station));
+    url.searchParams.set('ort', P.id(m.place.park ? m.place : m.station));
     url.searchParams.set('ziel', V.slug(m.body));
     url.searchParams.set('zeit', m.t);
     V.share(url.href, m.manual);
   }
-  function calendar() {
+  function calendar(reminderMinutes = 15) {
     const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.000/g, '');
     const chosen = m.t === m.n.peak?.t;
     const start = chosen ? m.n.startTime : m.t;
-    const text = V.event(m)
+    const end = chosen ? m.n.endTime : m.t + H;
+    const title = V.event(m);
+    const text = title
       .replace(/[\r\n]/g, ' ')
       .replace(/([,;\\])/g, '\\$1');
-    const lines = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Sternenwetter//DE',
-      'BEGIN:VEVENT',
-      'UID:' + m.t + '-' + V.slug(m.body) + '-' + P.id(m.station) + '@sternenwetter',
-      'DTSTAMP:' + iso(Date.now()),
-      'DTSTART:' + iso(start),
-      'DTEND:' + iso(chosen ? m.n.endTime : m.t + H),
-      'SUMMARY:' + text,
-      'END:VEVENT',
-      'END:VCALENDAR',
-      '',
-    ];
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
-    a.download = 'sternenwetter.ics';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const minutes = Number.isFinite(reminderMinutes) && reminderMinutes > 0 ? Math.round(reminderMinutes) : 0;
+    const near = !m.manual || m.distance <= W.config.radiusKm;
+    const safePlace = !m.manual ? m.place.title : near ? m.station.title : V.manual;
+    const safeTitle = V.event({ ...m, place: { ...m.place, title: safePlace } });
+    const onDownload = () => {
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Sternenwetter//DE',
+        'BEGIN:VEVENT',
+        'UID:' + m.t + '-' + V.slug(m.body) + '-' + P.id(m.station) + '@sternenwetter',
+        'DTSTAMP:' + iso(Date.now()),
+        'DTSTART:' + iso(start),
+        'DTEND:' + iso(end),
+        'SUMMARY:' + text,
+        ...(minutes
+          ? [
+              'BEGIN:VALARM',
+              'ACTION:DISPLAY',
+              'TRIGGER:-PT' + minutes + 'M',
+              'DESCRIPTION:Erinnerung: ' + text,
+              'END:VALARM',
+            ]
+          : []),
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ];
+      const enc = new TextEncoder();
+      const folded = lines
+        .map((line) => {
+          let result = '',
+            size = 0;
+          for (const c of line) {
+            const len = enc.encode(c).length;
+            if (size + len > 75) {
+              result += '\r\n ';
+              size = 1;
+            }
+            result += c;
+            size += len;
+          }
+          return result;
+        })
+        .join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([folded], { type: 'text/calendar;charset=utf-8' }));
+      a.download = 'sternenwetter.ics';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    V.calendarDialog({
+      heading: 'Im Kalender speichern',
+      items: [
+        {
+          title: safeTitle,
+          start,
+          end,
+          details: safeTitle,
+          location: m.place.park ? m.place.title : near ? m.station.title : '',
+        },
+      ],
+      zone: m.zone,
+      onDownload,
+    });
   }
   function expand() {
     const active = $('map').classList.toggle('expanded');
@@ -334,6 +384,12 @@
       case 'location':
         V.location(m);
         break;
+      case 'onlyParks': {
+        const next = el.getAttribute('aria-pressed') !== 'true';
+        el.setAttribute('aria-pressed', String(next));
+        V.results(m);
+        break;
+      }
       case 'geo': {
         const fail = () => V.geoError();
         if (!navigator.geolocation) {
@@ -485,9 +541,13 @@
   window.addEventListener('scroll', markSection, { passive: true });
   window.addEventListener('resize', markSection);
   ObservationMap.init(m, update, (p, at) => {
-    const station = P.nearest(p, m.list);
-    const timezone = P.distance(station, p) > W.config.radiusKm ? 'UTC' : station.timezone;
-    setup(station, { ...p, timezone });
+    if (p.park) {
+      setup(p);
+    } else {
+      const station = P.nearest(p, m.list);
+      const timezone = P.distance(station, p) > W.config.radiusKm ? 'UTC' : station.timezone;
+      setup(station, { ...p, timezone });
+    }
     move(Math.floor(at / H) * H);
   });
   const bundled = city(wanted, Catalog);
@@ -498,7 +558,7 @@
   function openOccurrence() {
     const now = Date.now();
     const event = EventData.events.find((e) => EventRuntime.publication(e) === occurrence);
-    const row = event && P.id(m.station) === wanted &&
+    const row = event && (P.id(m.place) === wanted || P.id(m.station) === wanted) &&
       EventCalendar.derive({ events: [event] }, m.place, m.e, now, { ...m, now })[0];
     if (row?.peak && EventRuntime.eligible(event, now, row.at)) {
       ObservationMap.open(row, null, false, false, $('eventResults'));

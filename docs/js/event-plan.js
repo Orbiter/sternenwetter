@@ -20,20 +20,34 @@ globalThis.EventPlan = (() => {
     const save = panel.querySelector('#savePlan');
     const page = R.publication(event);
     const stations = [...Catalog].sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    for (const p of stations) select.add(new Option(p.title, Places.id(p)));
+    const parks = globalThis.Sternenparks ? Sternenparks.all() : [];
+    const allPlaces = [...parks, ...stations];
+    if (parks.length) {
+      const parkGroup = document.createElement('optgroup');
+      parkGroup.label = 'Sternenparks in Deutschland';
+      for (const p of parks) parkGroup.append(new Option(p.title, Places.id(p)));
+      select.append(parkGroup);
+      const cityGroup = document.createElement('optgroup');
+      cityGroup.label = 'Wetterstationen';
+      for (const p of stations) cityGroup.append(new Option(p.title, Places.id(p)));
+      select.append(cityGroup);
+    } else {
+      for (const p of stations) select.add(new Option(p.title, Places.id(p)));
+    }
 
     let model, request, retryAt, current;
-    function choose(station) {
+    function choose(place) {
       request?.abort();
       request = current = null;
       retryAt = 0;
-      select.value = Places.id(station);
+      const station = globalThis.Sternenparks ? Sternenparks.stationFor(place, stations) : place;
+      select.value = Places.id(place);
       model = {
-        station, place: station, e: Ephemeris.create(station), zone: station.timezone,
+        station, place, e: Ephemeris.create(place), zone: place.timezone,
         forecast: W.cached(station), status: 'offline',
       };
       const target = new URL(root + 'index.html', location.href);
-      target.searchParams.set('ort', Places.id(station));
+      target.searchParams.set('ort', Places.id(place));
       target.searchParams.set('termin', page.id);
       target.hash = 'obsPanel';
       map.href = target.href;
@@ -124,6 +138,7 @@ globalThis.EventPlan = (() => {
       request = null;
       if (found && R.eligible(event, Date.now())) {
         stations.push(found);
+        allPlaces.push(found);
         select.add(new Option(found.title, id));
         choose(found);
         changeStation(found);
@@ -132,12 +147,12 @@ globalThis.EventPlan = (() => {
     }
     const saved = Places.read('city', 'hamburg');
     if (requested && !initial) lookup(requested);
-    else choose(initial || stations.find((p) => Places.id(p) === saved) ||
+    else choose(initial || allPlaces.find((p) => Places.id(p) === saved) ||
       stations.find((p) => Places.id(p) === 'hamburg'));
     select.onchange = () => {
       if (!select.value) return;
-      choose(stations.find((p) => Places.id(p) === select.value));
-      changeStation(model.station);
+      choose(allPlaces.find((p) => Places.id(p) === select.value));
+      changeStation(model.place);
       refresh();
     };
     result.onclick = (e) => {
@@ -151,12 +166,16 @@ globalThis.EventPlan = (() => {
       }
     };
     save.onclick = () => {
-      const now = Date.now();
-      const row = calculate(now);
-      // Do not silently substitute a different time for the one the visitor saw.
-      if (row?.peak && row.at === current?.at && R.exportWindow(row, now))
-        EventCalendar.download([row], model.zone, model.station.title);
-      else refresh();
+      const validate = () => {
+        const now = Date.now();
+        const row = calculate(now);
+        // Do not silently substitute a different time for the one the visitor saw.
+        if (row?.peak && row.at === current?.at && R.exportWindow(row, now)) return row;
+        refresh();
+        return null;
+      };
+      const row = validate();
+      if (row) EventCalendar.openExport(row, model.zone, model.place.title, () => !!validate());
     };
     function destroy() {
       request?.abort();

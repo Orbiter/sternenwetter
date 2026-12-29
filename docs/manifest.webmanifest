@@ -1,0 +1,91 @@
+{
+  "id": "./",
+  "name": "Sternenwetter",
+  "short_name": "Sternenwetter",
+  "description": "Wann lohnt sich der Blick nach oben? Himmelskarte, Wetterprognose, Beobachtungskarte und Himmelskalender.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080f1c",
+  "theme_color": "#080f1c",
+  "categories": ["weather", "education", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Himmelskalender",
+      "short_name": "Kalender",
+      "description": "Kommende Himmelsereignisse mit Wetterfenster",
+      "url": "./index.html#special",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "ISS-Überflüge",
+      "short_name": "ISS",
+      "description": "Sichtbare Überflüge der Internationalen Raumstation",
+      "url": "./objekte/iss.html#special",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Himmelsereignisse nach Monat",
+      "short_name": "Ereignisse",
+      "description": "Finsternisse, Meteorströme und besondere Termine",
+      "url": "./ereignisse/index.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/screenshot-mobile.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Nachtübersicht und Himmelskarte auf dem Smartphone"
+    },
+    {
+      "src": "icons/screenshot-desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Sternenwetter im Überblick auf großen Bildschirmen"
+    }
+  ]
+}

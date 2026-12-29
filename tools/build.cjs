@@ -80,6 +80,8 @@ const modules = [
   'catalog',
   'time',
   'places',
+  'sternenparks',
+  'calendar-export',
   'laufwetter',
   'ephemeris',
   'ranking',
@@ -136,6 +138,8 @@ const bodies = ['Stars', ...Ephemeris.bodies];
 const sponsor =
   'Wetterdaten bereitgestellt von <a href="https://laufwetter.de/">laufwetter.de</a> · Grundlage DWD MOSMIX';
 const guideURL = 'wissen/astronomische-daemmerung.html';
+const parksGuideURL = 'wissen/sternenparks.html';
+const parks = Sternenparks.all();
 const description =
   'Wann lohnt sich der Blick nach oben? Finde Planeten, Mond und Sterne an deinem Ort und vergleiche die kommenden Nächte.';
 const rootFor = (file) => '../'.repeat(file.split('/').length - 1) || './';
@@ -154,9 +158,11 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
     .map((m) => `<script defer src="${root}${m}.js"></script>`)
     .join('\n');
   const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
+    <h3>Sternenparks</h3>${parks.map((p) => `<a href="${root}orte/${p.id}.html">${p.title}</a>`).join(' ')}
     <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
     <a href="${root}objekte/iss.html#special">ISS-Überflüge</a>
     <a href="${root}${guideURL}#guide">Astronomische Dämmerung</a>
+    <a href="${root}${parksGuideURL}#guide">Was sind Sternenparks?</a>
     <a href="${root}wissen/perseiden.html">Perseiden beobachten</a>
     <a href="${root}ereignisse/index.html">Himmelsereignisse nach Monat</a>`;
   writePage(file, template, { title, description, scripts, place, body, town, sponsor, links, guide, spaceLinks });
@@ -197,6 +203,29 @@ for (const c of cities) {
     c.title,
   );
 }
+for (const p of parks) {
+  const station = Sternenparks.stationFor(p, Catalog);
+  const km = Places.distance(p, station).toFixed(1).replace('.', ',');
+  const title = 'Sternenhimmel · ' + p.title;
+  const statusText = p.certified
+    ? `${p.category} · von DarkSky International seit ${p.certified} zertifiziert`
+    : `${p.category} · ohne DarkSky-International-Zertifikat`;
+  const desc = `${p.title} (${p.region}): Himmelskarte und Beobachtungszeiten bei ${p.lat}° Nord, ${p.lon}° Ost und ${p.elevation} m Höhe. Wetterprognose über die nahe Station ${station.title} (${km} km).`;
+  page(
+    'orte/' + p.id + '.html',
+    title,
+    desc,
+    `<h2>${p.title}</h2>
+    <p class="parkTag">${icon('meteor', 18)}<span>${statusText}</span></p>
+    <p>${p.note}</p>
+    <p>Wir berechnen Himmelspositionen, Dämmerung und Beobachtungskarte direkt für ${p.lat}° Nord, ${p.lon}° Ost und ${p.elevation} m Höhe (${p.timezone}). Die Wetterprognose liefert die nächstgelegene Laufwetter-Station <strong>${station.title}</strong> (${km} km entfernt).</p>
+    <table><caption>Astronomische Dunkelheit · Vergleichsjahr 2026</caption><thead><tr><th>Abend</th><th>Beginn</th><th>Ende</th><th>Dauer</th></tr></thead><tbody>${season(p)}</tbody></table>
+    <p>Die Sonne steht in diesen Zeiten mehr als 18° unter dem Horizont. Ein Strich bedeutet, dass sie diese Grenze in der Nacht nicht erreicht. <a href="../${parksGuideURL}#guide">Was ist ein Sternenpark?</a> · <a href="${p.source}" rel="noreferrer" target="_blank">Offizielle Informationen ↗</a></p>`,
+    p.id,
+    '',
+    p.title,
+  );
+}
 for (const b of bodies) {
   const title = German.name[b] + ' finden';
   page(
@@ -225,6 +254,49 @@ page(
   <p>Wenn die Sonnenmitte am Abend 6° unter den Horizont sinkt, endet die bürgerliche Dämmerung. Bis −12° folgt die nautische Dämmerung. Die anschließende astronomische Dämmerung endet bei −18°. Am Morgen kehrt sich die Reihenfolge um.</p>
   <p>Im Norden Deutschlands sinkt die Sonne rund um die Sommersonnenwende selbst um Mitternacht oft nicht tief genug für eine astronomisch dunkle Nacht. Helle Planeten können trotzdem zu sehen sein.</p>
   <a href="https://aa.usno.navy.mil/faq/RST_defs">Definitionen des US Naval Observatory</a>`,
+);
+const fuldaStation = Catalog.find((c) => Places.id(c) === 'fulda');
+const fuldaBadge = Sternenparks.stationBadges.fulda;
+const parkRows = [
+  ...parks.map((p) => {
+    const station = Sternenparks.stationFor(p, Catalog);
+    const km = Places.distance(p, station).toFixed(1).replace('.', ',');
+    const status = p.certified
+      ? `Zertifiziert ${p.certified}`
+      : p.shortCategory === 'Sternenguckerturm'
+        ? 'Lokale Initiative'
+        : 'Noch ohne Zertifikat';
+    return `<tr><td><a href="../orte/${p.id}.html">${p.title}</a></td><td>${p.region}</td><td>${p.shortCategory}<br><small>${status}</small></td><td>${p.elevation} m</td><td>${station.title} (${km} km)</td></tr>`;
+  }),
+  ...(fuldaStation && fuldaBadge
+    ? [
+        `<tr><td><a href="../index.html?ort=fulda">${fuldaBadge.title}</a></td><td>${fuldaBadge.region}</td><td>${fuldaBadge.shortCategory}<br><small>Zertifiziert ${fuldaBadge.certified}</small></td><td>${fuldaStation.elevation} m</td><td>Fulda (vor Ort)</td></tr>`,
+      ]
+    : []),
+].join('');
+page(
+  parksGuideURL,
+  'Sternenparks in Deutschland',
+  'Was sind Sternenparks, wie schützen sie den Nachthimmel und welche Sternenparks gibt es in Deutschland?',
+  `<h2>Was ist ein Sternenpark?</h2>
+  <p>Ein <strong>Sternenpark</strong> ist ein Gebiet, in dem die natürliche Nacht gezielt vor künstlicher Aufhellung – der sogenannten <strong>Lichtverschmutzung</strong> – geschützt wird. Anders als in Städten, wo Straßenlampen, Werbetafeln und beleuchtete Fassaden den Himmel aufhellen, bleiben in einem Sternenpark Tausende Sterne, die Milchstraße und selbst lichtschwache Nebel mit bloßem Auge sichtbar.</p>
+  <p>Die offizielle Auszeichnung als <em>International Dark Sky Place</em> vergibt <a href="https://darksky.org/what-we-do/international-dark-sky-places/" rel="noreferrer" target="_blank">DarkSky International ↗</a> nach strengen Kriterien: Neben nachweislich dunklen Messwerten am Nachthimmel müssen Gemeinden, Nationalparks oder Inseln ihre Außenbeleuchtung dauerhaft umrüsten und Besucher über den Schutz der Nacht informieren.</p>
+  <h3>Warum ist natürliche Dunkelheit wichtig?</h3>
+  <p>Nicht nur für Sternenfreunde zählt ein dunkler Himmel. Rund die Hälfte aller Insekten und viele Zugvögel, Fledermäuse und Amphibien sind nachtaktiv und werden von künstlichem Licht irritiert. Weniger Streulicht spart zudem Strom und hilft dem menschlichen Tag-Nacht-Rhythmus.</p>
+  <h3>Sternenreservat, Sternenpark, Sterneninsel – was ist der Unterschied?</h3>
+  <ul>
+    <li><strong>Sternenreservat (Dark Sky Reserve):</strong> Großflächige Region mit einer besonders dunklen Kernzone und einer umliegenden Pufferzone, in der mehrere Gemeinden gemeinsam Licht vermeiden (z. B. Westhavelland und Rhön).</li>
+    <li><strong>Sternenpark (Dark Sky Park):</strong> Geschütztes Naturgebiet wie ein National- oder Naturpark mit herausragendem Sternenhimmel und öffentlichen Angeboten (z. B. Nationalpark Eifel, Winklmoos-Alm, Bayerischer Wald, Nossentiner/Schwinzer Heide und Kyritz-Ruppiner Heide).</li>
+    <li><strong>Sterneninsel, Sternendorf &amp; Sternenstadt (Dark Sky Community):</strong> Bewohnte Gemeinden oder Inseln mit verbindlichen Lichtsatzungen für voll abgeschirmte, warmweiße Beleuchtung (z. B. Pellworm, Spiekeroog, Eiweiler und Fulda).</li>
+    <li><strong>Regionale &amp; lokale Initiativen:</strong> Regionen wie die Schwäbische Alb sowie lokale Beobachtungsplätze wie der Bismarckturm (Jutta-Turm) bei Grimma fördern den bewussten Blick in den Nachthimmel und erste Schritte zum Lichtschutz, sind aber noch nicht von DarkSky International zertifiziert.</li>
+  </ul>
+  <h3>Woran erkennt man sternenfreundliche Beleuchtung?</h3>
+  <p>Gute Außenlampen strahlen ihr Licht ausschließlich gezielt nach unten auf den Weg – niemals nach oben in den Himmel. Sie verwenden warmweißes oder bernsteinfarbenes Licht (möglichst unter 2.700 Kelvin) und werden über Bewegungsmelder oder Zeitschaltuhren nur dann eingeschaltet, wenn sie wirklich gebraucht werden.</p>
+  <h3>Sternenparks in Deutschland direkt in Sternenwetter öffnen</h3>
+  <p>In der Ortssuche erkennst du alle Sternenparks am <strong>Sternschnuppen-Symbol</strong> und kannst die Liste direkt auf Sternenparks filtern. Himmelskarte, Dämmerung und Beobachtungskarte rechnen mit den exakten Koordinaten und der Höhe des jeweiligen Gebiets; die Wetterprognose kommt von der nächstgelegenen Laufwetter-Station.</p>
+  <div class="parkTable"><table><thead><tr><th>Gebiet</th><th>Region</th><th>Kategorie</th><th>Höhe</th><th>Wetterstation</th></tr></thead><tbody>${parkRows}</tbody></table></div>
+  <h3>Tipps für deinen Besuch bei Nacht</h3>
+  <p>Plane mindestens 20 bis 30 Minuten ein, damit sich deine Augen an die Dunkelheit gewöhnen. Schalte auf dem Smartphone den <strong>Nachtmodus</strong> (Rotlicht) von Sternenwetter ein und verzichte auf helle weiße Taschenlampen. Prüfe vor der Abfahrt die <a href="../index.html#obsPanel">Beobachtungskarte</a> für lokale Horizontkanten und die Lichtkarte – und respektiere vor Ort Schutzgebiete, Wegegebote und Anwohner.</p>`,
 );
 require('./build-events.cjs')({ published, catalog, now, cities, rootFor, writePage, output, base });
 fs.writeFileSync(

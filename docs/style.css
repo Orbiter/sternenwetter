@@ -811,6 +811,95 @@ input:not([type='checkbox'], [type='range']),
 #results > div:hover {
   background: var(--soft);
 }
+.parkBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 6px 0 8px;
+}
+#onlyParks {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+#onlyParks svg {
+  color: var(--gold);
+}
+#onlyParks[aria-pressed='true'] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--bg);
+}
+#onlyParks[aria-pressed='true'] svg {
+  color: var(--bg);
+}
+.parkGuide {
+  font-size: 13px;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#results .parkPlace {
+  gap: 10px;
+  align-items: center;
+}
+#results .parkPlace .parkIcon {
+  display: inline-flex;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+#results .parkPlace span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+#results .parkPlace b {
+  font-weight: 600;
+}
+#results .parkMeta {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.parkTable {
+  margin: 16px 0;
+  overflow-x: auto;
+}
+.parkTable table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.parkTable th,
+.parkTable td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.parkTable a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.parkTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 14px;
+  margin: 6px 0 10px;
+}
 [data-fav][aria-pressed='true'] svg {
   color: var(--gold);
   fill: currentColor;

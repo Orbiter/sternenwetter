@@ -49,7 +49,6 @@
 @media (max-width: 440px) {
   .eventShare button, .eventCopy .eventShare button { padding-inline: 9px; gap: 5px }
 }
-
 /* Each individual result has a share action, even when no export is possible. */
 .resultActions {
   display: flex;
@@ -93,3 +92,26 @@
   .resultActions { grid-area: 1/2/2/3 }
   .resultActions .square { width: 44px; height: 44px }
 }
+.calSummary { margin: 0 0 16px; color: var(--muted); font-size: 14px }
+.calSummary strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 3px }
+.calSummary span { display: block }
+.calActions { display: grid; gap: 10px }
+.calGoogle, .calIcs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  font: 600 14px/1.3 'DM Sans', sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.calGoogle { background: var(--gold); border: 1px solid var(--gold); color: var(--bg) }
+.calGoogle:hover { filter: brightness(1.08); color: var(--bg) }
+.calIcs { background: var(--panel); border: 1px solid var(--border); color: var(--ink) }
+.calIcs svg { color: var(--gold) }
+.calIcs:hover { background: var(--soft, #253652) }
+.calNote { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5 }

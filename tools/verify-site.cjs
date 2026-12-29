@@ -23,8 +23,8 @@ function verifySite(root, registry, catalog, report, base) {
     const bytes = fs.readFileSync(name);
     digest.update(JSON.stringify([file, bytes.length])).update(bytes);
     // Keep the exact documents checked against this month's entries for the post-deploy check.
-    if (file.endsWith('.html') || file === 'sitemap.xml' || file === 'js/event-pages.js' ||
-        (file.startsWith('ereignisse/') && file.endsWith('.jpg')))
+    if (file.endsWith('.html') || file === 'sitemap.xml' || file === 'manifest.webmanifest' ||
+        file === 'js/event-pages.js' || (file.startsWith('ereignisse/') && file.endsWith('.jpg')))
       expectedFiles[file] = createHash('sha256').update(bytes).digest('hex');
     if (file.endsWith('.js')) {
       try {
@@ -62,6 +62,36 @@ function verifySite(root, registry, catalog, report, base) {
   requireFile('js/satellite-worker.js', 'js/satellite-panel.js');
   for (const ext of ['css', 'js'])
     requireFile('vendor/maplibre/maplibre-gl.' + ext, 'js/observation-basemap.js');
+  if (requireFile('manifest.webmanifest', 'site')) {
+    try {
+      const manifest = JSON.parse(read('manifest.webmanifest'));
+      const ref = (url) => path.posix.normalize(String(url || '').split(/[?#]/)[0]);
+      requireFile(ref(manifest.start_url), 'manifest.webmanifest');
+      const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const images = [
+        ...(manifest.icons || []),
+        ...(manifest.screenshots || []),
+        ...(manifest.shortcuts || []).flatMap((s) => {
+          requireFile(ref(s.url), 'manifest.webmanifest');
+          return s.icons || [];
+        }),
+      ];
+      for (const img of images) {
+        const asset = ref(img.src);
+        if (!requireFile(asset, 'manifest.webmanifest')) continue;
+        if (img.type === 'image/png' && /^\d+x\d+$/.test(img.sizes || '')) {
+          const [w, h] = img.sizes.split('x').map(Number);
+          const buf = fs.readFileSync(path.join(root, asset));
+          if (buf.length < 24 || !buf.subarray(0, 8).equals(pngSig) ||
+              buf.subarray(12, 16).toString('ascii') !== 'IHDR' ||
+              buf.readUInt32BE(16) !== w || buf.readUInt32BE(20) !== h)
+            errors.add(asset + ' invalid PNG or size mismatch for manifest.webmanifest');
+        }
+      }
+    } catch (error) {
+      errors.add('manifest.webmanifest ' + error.message);
+    }
+  }
   const pages = assignment('js/event-pages.js', 'EventPages');
   if (Object.keys(pages).length !== registry.events.length) errors.add('js/event-pages.js incorrect page count');
   if (read('js/event-data.js') !== 'globalThis.EventData = ' + JSON.stringify(catalog) + ';\n')

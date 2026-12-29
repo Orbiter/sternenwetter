@@ -165,8 +165,12 @@ async function openSharedEvent(browser, site, url) {
     assert.ok((await page.locator('button.day').count()) > 0);
     await click('#earlier');
     await snapshot('fresh');
-    const download = page.waitForEvent('download');
     await click('#calendar');
+    const googleHref = await page.getAttribute('#googleCalendar', 'href');
+    assert.match(googleHref, /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
+    assert.match(googleHref, /dates=\d{8}T\d{6}Z%2F\d{8}T\d{6}Z/);
+    const download = page.waitForEvent('download');
+    await click('#downloadIcs');
     assert.equal((await download).suggestedFilename(), 'sternenwetter.ics');
     const ics = require('node:fs').readFileSync(await (await download).path(), 'utf8');
     assert.ok(ics.includes('PRODID:-//Sternenwetter//DE'));

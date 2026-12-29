@@ -660,6 +660,49 @@ globalThis.German = (() => {
       ? 'Der Link verwendet den Ort der Wetterstation. Deine Koordinaten bleiben privat.'
       : 'Der Link enthält Ort, Beobachtungsziel und Stunde.', link);
   }
+  function calendarDialog({ heading = 'Im Kalender speichern', items, zone, onDownload, validate }) {
+    if (!items?.length) return false;
+    const first = items[0];
+    const when = items.length === 1
+      ? CalendarExport.rangeLabel(first.start, first.end, zone)
+      : `${items.length} sichtbare Abschnitte · ${CalendarExport.rangeLabel(first.start, items.at(-1).end, zone)}`;
+    const googleLinks = items
+      .map((item, i) => {
+        const href = CalendarExport.googleUrl(item);
+        const label = items.length === 1
+          ? 'In Google Kalender öffnen ↗'
+          : `Google Kalender · Abschnitt ${i + 1} (${T.label(item.start, zone)}–${T.label(item.end, zone)} Uhr) ↗`;
+        return `<a${i === 0 ? ' id="googleCalendar"' : ''} class="calGoogle" data-segment="${i}" target="_blank" rel="noreferrer" href="${esc(href)}">${icon('bell', 18)}${esc(label)}</a>`;
+      })
+      .join('');
+    dialog(
+      heading,
+      `<p class="calSummary"><strong>${esc(first.title)}</strong><span>${esc(when)}</span></p>
+      <div class="calActions">
+        ${googleLinks}
+        <button type="button" id="downloadIcs" class="calIcs">${icon('calendar', 18)}Als Kalenderdatei (.ics) speichern</button>
+      </div>
+      <p class="calNote">Auf Android öffnet der Link direkt die Google-Kalender-App mit deinen Standard-Erinnerungen. Es werden nur Titel, Zeitraum, Beschreibung und der Stationsname übergeben.</p>`,
+    );
+    const guard = () => !validate || validate();
+    for (const link of $('modal').querySelectorAll('.calGoogle')) {
+      link.onclick = (ev) => {
+        if (!guard()) {
+          ev.preventDefault();
+          $('dialog').close();
+        }
+      };
+    }
+    $('downloadIcs').onclick = () => {
+      if (!guard()) {
+        $('dialog').close();
+        return;
+      }
+      onDownload();
+      if ($('dialog').open) $('dialog').close();
+    };
+    return true;
+  }
   function eventButtons() {
     return `<button type="button" data-share-event="plain">${icon('share', 17)}Teilen</button>
       <button type="button" data-share-event="place" aria-haspopup="dialog">${icon('pin', 17)}Mit Ort teilen</button>`;
@@ -730,6 +773,7 @@ globalThis.German = (() => {
     results,
     table,
     share,
+    calendarDialog,
     eventButtons,
     shareEvent,
     importError: () => {

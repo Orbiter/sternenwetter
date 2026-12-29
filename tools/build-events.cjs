@@ -149,7 +149,7 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
     const assets = [];
     if (fields.eventId) {
       assets.push(`<link rel="stylesheet" href="${root}event-share.css">`);
-      scripts.push('catalog', 'places', 'de');
+      scripts.push('catalog', 'places', 'calendar-export', 'de');
       if (indexable) {
         assets.push(`<script defer src="${root}vendor/astronomy.js"></script>`);
         scripts.push('laufwetter', 'ephemeris', 'ranking', 'sky-events', 'site-profile', 'observation',

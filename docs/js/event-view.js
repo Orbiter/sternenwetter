@@ -3,6 +3,8 @@ globalThis.EventView = (() => {
   const zone = 'Europe/Berlin';
   const range = new Intl.DateTimeFormat('de-DE', { timeZone: zone, dateStyle: 'long' });
   const date = (t) => NightTime.fmt(t, zone, { dateStyle: 'long' });
+  const dayMonth = (t) => NightTime.fmt(t, zone, { day: 'numeric', month: 'long' });
+  const month = (key) => NightTime.fmt(Date.parse(key.replace('/', '-') + '-01T12:00Z'), zone, { month: 'long' });
   const clock = (t) => NightTime.clock(Math.round(t / 60000) * 60000, zone);
   const labels = { ongoing: 'Laufend', upcoming: 'Bevorstehend', archived: 'Archiv', unconfirmed: 'Unbestätigt' };
   const symbol = (kind) => ({ solar: 'eclipse', lunar: 'eclipse', meteor: 'meteor', asteroid: 'orbit' })[kind] || 'star';
@@ -27,10 +29,9 @@ globalThis.EventView = (() => {
 
   // Reuse the app's local calculations. Comparing these fixed times never requires a weather forecast.
   function comparison(item, cities, root) {
-    const { event, data, status } = item;
+    const { event, status } = item;
     const { startsAt: start, endsAt: end } = status.remaining[0];
-    // Keep the original evening to find twilight even when the remaining night starts after midnight.
-    const nights = data.windows.slice(-status.remaining.length);
+    const nights = remainingWindows(item);
     let columns, text;
     if (event.kind === 'solar') {
       columns = ['Beginn', 'Maximum', 'Ende', 'Bedeckt'];
@@ -91,12 +92,24 @@ globalThis.EventView = (() => {
       <p class="note">Die Berechnung setzt freie Sicht voraus. Bewölkung und örtliche Hindernisse können die Sicht einschränken.</p></section>`;
   }
 
+  // When a series runs out, show related events without naming an unconfirmed date.
+  function seriesCalendar(series, root = '') {
+    const url = root + 'index.html';
+    if (series === 'mondfinsternis')
+      return { href: url + '?kategorie=lunar#special', label: 'Mondfinsternisse im Kalender' };
+    if (series === 'sonnenfinsternis')
+      return { href: url + '?kategorie=solar#special', label: 'Sonnenfinsternisse im Kalender' };
+    if (['quadrantiden', 'lyriden', 'perseiden', 'orioniden', 'leoniden', 'geminiden'].includes(series))
+      return { href: url + '?kategorie=meteor#special', label: 'Sternschnuppen im Kalender' };
+    return { href: url + '#special', label: 'Zum Himmelskalender' };
+  }
+
   // Both the static build and the open guide use the first remaining confirmed window.
   function guideTarget(series, entries, root) {
     const next = entries.filter((e) => e.record.seriesId === series && e.status.canPlan)
       .sort((a, b) => a.status.remaining[0].startsAt - b.status.remaining[0].startsAt || a.at - b.at)[0];
     return next ? { href: root + next.record.path, label: next.name + ' am ' + date(next.at) }
-      : { href: root + 'index.html#special', label: 'Zum Himmelskalender' };
+      : seriesCalendar(series, root);
   }
 
   function actions(item, entries, root) {
@@ -105,7 +118,8 @@ globalThis.EventView = (() => {
     const successor = status.state === 'archived' && other
       ? `<a class="action" href="${root}${other.record.path}">${other.name} am ${date(other.at)} ansehen ${icon('next', 16)}</a>`
       : '';
-    const fallback = `<a class="action" href="${root}index.html#special">Zum Himmelskalender ${icon('next', 16)}</a>`;
+    const calendar = seriesCalendar(record.seriesId, root);
+    const fallback = `<a class="action" href="${calendar.href}">${calendar.label} ${icon('next', 16)}</a>`;
     return { successor, fallback };
   }
 
@@ -116,30 +130,98 @@ globalThis.EventView = (() => {
     return times;
   }
 
-  function overview(items, root) {
+  // An ongoing window starts at "now" in status.remaining. The observation
+  // night still belongs to the original evening, even after midnight.
+  function remainingWindows({ data, status }) {
+    return data.windows.slice(-status.remaining.length);
+  }
+
+  function nightLabel(item) {
+    const nights = remainingWindows(item);
+    const dates = nights.map((w) => {
+      const start = Date.parse(w.startsAt), end = Date.parse(w.endsAt) - 1;
+      const first = NightTime.parts(start, zone);
+      const evening = first.month === NightTime.parts(end, zone).month ? first.day + '.' : dayMonth(start);
+      return 'vom ' + evening + ' auf den ' + dayMonth(end);
+    });
+    return (nights.length === 1 ? 'Nacht ' : 'Nächte ') + dates.join(' und ');
+  }
+
+  // Keep the text independent of device time, forecasts and unpublished events.
+  function monthLead(plans) {
+    const name = (item) => item.record.archive?.title ?? item.record.name;
+    const solar = plans.find((item) => item.event.kind === 'solar');
+    const shower = plans.find((item) => item.event.kind === 'meteor');
+    if (plans.length === 2 && solar && shower) {
+      return `Am ${dayMonth(solar.at)} gibt es tagsüber eine Sonnenfinsternis. Für die ${name(shower)} zählen die Nächte rund um den ${dayMonth(shower.at)}.`;
+    }
+    if (plans.length > 1) {
+      return plans.map((item) => `${name(item)} am ${dayMonth(item.at)}`).join(' · ') +
+        '. Vergleiche die Beobachtungszeiten für deinen Ort.';
+    }
+    const [item] = plans;
+    const when = dayMonth(item.at);
+    const windows = remainingWindows(item);
+    const start = Date.parse(windows[0].startsAt);
+    if (shower) {
+      const peak = `am ${when} gegen ${clock(item.at)} Uhr`;
+      if (windows.length > 1)
+        return `Das Maximum der ${name(item)} liegt ${peak}. Vergleiche die Nacht davor mit der Nacht danach.`;
+      if (item.data.windows.length > 1)
+        return `Für die ${name(item)} bleibt die ${nightLabel(item)}. Prüfe, wann es an deinem Ort dunkel genug ist.`;
+      if (dayMonth(start) !== when)
+        return `Die Beobachtungsnacht für die ${name(item)} beginnt am Abend des ${dayMonth(start)}. Das Maximum liegt voraussichtlich ${peak}.`;
+      return `Das Maximum der ${name(item)} liegt ${peak}. Prüfe, wann es an deinem Ort dunkel genug ist.`;
+    }
+    if (solar) return `Sonnenfinsternis am ${when}. Vergleiche, wann sie an deinem Ort beginnt und wie viel der Sonne der Mond dort verdeckt.`;
+    const title = `${name(item)} am ${when}. `;
+    if (item.event.kind === 'lunar') return title + (item.at < start
+      ? 'An den erfassten Orten geht der Mond erst nach dem Maximum auf. Welche Phase ist noch zu sehen?'
+      : 'Vergleiche, wann der Mond über dem Horizont steht und welche Phase du an deinem Ort sehen kannst.');
+    if (item.event.kind === 'asteroid')
+      return title + 'Die günstigste Beobachtungszeit kann vor der größten Annäherung an die Erde liegen.';
+    return title + 'Prüfe die Beobachtungszeit für deinen Ort.';
+  }
+
+  function overview(items, root, period = '') {
+    const monthly = period.length === 7;
+    const heading = monthly ? `Himmelsereignisse im ${month(period)} ${period.slice(0, 4)}`
+      : period ? 'Himmelsereignisse ' + period : 'Himmelsereignisse';
     function row(item) {
       const { record, at, name, status, event } = item;
       const day = NightTime.fmt(at, zone, { day: '2-digit' });
       const mon = NightTime.fmt(at, zone, { month: 'short' });
+      let hint = '';
+      if (monthly && status.canPlan) {
+        if (event.kind === 'meteor') hint = nightLabel(item);
+        if (event.kind === 'solar') hint = 'Tagsüber · Zeiten und Bedeckung vor Ort';
+        if (event.kind === 'lunar') hint = 'Sichtbare Phasen vor Ort';
+        if (event.kind === 'asteroid') hint = 'Blickrichtung und Höhe vor Ort';
+      }
       return `<li><a class="entry" data-state="${status.state}" data-entry="${record.id}" href="${root}${record.path}">
         <span class="day" aria-hidden="true">${day}<small>${mon}</small></span>
         <span class="topic">${icon(symbol(event?.kind), 23)}</span>
-        <span><b>${name}</b><small>${date(at)} · ${labels[status.state]}</small></span>${icon('next')}</a></li>`;
+        <span><b>${name}</b><small>${date(at)} · ${labels[status.state]}</small>${hint ? `<span class="monthHint">${hint}</span>` : ''}</span>${icon('next')}</a></li>`;
     }
+    const plans = items.filter((e) => e.status.canPlan);
     const groups = [
-      ['Beobachtungstermine', items.filter((e) => e.status.canPlan)],
+      ['Beobachtungstermine', plans],
       ['Unbestätigte Termine', items.filter((e) => e.status.state === 'unconfirmed')],
       ['Archiv', items.filter((e) => e.status.state === 'archived').reverse()],
     ];
     const content = groups.filter(([, list]) => list.length).map(([label, list]) =>
       `<section><h2>${label}</h2><ul class="list">${list.map(row).join('')}</ul></section>`).join('');
-    const active = items.some((e) => e.status.canPlan);
+    const active = plans.length > 0;
     const pending = items.some((e) => e.status.state === 'unconfirmed');
     const state = active ? 'current' : pending ? 'unconfirmed' : 'archived';
-    const lead = active ? 'Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.'
+    const lead = active && monthly ? monthLead(plans)
+      : active ? 'Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.'
       : pending ? 'Für diesen Zeitraum sind derzeit keine bestätigten Beobachtungstermine offen.'
       : 'Für diesen Zeitraum sind keine weiteren Beobachtungstermine eingetragen.';
-    return { state, lead, active, content: content || '<p>Für diesen Zeitraum sind keine Termine eingetragen.</p>' };
+    const title = active ? heading : labels[state] + ' · ' + heading;
+    const description = (active && monthly ? month(period) + ' ' + period.slice(0, 4) : title) + '. ' + lead;
+    return { state, heading, title, lead, description, active,
+      content: content || '<p>Für diesen Zeitraum sind keine Termine eingetragen.</p>' };
   }
-  return { labels, notice, clock, date, comparison, observingTimes, guideTarget, actions, overview, esc };
+  return { labels, notice, clock, date, month, comparison, observingTimes, seriesCalendar, guideTarget, actions, overview, esc };
 })();

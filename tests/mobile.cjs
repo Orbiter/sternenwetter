@@ -31,7 +31,24 @@ const gecko = process.env.BROWSER === 'firefox';
         id,
       );
     };
-    assert.match(await text('#town'), /Peter-Ording/);
+    assert.match(await page.inputValue('#town'), /Peter-Ording/);
+    await tap('#town');
+    assert.equal(await page.locator('#townPanel [data-place]').count(), 21);
+    assert.ok(await page.isHidden('#dialog'));
+    for (const [width, height] of [[320, 365], [568, 320], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const panel = document.getElementById('townPanel');
+        const rect = panel.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
+          rect.top >= document.querySelector('#town').getBoundingClientRect().bottom &&
+          panel.scrollWidth <= panel.clientWidth + 1;
+      });
+    }
+    await tap('#closeLocation');
+    assert.match(await page.inputValue('#town'), /Peter-Ording/);
+    assert.ok(await page.evaluate(() => document.activeElement.id !== 'town'));
+    assert.ok(await page.isHidden('#townPanel'));
     await jump('map');
     await tap('#mapHelp');
     assert.match(await text('#modal'), /Himmelskuppel.*Zenit.*Horizont.*Jupiter.*Osten links/s);
@@ -161,6 +178,9 @@ const gecko = process.env.BROWSER === 'firefox';
           .map((e) => e.id || e.className || e.tagName),
       );
       assert.deepEqual(overflow, [], String(width));
+      assert.ok(await page.locator('#eventSidebar').evaluate((sidebar) =>
+        sidebar.scrollHeight <= sidebar.clientHeight + 1 && getComputedStyle(sidebar).overflowY === 'visible'
+      ), 'calendar filters should scroll with the page at ' + width);
       const title = await page.locator('#eventTitle').boundingBox();
       const side = await page.locator('#eventSidebar').boundingBox();
       const results = await page.locator('#eventResults').boundingBox();
@@ -168,6 +188,12 @@ const gecko = process.env.BROWSER === 'firefox';
       if (width > 760) assert.ok(side.x + side.width < results.x);
       else assert.ok(side.y + side.height < results.y);
     }
+    // At desktop width the lower filters scroll with the page, past the first result.
+    const pick = page.locator('#eventPicks [data-pick="Apophis"]');
+    await pick.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    assert.ok((await page.locator('#eventSidebar').boundingBox()).y < 0);
+    await pick.tap();
+    await page.waitForFunction(() => document.getElementById('eventResults').getBoundingClientRect().top >= 0);
     assert.deepEqual(errors, []);
     console.log(
       (gecko ? 'Firefox' : 'Chrome') +

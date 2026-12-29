@@ -9,7 +9,7 @@ globalThis.EventPlan = (() => {
     panel.id = 'eventPlan';
     panel.innerHTML = `<div class="planHead"><h2>Deine Beobachtung</h2>
       <label>${icon('pin', 18)}<select aria-label="Beobachtungsort" id="planStation"></select></label></div>
-      <div id="planResult" aria-live="polite"></div>
+      <div id="planResult" aria-live="polite" data-nosnippet></div>
       <div id="planActions">
         <a id="planMap">${icon('map', 18)}Beobachtungskarte</a>
         <button id="savePlan">${icon('calendar', 18)}Termin speichern</button>
@@ -19,7 +19,7 @@ globalThis.EventPlan = (() => {
     const actions = panel.querySelector('#planActions'), map = panel.querySelector('#planMap');
     const save = panel.querySelector('#savePlan');
     const page = R.publication(event);
-    const stations = [...Catalog].sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    const stations = PlaceSearch.shortcuts().sort((a, b) => a.title.localeCompare(b.title, 'de'));
     const parks = globalThis.Sternenparks ? Sternenparks.all() : [];
     const allPlaces = [...parks, ...stations];
     if (parks.length) {
@@ -28,7 +28,7 @@ globalThis.EventPlan = (() => {
       for (const p of parks) parkGroup.append(new Option(p.title, Places.id(p)));
       select.append(parkGroup);
       const cityGroup = document.createElement('optgroup');
-      cityGroup.label = 'Wetterstationen';
+      cityGroup.label = 'Orte und Favoriten';
       for (const p of stations) cityGroup.append(new Option(p.title, Places.id(p)));
       select.append(cityGroup);
     } else {
@@ -40,17 +40,19 @@ globalThis.EventPlan = (() => {
       request?.abort();
       request = current = null;
       retryAt = 0;
-      const station = globalThis.Sternenparks ? Sternenparks.stationFor(place, stations) : place;
+      const station = Sternenparks.stationFor(place, Catalog);
+      const regional = Places.distance(place, station) <= W.config.radiusKm;
+      if (!allPlaces.some((p) => Places.id(p) === Places.id(place))) {
+        allPlaces.push(place);
+        select.add(new Option(place.title, Places.id(place)));
+      }
       select.value = Places.id(place);
       model = {
         station, place, e: Ephemeris.create(place), zone: place.timezone,
-        forecast: W.cached(station), status: 'offline',
+        regional, forecast: regional ? W.cached(station) : null, status: 'offline',
       };
-      const target = new URL(root + 'index.html', location.href);
-      target.searchParams.set('ort', Places.id(place));
-      target.searchParams.set('termin', page.id);
-      target.hash = 'obsPanel';
-      map.href = target.href;
+      const params = new URLSearchParams({ ort: Places.id(place), termin: page.id });
+      map.href = root + 'index.html?' + params + '#obsPanel';
     }
 
     async function load() {
@@ -61,20 +63,25 @@ globalThis.EventPlan = (() => {
       const timeout = setTimeout(() => controller.abort(), 12000);
       let forecast, snapshot;
       try {
-        forecast = await W.station(station, signal);
+        forecast = await W.forecastFor(model.place, station, Catalog, signal);
       } catch {
         // The bundled local data may still be current when the station is unreachable.
       } finally {
         clearTimeout(timeout);
       }
       if (request !== controller) return;
-      if (!W.fresh(forecast, Date.now()) && R.eligible(event, Date.now()))
+      if (model.regional && !W.fresh(forecast, Date.now()) && R.eligible(event, Date.now()))
         snapshot = await W.snapshot(station, root, signal);
       if (request !== controller) return;
       request = null;
       const now = Date.now();
       if (R.eligible(event, now)) {
         model.forecast = W.newest(now, forecast, snapshot, model.forecast);
+        if (model.place.geo && model.forecast) {
+          model.zone = model.forecast.timezone;
+          model.place = { ...model.place, timezone: model.zone, elevation: model.forecast.elevation };
+          model.e = Ephemeris.create(model.place);
+        }
         retryAt = now + (W.fresh(model.forecast, now) ? T.H : 15 * 60000);
       }
       refresh();
@@ -103,8 +110,9 @@ globalThis.EventPlan = (() => {
         const { label } = EventCalendar.description(row, model.zone);
         const date = T.fmt(row.at, model.zone, { day: 'numeric', month: 'long', year: 'numeric' });
         const heading = row.blocked ? 'Nicht empfohlen' : row.recommended ? 'Beobachtungszeit' : 'Planungszeit';
+        const points = model.forecast?.sources ? ' · ' + German.forecastSources(model.forecast) : '';
         const source = row.weather?.t != null
-          ? `<p class="note">Wetterdaten von <a href="https://laufwetter.de/" rel="noreferrer">laufwetter.de</a> · DWD MOSMIX</p>`
+          ? `<p class="note">Wetterdaten von <a href="https://laufwetter.de/" rel="noreferrer">laufwetter.de</a> · DWD MOSMIX${EventView.esc(points)}</p>`
           : '';
         const clock = T.label(Math.round(row.at / 60000) * 60000, model.zone);
         result.innerHTML = `<div class="planTime">${heading} · ${date} · ${clock} Uhr</div>
@@ -114,41 +122,32 @@ globalThis.EventPlan = (() => {
       if (status.state === 'ongoing') next.push(now + 60000);
       return Math.min(...next.filter((t) => t > now));
     }
-    // The calendar may have used a station that is only in the live directory.
-    // Never use a query parameter as a weather filename or silently show another city's plan.
+    // Resolve a shared search result independently of browser history.
     async function lookup(id) {
       actions.hidden = true;
       const placeholder = new Option('Ort auswählen', '', true, true);
       placeholder.disabled = true;
       select.add(placeholder);
-      result.textContent = 'Wetterstation wird gesucht …';
+      result.textContent = 'Beobachtungsort wird gesucht …';
       const controller = new AbortController();
       request = controller;
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      let found;
-      try {
-        const list = await W.index(controller.signal);
-        found = list.find((p) => Places.id(p) === id);
-      } catch {
-        // Keep the bundled stations available offline.
-      } finally {
-        clearTimeout(timeout);
-      }
+      const found = await PlaceSearch.resolve(id).catch(() => null);
       if (request !== controller) return;
       request = null;
       if (found && R.eligible(event, Date.now())) {
-        stations.push(found);
-        allPlaces.push(found);
-        select.add(new Option(found.title, id));
         choose(found);
         changeStation(found);
-      } else result.textContent = 'Der geteilte Ort ist nicht verfügbar. Bitte wähle eine Station aus.';
+      } else result.textContent = 'Der geteilte Ort ist nicht verfügbar. Bitte wähle einen Ort aus.';
       refresh();
     }
     const saved = Places.read('city', 'hamburg');
     if (requested && !initial) lookup(requested);
-    else choose(initial || allPlaces.find((p) => Places.id(p) === saved) ||
-      stations.find((p) => Places.id(p) === 'hamburg'));
+    else choose(initial || PlaceSearch.known(saved) || PlaceSearch.known('hamburg'));
+    German.addPlaceSearch(select, (p) => {
+      choose(p);
+      changeStation(p);
+      refresh();
+    });
     select.onchange = () => {
       if (!select.value) return;
       choose(allPlaces.find((p) => Places.id(p) === select.value));

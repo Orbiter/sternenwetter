@@ -35,6 +35,18 @@ const { chromium } = require('playwright');
             result[key] = url + ' ' + e.message;
           }
         }
+        try {
+          const pinneberg = { lat: 53.66, lon: 9.8 };
+          const forecasts = await Laufwetter.pointForecasts((list) => {
+            result.pointCount = list.length;
+            return Laufwetter.nearest(pinneberg, list).map((s) => s.point);
+          }, AbortSignal.timeout(12000));
+          result.points = forecasts.map((f) => ({
+            id: f.stationId, name: f.name, issue: new Date(f.issue).toISOString(), samples: f.rows.size,
+          }));
+        } catch (e) {
+          result.points = e.message;
+        }
         return result;
       }),
     );

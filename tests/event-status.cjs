@@ -193,7 +193,7 @@ test('the offline importer preserves both files on total failure and records onl
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'event-import-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const file of [
-    'tools/update-events.cjs', 'tools/event-paths.cjs', 'tools/extra-events.cjs', 'tools/long-events.cjs',
+    'tools/update-events.cjs', 'tools/event-paths.cjs', 'tools/site-urls.cjs', 'tools/extra-events.cjs', 'tools/long-events.cjs',
     'docs/vendor/astronomy.js', 'docs/js/time.js', 'docs/js/event-status.js', 'events/sources.json',
   ]) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });

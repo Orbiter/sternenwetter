@@ -1,5 +1,7 @@
 globalThis.Places = (() => {
   const id = (place) => place.id || place.url.slice(0, -5).toLowerCase();
+  // Only private coordinates are replaced by a public station in a link.
+  const publicPlace = ({ place, station, manual }) => !manual && (place.park || place.geo) ? place : station;
   const valid = (p) =>
     !!p &&
     Number.isFinite(p.lat) &&
@@ -45,5 +47,5 @@ globalThis.Places = (() => {
       return false;
     }
   }
-  return { id, valid, distance, nearest, merge, read, save };
+  return { id, publicPlace, valid, distance, nearest, merge, read, save };
 })();

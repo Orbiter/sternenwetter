@@ -245,7 +245,10 @@ globalThis.EventWeather = (() => {
             ? 'Planungszeit speichern'
             : 'Planungszeiten speichern'
           : 'Termine speichern';
-      return { mode, filtered, exportRows: weatherExport ? matches : filtered, splitAt };
+      const filterLabel = quality ? labels[quality] : rated
+        ? { clear: 'Klarer Himmel', gaps: 'Wolkenlücken', any: 'Alle Wetterlagen' }[preference]
+        : modeNames[mode];
+      return { mode, filterLabel, filtered, exportRows: weatherExport ? matches : filtered, splitAt };
     }
     return {
       count(list, mode) {

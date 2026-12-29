@@ -3,10 +3,11 @@
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
 const { setTimeout: sleep } = require('node:timers/promises');
+const { siteRoot, publicUrl } = require('./site-urls.cjs');
 
 async function checkRelease(report, base, retries = 0) {
   const { expectedFiles, owners, months } = report;
-  const required = ['index.html', 'sitemap.xml', 'js/event-pages.js', 'ereignisse/index.html',
+  const required = ['index.html', 'sitemap.xml', 'robots.txt', 'js/event-pages.js', 'ereignisse/index.html',
     ...Object.keys(owners), ...Object.keys(report.guides || {})];
   for (const month of Object.keys(months))
     required.push('ereignisse/' + month + '/index.html', 'ereignisse/' + month.slice(0, 4) + '/index.html');
@@ -15,9 +16,9 @@ async function checkRelease(report, base, retries = 0) {
 
   const pending = new Map(Object.entries(expectedFiles));
   const failures = new Map();
-  const origin = new URL(base);
+  const origin = siteRoot(base);
   async function check([file, digest]) {
-    const url = new URL(file.replace(/(^|\/)index\.html$/, '$1'), origin);
+    const url = new URL(publicUrl(file, origin));
     if (!url.href.startsWith(origin.href)) throw Error('Unexpected release path ' + file);
     try {
       const response = await fetch(url, {
@@ -45,7 +46,7 @@ async function checkRelease(report, base, retries = 0) {
 module.exports = { checkRelease };
 if (require.main === module) {
   const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-  const base = process.env.SITE_URL || 'https://sternenwetter.de/';
+  const base = siteRoot().href;
   checkRelease(report, base, process.env.GITHUB_ACTIONS ? 8 : 0).then((count) => {
     console.log(base, count, 'files agree with the report from', report.checkedAt);
     for (const [month, list] of Object.entries(report.months))

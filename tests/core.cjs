@@ -143,12 +143,15 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   const paths = fs.readdirSync('docs', { recursive: true }).filter((f) => f.endsWith('.html'));
   const records = require('../events/published.json').events;
   const base = fs.readFileSync('docs/index.html', 'utf8').match(/rel="canonical" href="([^"]+)"/)[1];
+  assert.equal(fs.readFileSync('docs/robots.txt', 'utf8'), 'User-agent: *\nAllow: /\n\nSitemap: ' + base + 'sitemap.xml\n');
   const guides = require('../tools/event-guides.cjs');
   const parks = require('../docs/js/sternenparks.js').all();
   const guideFiles = new Map(Object.entries(guides).map(([id, guide]) => ['wissen/' + id + '.html', guide]));
-  assert.ok(paths.includes('objekte/iss.html'));
+  assert.deepEqual(paths.filter((file) => file.startsWith('objekte/iss.')), ['objekte/iss.html']);
+  assert.ok(!require('../events/catalog.json').events.some((e) => e.kind === 'iss'));
   assert.ok(paths.includes('wissen/sternenparks.html'));
-  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 20 + parks.length);
+  assert.ok(paths.includes('impressum.html'));
+  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 21 + parks.length);
   for (const file of guideFiles.keys()) assert.ok(paths.includes(file), file);
   assert.ok(paths.includes('ereignisse/index.html'));
   for (const record of records) {
@@ -157,16 +160,94 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   for (const file of paths) {
     const html = fs.readFileSync('docs/' + file, 'utf8');
     assert.ok(!html.includes('@@'), file);
-    const headings = [...html.matchAll(/<h1>(.*?)<\/h1>/g)].map((m) => m[1]);
+    const imprintLinks = html.match(/<a\b[^>]*href="[^"]*impressum\.html"/g) || [];
+    assert.equal(imprintLinks.length, file === 'index.html' ? 1 : 0, file);
+    if (file === 'index.html') assert.match(html, /<p><a href="\.\/impressum\.html">Impressum<\/a><\/p>\s*<\/footer>/);
+    assert.equal(html.includes('data-calendar="iss"'), file === 'objekte/iss.html', file);
+    const deferred = /^(orte|objekte)\//.test(file) && file !== 'objekte/iss.html';
+    const app = html.includes('id="targetPicker"');
+    assert.equal(html.includes('data-calendar-src="../js/event-data.js"'), deferred, file);
+    assert.equal(/<script [^>]*src="[^"]*js\/event-data\.js"/.test(html), app && !deferred, file);
+    const headings = [...html.matchAll(/<h1>(.*?)<\/h1>/g)].map((m) => m[1].replaceAll('<wbr>', ''));
     const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
     assert.deepEqual([...html.matchAll(/rel="canonical" href="([^"]+)"/g)].map((m) => m[1]), [canonical], file);
+    for (const [, url] of html.matchAll(/property="og:url" content="([^"]*)"/g))
+      assert.equal(url, canonical, file);
     let indexable = true;
     if (guideFiles.has(file)) {
       assert.deepEqual(headings, [guideFiles.get(file).title + ' beobachten']);
       assert.equal(html.match(/data-series="/g)?.length, 1, file);
       assert.doesNotMatch(html, /unavailable_after|noindex/);
+    } else if (file.startsWith('orte/')) {
+      const city = [...Catalog, ...parks].find((c) => file === 'orte/' + Places.id(c) + '.html');
+      assert.deepEqual(headings, [(city.park ? 'Sternenhimmel · ' : 'Sternenhimmel über ') + city.title], file);
+      assert.ok(html.includes('<title>' + headings[0] + ' · Sternenwetter</title>'));
+      assert.ok(html.includes('data-place="' + Places.id(city) + '" data-body="sterne"'));
+      assert.ok(html.includes('<meta name="description" content="' +
+        (city.park ? city.title + ' (' + city.region + ')' : 'Wann wird es in ' + city.title + ' dunkel')));
+      assert.match(html, /<meta name="description" content="[^"]+Mondlicht[^"]+Bewölkung/);
+      assert.match(html, /<p id="nightIntro">.*Sterne.*<\/p>\s*<div [^>]+id="answer"><\/div>/);
+      assert.match(html, /id="nightIntro"><a href="\.\.\/wissen\/astronomische-daemmerung.html#guide"/);
+      assert.match(html, /id="nightLinks".*href="\.\.\/ereignisse\/index.html">Nächste Himmelsereignisse/);
+      assert.match(html, /id="nightLinks".*href="#nights".*href="#map".*href="#guide"/);
+      assert.ok(html.includes(city.timezone) && html.includes(city.elevation + ' m Höhe'));
+      const june = { muenchen: ['00:42', '01:49'], wien: ['00:24', '01:28'], zuerich: ['00:29', '02:25'] }[Places.id(city)];
+      if (city.park) {
+        assert.ok(html.includes(city.note) && html.includes('href="' + city.source + '"'), file);
+        assert.ok(html.includes('<strong>' + Sternenparks.stationFor(city, Catalog).title + '</strong>'), file);
+        assert.match(html, /Vergleichsjahr 2026.*21\. Juni/);
+      } else if (june) {
+        assert.ok(html.includes('Von ' + june.join(' bis ') + ' Uhr'));
+        assert.ok(html.includes('21. Juni</td><td>' + june.join('</td><td>') + '</td>'));
+        assert.doesNotMatch(html, /Abenddämmerung direkt/);
+      } else {
+        assert.ok(html.includes('Warum bleibt es im Juni in ' + city.title + ' so hell?'));
+        assert.match(html, /Vergleichsjahr 2026.*21\. Juni<\/td><td>–<\/td><td>–<\/td><td>Keine/);
+        if (city.title === 'Hamburg') assert.match(html, /13\. Mai bis zum 29\. Juli 2026/);
+        if (city.title === 'Stuttgart') assert.match(html, /13\. Juni bis zum 28\. Juni 2026/);
+      }
+    } else if (file.startsWith('objekte/') && file !== 'objekte/iss.html') {
+      const slug = path.basename(file, '.html');
+      const topic = {
+        sterne: /Sterne.*12°.*18°/s, mond: /Mond.*2 %/s, merkur: /Merkur.*Dämmerung/s,
+        venus: /Morgenstern.*Abendstern/s, mars: /Mars.*rötlich/s, jupiter: /Jupiter.*Fernglas/s,
+        saturn: /Saturn.*Ringe.*Teleskop/s,
+      }[slug];
+      assert.equal(headings.length, 1, file);
+      assert.ok(headings[0].toLowerCase().includes(slug) && headings[0].endsWith('?'));
+      assert.ok(html.includes('<title>' + headings[0] + ' · Sternenwetter</title>'));
+      assert.ok(html.includes('<meta name="description" content="' + headings[0] + ' '));
+      assert.ok(html.includes('data-place="" data-body="' + slug + '"'));
+      assert.match(html, /<p id="nightIntro">.+<\/p>\s*<div [^>]+id="answer"><\/div>/);
+      assert.match(html, /id="nightLinks".*href="#map".*href="#nights".*href="#guide"/);
+      const guide = html.match(/id="guide">([\s\S]*?)<\/section>/)[1];
+      assert.match(guide, topic, file);
+      assert.match(guide, /href="\.\.\/wissen\/astronomische-daemmerung.html#guide"/);
+      if (slug !== 'sterne') assert.match(guide, /10°.*6°/);
+      if (slug === 'jupiter') {
+        assert.deepEqual(headings, ['Wo steht Jupiter heute Abend?']);
+        assert.match(html, /<meta name="description" content="Wo steht Jupiter heute Abend\?.*Richtung und Höhe.*Ort/);
+        assert.match(html, /<p id="nightIntro">.*10°/);
+        assert.match(html, /id="nightLinks".*href="\.\.\/index.html\?kategorie=mutual#special">Jupitermonde beobachten/);
+        assert.match(guide, /^<h2>Jupiter am Himmel finden/);
+      }
+      if (slug === 'mond')
+        assert.match(html, /id="nightLinks".*href="\.\.\/wissen\/mondfinsternis.html">Wie entsteht eine Mondfinsternis\?/);
+    } else if (file === 'objekte/iss.html') {
+      assert.deepEqual(headings, ['Wann sehe ich die ISS?']);
+      assert.ok(html.includes('<title>' + headings[0] + ' · Sternenwetter</title>'));
+      assert.match(html, /<meta name="description" content="Wann ist die ISS .*Ortszeit.*Blickrichtung/);
+      assert.match(html, /id="special"[^>]*>\s*<div id="issIntro">\s*<h1>.*<\/h1>\s*<p>.*Sonnenlicht.*<\/p>/);
+      assert.match(html, /id="issPlan" hidden data-nosnippet>[\s\S]*?id="issEpoch"><\/div>[\s\S]*?class="head calendarHeading"/);
+      assert.match(html, /id="guide"><h2>Die ISS am Himmel erkennen/);
+      assert.doesNotMatch(html, /[?&]bogen=|id="eventRows">[^<]+/);
+    } else if (file === 'impressum.html') {
+      indexable = false;
+      assert.deepEqual(headings, ['Impressum']);
+      assert.match(html, /Michael Christen/);
     } else if (!file.startsWith('ereignisse/')) {
       assert.deepEqual(headings, ['Sternenwetter'], file);
+      assert.doesNotMatch(html, /id="nightIntro"/, file);
     } else {
       assert.equal(headings.length, 1, file);
       const state = html.match(/<body data-state="([^"]+)"/)[1];
@@ -175,7 +256,12 @@ test('generated documents and sitemap agree, relative assets exist', () => {
         const [, year, month] = file.split('/');
         if (year === 'index.html') assert.equal(headings[0], 'Himmelsereignisse');
         else if (month === 'index.html') assert.equal(headings[0], 'Himmelsereignisse ' + year);
-        else assert.equal(headings[0], T.fmt(Date.UTC(+year, +month - 1, 1), z, { month: 'long', year: 'numeric' }));
+        else {
+          const label = T.fmt(Date.UTC(+year, +month - 1, 1), z, { month: 'long', year: 'numeric' });
+          assert.equal(headings[0], 'Himmelsereignisse im ' + label);
+          assert.ok(html.includes('data-period="' + year + '/' + month + '"'));
+          assert.doesNotMatch(html, /Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz/);
+        }
         assert.equal(indexable, /class="entry" data-state="(upcoming|ongoing)"/.test(html), file);
       } else if (state === 'moved') {
         assert.deepEqual(headings, ['Termin geändert']);
@@ -184,7 +270,11 @@ test('generated documents and sitemap agree, relative assets exist', () => {
         const record = records.find((p) => p.path === file);
         assert.ok(record, file);
         const title = record.archive.title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-        assert.deepEqual(headings, [title + ' ' + file.split('/')[1]]);
+        const [, year, month] = file.split('/');
+        const repeated = records.some((p) => p !== record && p.archive.title === record.archive.title &&
+          p.path.split('/')[1] === year);
+        const label = T.fmt(Date.UTC(+year, +month - 1, 1), z, { month: 'long', year: 'numeric' });
+        assert.deepEqual(headings, [title + (repeated ? ' im ' + label : ' ' + year)]);
         if (indexable) assert.ok(html.includes('unavailable_after: ' + record.windows.at(-1).endsAt), file);
       }
     }

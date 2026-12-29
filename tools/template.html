@@ -7,6 +7,7 @@
 <title>@@title · Sternenwetter</title>
 <meta name="description" content="@@description">
 <link rel="canonical" href="@@canonical">
+@@metadata
 <link rel="icon" href="@@rootlogo.svg">
 <link rel="manifest" href="@@rootmanifest.webmanifest">
 <link rel="apple-touch-icon" href="@@rooticons/icon-192.png">
@@ -14,10 +15,13 @@
 <link rel="stylesheet" href="@@rootevent-share.css">
 @@scripts
 </head>
-<body data-root="@@root" data-place="@@place" data-body="@@body">
+<body data-root="@@root" data-place="@@place" data-body="@@body"@@calendarAttribute>
 <header id="overview"><div class="wrap bar">
 <a class="brand" aria-label="Sternenwetter" href="@@rootindex.html"><img width="38" height="38" src="@@rootlogo.svg" alt=""><span>Sternenwetter</span></a>
-<button id="location" aria-label="Ort ändern"><i data-icon="pin"></i><span id="town">@@town</span><i data-icon="down"></i></button>
+<div id="location">
+<label class="townField"><i data-icon="search" aria-hidden="true"></i><input id="town" type="search" role="combobox" aria-label="Ort oder Sternenpark suchen" aria-expanded="false" aria-haspopup="grid" aria-autocomplete="list" aria-controls="townPanel" autocomplete="off" spellcheck="false" enterkeyhint="search" value="@@town"></label>
+<div id="townPanel" hidden></div>
+</div>
 <div class="spacer"></div>
 <a class="calendarLink" href="#special" aria-label="Himmelskalender"><i data-icon="calendar"></i><span>Kalender</span></a>
 <button id="night" aria-pressed="false" aria-label="Nachtmodus"><i data-icon="moon"></i><span>Nachtmodus</span><b></b></button>
@@ -26,9 +30,8 @@
 </div></header>
 <main>
 <section class="hero"><div class="wrap">
-<div class="kicker"><i data-icon="calendar"></i><span id="date"></span></div>
-<h1>Sternenwetter</h1>
-<div aria-live="polite" aria-atomic="true" id="answer"><p>@@description</p></div>
+<div class="kicker"><i data-icon="calendar"></i><span id="date" data-nosnippet></span></div>
+@@heroHeading@@intro<div aria-live="polite" aria-atomic="true" data-nosnippet id="answer">@@fallback</div>@@actions
 </div></section>
 <div class="wrap">
 <div id="targetPicker" tabindex="-1">
@@ -37,14 +40,15 @@
 <button id="how" aria-expanded="false" aria-controls="help"><i data-icon="info"></i>So geht’s</button>
 </div>
 <div id="help" hidden>
-<p><strong>Ort und Ziel wählen</strong> Sterne, Mond und Planeten zeigen wir auf der Himmelskarte und in der Nachtübersicht. Tippe auf eine Stunde, um die Karte zu ändern. Die ISS und andere Ereignisse öffnen den Kalender mit Beobachtungszeiten für deinen Ort. Unter „Mehr“ findest du weitere Ereignisarten.</p>
+<p><strong>Ort und Ziel wählen</strong> Sterne, Mond, Planeten und die ISS zeigen wir auf der Himmelskarte und in der Nachtübersicht. Tippe auf eine Stunde, um die Karte zu ändern. Das ISS-Symbol markiert kurze Überflüge. Die genaue Beobachtungszeit siehst du über dem Wetterraster. Im Himmelskalender kannst du die Überflüge filtern. Unter „Mehr“ findest du weitere Ereignisarten.</p>
 <p><strong>Wo lohnt sich die Beobachtung?</strong> Öffne die Beobachtungskarte unter der Nachtübersicht oder bei einem Ereignis. Dort siehst du die Sichtbedingungen in deiner Umgebung. Tippe auf einen Platz, um ihn zu prüfen.</p>
 <p><strong>Wann ist es dunkel genug?</strong> Wir prüfen jede kommende volle Stunde zur Mitte. Für Mond und Planeten muss die Sonne mindestens 6° unter dem Horizont stehen, für Sterne 12°. Mond und Planeten sollten mindestens 10° hoch stehen, etwa eine Faust am ausgestreckten Arm.</p>
 <p><strong>Spielt das Wetter mit?</strong> Sterne oder Sonne zeigen klaren Himmel, Wolken die Bewölkung und blaue Tropfen den Niederschlag. Ein Strich steht für fehlende Wolkendaten. Wähle eine Stunde für die genauen Werte. Ab 85 % Wolken oder 0,1 mm Niederschlag pro Stunde entfällt die Empfehlung. Grün markiert günstige Stunden, Gold eingeschränkt geeignete. Wir fassen aufeinanderfolgende Stunden zusammen und empfehlen den Zeitraum mit der besten durchschnittlichen Sicht. Ohne aktuelle Prognose zeigen wir nur, wann der Himmel und die Position passen.</p>
 </div>
-<nav id="targets" aria-label="Sterne, Mond und Planeten auf der Himmelskarte"></nav>
+<nav id="targets" aria-label="Sterne, Mond, Planeten und ISS auf der Himmelskarte">
+<button data-body="ISS" data-category="iss" aria-label="ISS-Überflüge"><i data-icon="iss"></i>ISS</button>
+</nav>
 <nav id="eventTargets" aria-label="Beobachtungszeiten im Himmelskalender">
-<button data-category="iss" aria-label="ISS-Überflüge"><i data-icon="iss"></i>ISS</button>
 <button data-category="satellite"><i data-icon="orbit"></i>Satelliten</button>
 <button data-category="comet"><i data-icon="comet"></i>Kometen</button>
 <button data-category="meteor,trail" aria-label="Sternschnuppen"><i data-icon="meteor"></i><span>Sternschnuppen</span><span class="shortName">Meteore</span></button>
@@ -71,18 +75,19 @@
 </div>
 <button class="square" id="openClouds" data-clouds aria-controls="obsPanel" title="Aktuelle Satellitenbilder auf der Beobachtungskarte ansehen"><i data-icon="cloud"></i>Wolkenfilm</button>
 </div>
-<div id="nightAdvice" aria-live="polite"></div>
-<div id="selected" aria-live="polite" aria-atomic="true"></div>
+<div id="nightAdvice" aria-live="polite" data-nosnippet></div>
+<div id="selected" aria-live="polite" aria-atomic="true" data-nosnippet></div>
 <div class="stripHint"><span>Stunde antippen</span><span>↔ Wischen für weitere Zeiten</span></div>
-<div class="scroll" id="strip" role="group" aria-label="Stunden der Nacht"></div>
+<div class="scroll" id="strip" role="group" aria-label="Stunden der Nacht" data-nosnippet></div>
 <div class="legend" id="weatherLegend" hidden></div>
 <div class="legend"><span><i class="dusk"></i>Dämmerung</span><span><i class="line"></i><span id="lineLabel"></span></span>
 <div class="legend" id="qualityLegend" hidden><span><i class="good"></i>Günstig</span><span><i class="marginal"></i>Eingeschränkt</span></div></div>
 
-<div class="source"><span>@@sponsor</span><div id="status"></div>
+<div class="source"><span>@@sponsor</span><div id="status" data-nosnippet></div>
 <details id="weatherImport" hidden><summary>Wetterdaten selbst aktualisieren</summary>
 <p>Öffne <a id="forecastLink" target="_blank" rel="noreferrer">die Stationsdatei auf laufwetter.de</a>, speichere sie als JSON und wähle sie hier aus. Die Datei bleibt im Browser.</p>
-<input id="weatherFile" type="file" accept=".json,application/json" aria-label="Laufwetter-Datei auswählen"><p id="importError" role="status"></p></details></div>
+<p>Für eine Prognose am eigenen Standort kannst du auch die beiden lokalen Dateien <code>index.json</code> und <code>points.bin</code> aus dem Laufwetter-Ordner <code>api/points/</code> gemeinsam auswählen. Der Browser liest nur die benötigten Ausschnitte.</p>
+<input id="weatherFile" type="file" multiple accept=".json,.bin,application/json" aria-label="Laufwetter-Dateien auswählen"><p><span id="importError" role="status" data-nosnippet></span></p></details></div>
 </section>
 </div>
 <div class="tools"><button id="openObservation" aria-controls="obsPanel" aria-expanded="false" title="Öffnet eine Karte und lädt regionale Karten-, Licht- und Geländedaten"><i data-icon="map"></i>Beobachtungskarte</button><button id="tableButton"><i data-icon="table"></i>Stundentabelle</button><button id="calendar"><i data-icon="calendar"></i>Im Kalender speichern</button><button id="print"><i data-icon="print"></i>Nachtkarte drucken</button></div>
@@ -103,10 +108,10 @@
 <div id="obsPlaces">
 <button id="obsSearch"><i data-icon="search"></i> Gute Plätze finden</button>
 <label class="obsDark"><input type="checkbox" id="obsDark"> Nur dunkle Plätze</label>
-<div id="obsComparison" hidden>
+<div id="obsComparison" hidden data-nosnippet>
 <label>Zeitvergleich<select id="obsCompare" aria-label="Zeit beim Ortsvergleich"><option value="same">Gleiche Uhrzeit</option><option value="best">Beste Zeit je Ort</option></select></label>
 <div id="obsMatches"></div></div>
-<p id="obsResult" role="status"></p>
+<div id="obsResult" role="status" data-nosnippet></div>
 <details id="obsEdit">
 <summary>Eigener Horizont &amp; Bortle</summary>
 <small id="obsEditSite"></small>
@@ -137,16 +142,16 @@
 
 <details id="obsHelp"><summary>So liest du die Karte</summary>
 <p>A ist dein Ausgangsort. Tippe auf die Karte, um einen Platz zu prüfen. Der Pfeil am gewählten Punkt zeigt die Blickrichtung. Norden ist oben. Zahlen markieren Vergleichsplätze. Verschiebe die Karte und wähle „Hier prüfen“, um die Kartenmitte zu untersuchen. Das Fadenkreuz führt dich zurück zu A.</p>
-<p>Die Heatmap schätzt die Eignung im gewählten Umkreis. Sie berücksichtigt Ziel, Uhrzeit, Sonnenstand, Geländesicht und die Prognose der nächsten Laufwetter-Station. Für lichtschwache Ziele zählt auch die Himmelshelligkeit. Unter „Licht“ siehst du allein das künstliche Licht am Nachthimmel.</p>
+<p>Die Heatmap schätzt die Eignung im gewählten Umkreis. Sie berücksichtigt Ziel, Uhrzeit, Sonnenstand, Geländesicht und Wetter. Für die Übersicht nutzen wir bis zu zwölf Vorhersagepunkte. Wenn du einen Platz antippst, bestimmen wir die nächsten Punkte für diesen Platz neu. Für lichtschwache Ziele zählt auch die Himmelshelligkeit. Unter „Licht“ siehst du allein das künstliche Licht am Nachthimmel.</p>
 <p>Blaue und violette Flächen in der Sichtprognose sind Planungswerte ohne Wetter. Wo Daten fehlen, kann die Fläche ganz frei bleiben. Die Stationsprognose gilt für eine Umgebung. Kleinräumige Wolkenlücken sind daraus nicht ablesbar.</p>
 <p>„Wolken“ zeigt zuerst das jüngste vollständige Satellitenbild für den Kartenausschnitt. Helle Flächen markieren Wolken. Starte den Film für bis zu zwei Stunden Verlauf. Mit dem Regler unter der Karte oder den Pfeiltasten hältst du den Film an und wählst eine Aufnahme. „Zum neuesten Bild“ führt zurück.</p>
 <p>Die Uhrzeit unter der Karte nennt den Scanbeginn. Der Film überspringt fehlende Bilder. Ist die jüngste vollständige Aufnahme älter als zwei Stunden, blenden wir den Film aus. Die Aufnahmen sind keine Vorhersage. Beobachtungszeit und Bewertung bleiben beim Abspielen gleich.</p>
-<p>Der Wolkenvergleich gilt für den gewählten Platz zur Aufnahmezeit. Zwischen zwei vollen Stunden schätzen wir die Bewölkung aus den beiden MOSMIX-Werten der Station (≈). Eine spätere Prognose oder fehlende Werte lassen keinen Vergleich zu.</p>
-<p>Der gestrichelte Kreis markiert 10 km um den gewählten Platz. Dort prüfen wir, wo das Satellitenbild Wolken oder freie Flächen zeigt. Die Einordnung ist grob. Kleine Lücken können fehlen und Wolken können im Bild versetzt sein. Liegt die Station außerhalb des Kreises oder gibt es nur die effektive Bewölkung (Neff), zeigen wir beide Angaben ohne Bewertung.</p>
+<p>Der Wolkenvergleich gilt für den gewählten Platz zur Aufnahmezeit. Zwischen zwei vollen Stunden schätzen wir die Bewölkung aus den beiden MOSMIX-Werten für diesen Platz (≈). Eine spätere Prognose oder fehlende Werte lassen keinen Vergleich zu.</p>
+<p>Der gestrichelte Kreis markiert 10 km um den gewählten Platz. Dort prüfen wir, wo das Satellitenbild Wolken oder freie Flächen zeigt. Die Einordnung ist grob. Kleine Lücken können fehlen und Wolken können im Bild versetzt sein. Liegt der nächste Vorhersagepunkt außerhalb des Kreises oder gibt es nur die effektive Bewölkung (Neff), zeigen wir beide Angaben ohne Bewertung.</p>
 <p>Das Raster gibt eine erste Orientierung. Am gewählten Punkt prüfen wir genauer, einschließlich deiner Angaben zu Hindernissen. Geländedaten reichen von 250 m bis 40 km. Prüfe Wege, Zutritt, Bäume und Gebäude selbst.</p>
-<p>Beim Öffnen laden wir regionale Kartenausschnitte. Die Anbieter sehen die Region. Laufwetter erhält Stationsnamen und beim Aufruf von „Wolken“ die Nummern der benötigten Bildkacheln. Deine genauen Koordinaten bleiben im Browser.</p>
+<p>Beim Öffnen laden wir regionale Kartenausschnitte. Die Anbieter sehen die Region. Laufwetter erhält die Anfragen für die ausgewählten Vorhersagepunkte oder Stationsnamen und beim Aufruf von „Wolken“ die Nummern der benötigten Bildkacheln. Deine genauen Koordinaten bleiben im Browser.</p>
 <p>Karte mit <a href="https://maplibre.org/" rel="noreferrer" target="_blank">MapLibre</a> und <a href="https://openfreemap.org/" rel="noreferrer" target="_blank">OpenFreeMap</a>. <a href="https://djlorenz.github.io/astronomy/lp/index.html" rel="noreferrer" target="_blank">David Lorenz · Light Pollution Atlas 2025</a> modelliert das Licht im Zenit. <a href="https://registry.opendata.aws/terrain-tiles/" rel="noreferrer" target="_blank">Mapzen Terrain Tiles</a> liefern Geländehöhen. <a href="@@rootvendor/terrain-credits.txt" target="_blank" rel="noreferrer">Datenquellen und Lizenzen</a></p>
-<small id="obsLoading"></small><button id="obsLoad">Daten aktualisieren</button>
+<small><span id="obsLoading" data-nosnippet></span></small><button id="obsLoad">Daten aktualisieren</button>
 </details>
 </div>
 </aside>
@@ -162,11 +167,11 @@
 </div>
 <div class="obsNavigation"><button id="obsPlus" aria-label="Vergrößern">+</button><button id="obsMinus" aria-label="Verkleinern">−</button><button id="obsCenter" aria-label="Zum Ausgangsort" title="Zum Ausgangsort"><i data-icon="locate"></i></button></div>
 <button id="obsHere" hidden>Hier prüfen</button>
-<div class="obsOffline"><span id="obsMapError" role="status" hidden></span><button id="obsRetryMap">Erneut versuchen</button></div>
+<div class="obsOffline"><span id="obsMapError" role="status" hidden data-nosnippet></span><button id="obsRetryMap">Erneut versuchen</button></div>
 <div class="obsCredits"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></div>
 </div>
 <div id="obsLegend" class="obsLegend"><span id="obsPoor">Ungünstig</span><i></i><span id="obsGood">Gut</span></div>
-<div id="obsCloudPlayer" role="group" aria-label="Wolkenfilm" hidden>
+<div id="obsCloudPlayer" role="group" aria-label="Wolkenfilm" hidden data-nosnippet>
 <button id="obsCloudPlay" aria-label="Wolkenfilm abspielen" title="Wolkenfilm abspielen"><i data-icon="play"></i></button>
 <div id="obsCloudTrack">
 <input type="range" id="obsCloudSlider" aria-label="Aufnahme im Wolkenfilm" min="0" max="12" step="1" value="12">
@@ -176,9 +181,9 @@
 <button id="obsCloudLatest" aria-label="Zum neuesten Bild" title="Zum neuesten Bild"><i data-icon="latest"></i></button>
 <div id="obsCloudStamp"><time id="obsCloudTime"></time><span id="obsCloudAge"></span></div>
 </div>
-<div id="obsHeatStatus" role="status"></div>
+<div id="obsHeatStatus" role="status" data-nosnippet></div>
 <button id="obsCloudRetry" hidden>Wolkenbilder erneut laden</button>
-<div id="obsCloudCompare" role="group" aria-label="Wolkenvergleich zur Aufnahmezeit">
+<div id="obsCloudCompare" role="group" aria-label="Wolkenvergleich zur Aufnahmezeit" data-nosnippet>
 <div class="head"><span id="obsCloudPlace"></span><strong id="obsCloudVerdict"></strong></div>
 <dl>
 <div><dt id="obsCloudStation"></dt><dd id="obsCloudForecast"></dd></div>
@@ -187,7 +192,7 @@
 </div>
 <small id="obsCloudCredits" hidden>Satellitenbilder von <a href="https://laufwetter.de/" target="_blank" rel="noreferrer">Laufwetter</a> · DWD CTHin und EUMETSAT Meteosat FCI (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)</small>
 </div>
-<div id="obsReadout">
+<div id="obsReadout" data-nosnippet>
 <div class="head obsSiteRow"><h3><span id="obsPinSymbol">A</span> <span id="obsSite"></span></h3><b id="obsWeather"></b></div>
 <div class="obsInfo"><b id="obsWhy"></b><span id="obsWindow"></span></div>
 <div class="obsChips"><span id="obsBearing"></span><span id="obsLight"></span><span id="obsElevation"></span></div>
@@ -213,7 +218,7 @@
 <button class="obsReturn" id="obsReturn">Zurück zur Auswahl</button>
 </div></div></section>
 <section id="special" class="panel" aria-labelledby="eventTitle">
-<div class="head calendarHeading">
+@@calendarIntro<div class="head calendarHeading">
 <h2 id="eventTitle">Himmelskalender</h2>
 <a class="calendarJump" href="#eventResults" aria-label="Zur Ergebnisliste"><span id="eventJumpCount">Zur Liste</span> <i data-icon="down"></i></a>
 </div>
@@ -288,7 +293,7 @@
 <option value="solar,lunar">Alle Finsternisse</option><option value="lunar">Mondfinsternisse</option><option value="solar">Sonnenfinsternisse</option><option value="meteor,trail">Sternschnuppen</option><option value="trail">Mögliche Meteorausbrüche</option>
 <option value="pair,opposition,elongation,brilliance">Planeten &amp; Mond</option>
 </select>
-<select id="eventYear" aria-label="Kalenderjahr"><option value="">Alle Jahre</option></select>
+<select id="eventYear" aria-label="Kalenderjahr"><option value="">Alle Jahre</option>@@eventYears</select>
 <select id="eventMonth" aria-label="Kalendermonat"><option value="">Alle Monate</option></select>
 </div>
 <div class="observationControls">
@@ -345,17 +350,17 @@
 <label for="telKey">Persönlicher Browser-Schlüssel</label>
 <input id="telKey" type="password" maxlength="512" required autocomplete="off" spellcheck="false">
 <button>Verbinden</button></form>
-<small id="telStatus" role="status"></small>
+<small><span id="telStatus" role="status" data-nosnippet></span></small>
 <button id="telRemove" hidden>Verbindung trennen</button>
 </details>
 </aside>
 <div id="eventResults" role="region" aria-label="Gefilterte Ereignisse" tabindex="-1">
 <div id="targetContext" hidden><strong></strong><a href="#targetPicker"><i data-icon="prev"></i>Ziel wechseln</a></div>
-<div id="issInfo" hidden><span role="status" id="issStatus"></span> <button class="link" id="issRetry" hidden>Erneut versuchen</button></div>
+<div id="issInfo" hidden data-nosnippet><span role="status" id="issStatus"></span> <button class="link" id="issRetry" hidden>Erneut versuchen</button></div>
 <section id="satInfo" hidden aria-label="Satelliten am Beobachtungsort">
 <div class="head"><h3 id="satTitle"></h3><button class="link" id="satStop" hidden>Abbrechen</button><button class="link" id="satResume" hidden>Neu starten</button></div>
-<p id="satStatus" role="status"></p><progress id="satProgress" hidden aria-label="Berechnete Bahnen"></progress>
-<small id="satCoverage"></small><p id="satMessage" role="status" hidden></p>
+<p><span id="satStatus" role="status" data-nosnippet></span></p><progress id="satProgress" hidden aria-label="Berechnete Bahnen"></progress>
+<small id="satCoverage"></small><p><span id="satMessage" role="status" hidden data-nosnippet></span></p>
 <details><summary>Welche Satelliten kann ich sehen?</summary>
 <p>„Helle Ziele“ enthält die visuelle Auswahl von CelesTrak. Wir prüfen, wann der Satellit von der Sonne beleuchtet wird, mindestens 10° hoch steht und die Sonne mindestens 6° unter dem Horizont liegt. Am besten einige Minuten vorher bereit sein. Die Zeiten sind Näherungen mit einem Raster von bis zu zehn Sekunden.</p>
 <p>Wetter, Gelände und deine Filter gelten für denselben Zeitpunkt. Ein Wetterfenster garantiert keine Sichtung. Oberfläche und Ausrichtung bestimmen die Helligkeit mit. Die gestrichelte Flugbahn auf der Karte zeigt ausgeschlossene Abschnitte. Zeitlich benachbarte Starlinks sind noch kein Sky Train.</p>
@@ -367,10 +372,10 @@
 <details><summary>Quellen &amp; Kanäle</summary>
 <p>Wir prüfen die nächsten 30 Starts und 30 Missionstermine sowie Ankündigungen von Everyday Astronaut und Virtual Telescope. Die weiteren Links kannst du selbst erkunden.</p>
 <div id="spaceSources">@@spaceLinks</div></details>
-<small id="spaceStatus" role="status"></small>
+<small><span id="spaceStatus" role="status" data-nosnippet></span></small>
 <button class="link" id="spaceRetry" hidden>Fehlende Quellen erneut laden</button>
 </section>
-<section id="weatherOverview" aria-labelledby="forecastTitle">
+<section id="weatherOverview" aria-labelledby="forecastTitle" data-nosnippet>
 <h3 id="forecastTitle">Sternenwetter</h3>
 <p id="eventWeather"></p>
 <div id="weatherGrades" role="group" aria-label="Wetterbewertung filtern">
@@ -383,17 +388,17 @@
 <p id="weatherNotice" role="status" hidden></p>
 </section>
 <div class="head">
-<div id="eventCount" role="status"><h3 id="eventTotal">Berechne Ortszeiten …</h3><small id="eventBreakdown"></small></div>
+<div id="eventCount" role="status" data-nosnippet><h3 id="eventTotal">Berechne Ortszeiten …</h3><small id="eventBreakdown"></small><button class="link" id="catalogRetry" hidden>Kalender erneut laden</button></div>
 <button id="exportEvents" disabled><i data-icon="calendar"></i><span id="exportLabel">Termine speichern</span></button>
 </div>
-<div class="liveInfo"><small id="liveStatus" role="status">Mitgelieferter Kalender</small>
+<div class="liveInfo" data-nosnippet><small id="liveStatus" role="status">Mitgelieferter Kalender</small>
 <a id="telCredit" hidden href="https://telescopius.com/" target="_blank" rel="noreferrer">Powered by Telescopius.com</a></div>
 <a class="calendarJump" href="#special"><i data-icon="filters"></i>Zu den Filtern</a>
-<div id="sharedResult" hidden>
+<div id="sharedResult" hidden data-nosnippet>
 <div role="status"><strong><i data-icon="link"></i><span></span></strong><span class="sharedDetails"></span></div>
 <button type="button" class="link"><span>Weitere Ereignisse</span><i data-icon="next"></i></button>
 </div>
-<div id="eventRows"></div>
+<div id="eventRows" data-nosnippet></div>
 <button id="moreEvents" hidden>Weitere Ereignisse <i data-icon="down"></i></button>
 </div>
 </div>
@@ -420,14 +425,16 @@
 <p>Radianten nach <a href="https://www.imo.net/files/meteor-shower/cal2027.pdf">International Meteor Organization, Tabelle 5</a>. Bahnen von SpaceX über CelesTrak, Berechnung mit <a href="https://github.com/shashwatak/satellite-js">satellite.js 6.0.1</a> (<a href="@@rootvendor/SATELLITE-LICENSE.md">MIT</a>). Ephemeriden von NASA/JPL Horizons. Alle Zeiten werden im Browser auf den gewählten Ort umgerechnet.</p></details>
 </section>
 <section id="objects"><h2>Was kann ich sehen?</h2><div id="cards"></div></section>
-<section id="why" class="panel"><h2>Wie ist die Sicht zur gewählten Stunde?</h2><div id="explain"></div>
+<section id="why" class="panel"><h2>Wie ist die Sicht zur gewählten Stunde?</h2><div id="explain" data-nosnippet></div>
 <details><summary>Sonne, Mond und Dämmerung</summary><div id="events"></div></details>
 <details><summary>So entsteht die Empfehlung</summary>
 <p>Wir prüfen jede verbleibende volle Stunde zur Mitte. Für Sterne muss die Sonne mindestens 12° unter dem Horizont stehen. Mond und Planeten brauchen 10° Höhe und einen Sonnenstand von höchstens −6°. Beim Mond müssen mindestens 2 % beleuchtet sein.</p>
 <p>Höhe und Dunkelheit bestimmen die Grundwertung. Bei Sternen mindert Mondlicht den Wert. Die freie Himmelsfläche skaliert ihn auf 0 bis 100 Punkte. Ab 60 ist ein Fenster günstig, ab 35 eingeschränkt. Ab 85 % Bewölkung oder 0,1 mm Niederschlag scheidet die Stunde aus. Wir vergleichen zusammenhängende günstige Stunden nach Durchschnitt, dann Länge und Beginn.</p>
 <p>Das ist eine Orientierung, keine Wahrscheinlichkeit. Gebäude, Lichtverschmutzung, Dunst, dünne Wolken und Luftunruhe bleiben unberücksichtigt. Wolkenwerte gelten für den gesamten Himmel. Eine passende Höhe allein garantiert keine Sicht.</p></details>
 <details id="sources"><summary>Daten und Quellen</summary>
-<p>@@sponsor</p><p id="station"></p>
+<p>@@sponsor</p><p><span id="station" data-nosnippet></span></p>
+<p>Die Ortssuche nutzt <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>) über laufwetter.de. Ab drei Buchstaben laden wir die passenden Ortsnamen für Deutschland, Österreich und die Schweiz. Dabei übermitteln wir nur den vereinheitlichten Wortanfang. Sternenparks durchsuchen wir direkt im Browser.</p>
+<p>Für Suchtreffer, Sternenparks und eigene Koordinaten wählen wir bis zu drei verschiedene MOSMIX-Vorhersagepunkte im Umkreis von 50 km. Je näher ein Punkt liegt, desto stärker zählt er. An einer Station gilt ihre eigene Prognose. Sind die Punktdaten nicht erreichbar, verwenden wir verfügbare Stationen der regionalen Ortsliste.</p>
 <p>Quelle der Wetterdaten und Stationsstandorte ist der <a href="https://opendata.dwd.de/">Deutsche Wetterdienst</a>. Wir mitteln die Gesamtbewölkung an den Stundengrenzen, ersatzweise die effektive Bewölkung (Neff). Niederschlag gilt für die Stunde bis zur nächsten Grenze. Temperatur und Wind gelten zum Stundenbeginn.</p>
 <p>Himmelsberechnung mit <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine 2.1.19</a> von Don Cross (<a href="@@rootvendor/astronomy.js">MIT</a>). Sterne aus <a href="https://github.com/astronexus/HYG-Database">HYG 4.1</a> von David Nash, gefiltert und gerundet, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Schrift DM Sans (<a href="@@rootvendor/OFL.txt">OFL</a>). Titelbild mit KI gestaltet.</p>
 </details>

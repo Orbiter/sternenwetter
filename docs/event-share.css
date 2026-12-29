@@ -27,6 +27,25 @@
 #dialog #url[hidden] { display: none }
 .shareStation { display: block; margin: 18px 0 10px; font-size: 14px; font-weight: 600 }
 .sharePrivacy { color: var(--muted); font-size: 14px; margin-bottom: 10px }
+.morePlaces { width: 100%; min-width: 0; margin: 8px 0; font-size: 14px }
+.morePlaces summary { color: var(--gold); cursor: pointer }
+.morePlaces input, .morePlaces button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: #0d1626;
+  border: 0;
+  cursor: pointer;
+}
+.morePlaces input { border: 1px solid #475976; border-radius: 8px; margin: 8px 0; cursor: text }
+.morePlaces div { max-height: 32dvh; overflow: auto }
+.morePlaces small { color: var(--muted) }
+.morePlaces button:hover, .morePlaces button.currentPlace { background: #253652; color: var(--gold) }
 .shareStation select {
   display: block;
   width: 100%;

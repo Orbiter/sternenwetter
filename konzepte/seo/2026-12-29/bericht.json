@@ -1,0 +1,1363 @@
+{
+  "at": "2026-12-29T10:00:00.000Z",
+  "base": "https://sternenwetter.de/",
+  "byType": {
+    "calendar": {
+      "html": 27,
+      "index.html": 11,
+      "indexable": 1,
+      "listed": 1,
+      "pages": 1,
+      "reachable": 1
+    },
+    "event": {
+      "html": 189,
+      "index.html": 190,
+      "indexable": 19,
+      "listed": 19,
+      "pages": 19,
+      "reachable": 19
+    },
+    "guide": {
+      "fragment": 11,
+      "html": 27,
+      "index.html": 66,
+      "indexable": 9,
+      "listed": 9,
+      "pages": 9,
+      "reachable": 9
+    },
+    "home": {
+      "fragment": 11,
+      "html": 20,
+      "index.html": 2,
+      "indexable": 1,
+      "listed": 1,
+      "pages": 1,
+      "reachable": 1
+    },
+    "month": {
+      "html": 19,
+      "index.html": 228,
+      "indexable": 16,
+      "listed": 16,
+      "pages": 16,
+      "reachable": 16
+    },
+    "object": {
+      "fragment": 89,
+      "html": 152,
+      "index.html": 16,
+      "indexable": 8,
+      "listed": 8,
+      "pages": 8,
+      "reachable": 8
+    },
+    "place": {
+      "fragment": 99,
+      "html": 171,
+      "index.html": 18,
+      "indexable": 9,
+      "listed": 9,
+      "pages": 9,
+      "reachable": 9
+    },
+    "year": {
+      "html": 19,
+      "index.html": 48,
+      "indexable": 4,
+      "listed": 4,
+      "pages": 4,
+      "reachable": 4
+    }
+  },
+  "duplicates": {
+    "description": {},
+    "h1": {
+      "Partielle Mondfinsternis 2028": [
+        "ereignisse/2028/01/mondfinsternis.html",
+        "ereignisse/2028/07/mondfinsternis.html"
+      ],
+      "Sternenwetter": [
+        "index.html",
+        "objekte/iss.html",
+        "objekte/jupiter.html",
+        "objekte/mars.html",
+        "objekte/merkur.html",
+        "objekte/mond.html",
+        "objekte/saturn.html",
+        "objekte/sterne.html",
+        "objekte/venus.html",
+        "orte/berlin.html",
+        "orte/dresden.html",
+        "orte/frankfurt_am_main.html",
+        "orte/hamburg.html",
+        "orte/koeln.html",
+        "orte/muenchen.html",
+        "orte/stuttgart.html",
+        "orte/wien.html",
+        "orte/zuerich.html",
+        "wissen/astronomische-daemmerung.html"
+      ]
+    },
+    "title": {}
+  },
+  "errors": [],
+  "indexAliases": {
+    "ereignisse/2027/01/index.html": 8,
+    "ereignisse/2027/02/index.html": 8,
+    "ereignisse/2027/04/index.html": 8,
+    "ereignisse/2027/08/index.html": 9,
+    "ereignisse/2027/10/index.html": 8,
+    "ereignisse/2027/11/index.html": 8,
+    "ereignisse/2027/12/index.html": 8,
+    "ereignisse/2027/index.html": 16,
+    "ereignisse/2028/01/index.html": 9,
+    "ereignisse/2028/04/index.html": 8,
+    "ereignisse/2028/07/index.html": 8,
+    "ereignisse/2028/08/index.html": 8,
+    "ereignisse/2028/10/index.html": 8,
+    "ereignisse/2028/11/index.html": 8,
+    "ereignisse/2028/12/index.html": 9,
+    "ereignisse/2028/index.html": 17,
+    "ereignisse/2029/04/index.html": 2,
+    "ereignisse/2029/index.html": 3,
+    "ereignisse/2030/06/index.html": 2,
+    "ereignisse/2030/index.html": 3,
+    "ereignisse/index.html": 122,
+    "index.html": 299
+  },
+  "mobile": {
+    "chrome": "159.0.8154.113",
+    "node": "v24.24.0",
+    "pages": [
+      {
+        "category": "",
+        "decodedBodyBytes": 3413735,
+        "encodedBodyBytes": 1370393,
+        "eventDataBytes": 841876,
+        "file": "orte/berlin.html",
+        "guideTop": 14438,
+        "headings": [
+          "Sternenwetter",
+          "Was möchtest du beobachten?",
+          "Himmelskarte"
+        ],
+        "responses": 48,
+        "screenshot": "berlin.png",
+        "scrollY": 0,
+        "town": "Berlin"
+      },
+      {
+        "category": "",
+        "decodedBodyBytes": 3413251,
+        "encodedBodyBytes": 1370143,
+        "eventDataBytes": 841876,
+        "file": "objekte/jupiter.html",
+        "guideTop": 14416,
+        "headings": [
+          "Sternenwetter",
+          "Was möchtest du beobachten?",
+          "Himmelskarte"
+        ],
+        "responses": 48,
+        "screenshot": "jupiter.png",
+        "scrollY": 0,
+        "town": "Hamburg"
+      },
+      {
+        "category": "iss",
+        "decodedBodyBytes": 3413428,
+        "encodedBodyBytes": 1370166,
+        "eventDataBytes": 841876,
+        "file": "objekte/iss.html",
+        "guideTop": 6478,
+        "headings": [
+          "Himmelskalender"
+        ],
+        "responses": 48,
+        "screenshot": "iss.png",
+        "scrollY": 2209,
+        "town": "Hamburg"
+      }
+    ],
+    "viewport": {
+      "height": 844,
+      "width": 390
+    }
+  },
+  "pages": {
+    "ereignisse/2027/01/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/01/",
+      "depth": 3,
+      "description": "Januar 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Januar 2027",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Januar 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/01/"
+    },
+    "ereignisse/2027/01/quadrantiden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/01/quadrantiden.html",
+      "depth": 2,
+      "description": "Quadrantiden am 4. Januar 2027. Das Maximum wird gegen 05:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Quadrantiden 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-01-04T06:29:02.445Z",
+      "state": "upcoming",
+      "title": "Quadrantiden am 4. Januar 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/01/quadrantiden.html"
+    },
+    "ereignisse/2027/02/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/02/",
+      "depth": 3,
+      "description": "Februar 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Februar 2027",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Februar 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/02/"
+    },
+    "ereignisse/2027/02/mondfinsternis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/02/mondfinsternis.html",
+      "depth": 2,
+      "description": "Halbschatten-Mondfinsternis am 21. Februar 2027. Die Finsternis erreicht um 00:13 Uhr ihr Maximum. Der Mond durchquert nur den Halbschatten der Erde. Achte auf eine leichte Verdunkelung der Mondscheibe.",
+      "h1": "Halbschatten-Mondfinsternis 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-02-21T01:13:36.174Z",
+      "state": "upcoming",
+      "title": "Halbschatten-Mondfinsternis am 21. Februar 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/02/mondfinsternis.html"
+    },
+    "ereignisse/2027/04/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/04/",
+      "depth": 3,
+      "description": "April 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "April 2027",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im April 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/04/"
+    },
+    "ereignisse/2027/04/lyriden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/04/lyriden.html",
+      "depth": 2,
+      "description": "Lyriden am 23. April 2027. Das Maximum wird gegen 03:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Lyriden 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-04-23T03:23:41.540Z",
+      "state": "upcoming",
+      "title": "Lyriden am 23. April 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/04/lyriden.html"
+    },
+    "ereignisse/2027/08/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/08/",
+      "depth": 3,
+      "description": "August 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "August 2027",
+      "indexable": true,
+      "links": {
+        "html": 2,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im August 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/08/"
+    },
+    "ereignisse/2027/08/perseiden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/08/perseiden.html",
+      "depth": 2,
+      "description": "Perseiden am 13. August 2027. Das Maximum wird gegen 10:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Perseiden 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-08-14T03:18:36.449Z",
+      "state": "upcoming",
+      "title": "Perseiden am 13. August 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/08/perseiden.html"
+    },
+    "ereignisse/2027/08/sonnenfinsternis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/08/sonnenfinsternis.html",
+      "depth": 2,
+      "description": "Sonnenfinsternis am 2. August 2027. Wie viel der Sonnenscheibe verdeckt der Mond? Vergleiche Beginn, Maximum und Ende der Finsternis in neun Städten.",
+      "h1": "Sonnenfinsternis 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-08-02T10:23:14.429Z",
+      "state": "upcoming",
+      "title": "Sonnenfinsternis am 2. August 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/08/sonnenfinsternis.html"
+    },
+    "ereignisse/2027/10/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/10/",
+      "depth": 3,
+      "description": "Oktober 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Oktober 2027",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Oktober 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/10/"
+    },
+    "ereignisse/2027/10/orioniden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/10/orioniden.html",
+      "depth": 2,
+      "description": "Orioniden am 22. Oktober 2027. Das Maximum wird gegen 02:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Orioniden 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-10-22T05:09:22.680Z",
+      "state": "upcoming",
+      "title": "Orioniden am 22. Oktober 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/10/orioniden.html"
+    },
+    "ereignisse/2027/11/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/11/",
+      "depth": 3,
+      "description": "November 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "November 2027",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im November 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/11/"
+    },
+    "ereignisse/2027/11/leoniden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/11/leoniden.html",
+      "depth": 2,
+      "description": "Leoniden am 18. November 2027. Das Maximum wird gegen 07:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Leoniden 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-11-19T05:52:12.577Z",
+      "state": "upcoming",
+      "title": "Leoniden am 18. November 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/11/leoniden.html"
+    },
+    "ereignisse/2027/12/geminiden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/12/geminiden.html",
+      "depth": 2,
+      "description": "Geminiden am 14. Dezember 2027. Das Maximum wird gegen 21:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Geminiden 2027",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2027-12-15T06:21:56.907Z",
+      "state": "upcoming",
+      "title": "Geminiden am 14. Dezember 2027 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2027/12/geminiden.html"
+    },
+    "ereignisse/2027/12/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/12/",
+      "depth": 3,
+      "description": "Dezember 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Dezember 2027",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Dezember 2027 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2027/12/"
+    },
+    "ereignisse/2027/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2027/",
+      "depth": 2,
+      "description": "Himmelsereignisse 2027. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Himmelsereignisse 2027",
+      "indexable": true,
+      "links": {
+        "html": 8,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse 2027 · Sternenwetter",
+      "type": "year",
+      "url": "https://sternenwetter.de/ereignisse/2027/"
+    },
+    "ereignisse/2028/01/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/01/",
+      "depth": 3,
+      "description": "Januar 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Januar 2028",
+      "indexable": true,
+      "links": {
+        "html": 2,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Januar 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/01/"
+    },
+    "ereignisse/2028/01/mondfinsternis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/01/mondfinsternis.html",
+      "depth": 2,
+      "description": "Partielle Mondfinsternis am 12. Januar 2028. Die Finsternis erreicht um 05:13 Uhr ihr Maximum. Vergleiche, wann der Mond in neun Städten über dem Horizont steht und welche Phase du sehen kannst.",
+      "h1": "Partielle Mondfinsternis 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-01-12T06:18:44.751Z",
+      "state": "upcoming",
+      "title": "Partielle Mondfinsternis am 12. Januar 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/01/mondfinsternis.html"
+    },
+    "ereignisse/2028/01/quadrantiden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/01/quadrantiden.html",
+      "depth": 2,
+      "description": "Quadrantiden am 4. Januar 2028. Das Maximum wird gegen 11:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Quadrantiden 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-01-05T06:28:57.527Z",
+      "state": "upcoming",
+      "title": "Quadrantiden am 4. Januar 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/01/quadrantiden.html"
+    },
+    "ereignisse/2028/04/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/04/",
+      "depth": 3,
+      "description": "April 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "April 2028",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im April 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/04/"
+    },
+    "ereignisse/2028/04/lyriden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/04/lyriden.html",
+      "depth": 2,
+      "description": "Lyriden am 22. April 2028. Das Maximum wird gegen 09:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Lyriden 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-04-23T03:22:09.289Z",
+      "state": "upcoming",
+      "title": "Lyriden am 22. April 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/04/lyriden.html"
+    },
+    "ereignisse/2028/07/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/07/",
+      "depth": 3,
+      "description": "Juli 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Juli 2028",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Juli 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/07/"
+    },
+    "ereignisse/2028/07/mondfinsternis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/07/mondfinsternis.html",
+      "depth": 2,
+      "description": "Partielle Mondfinsternis am 6. Juli 2028. Die Finsternis erreicht um 20:20 Uhr ihr Maximum. An den erfassten Orten geht der Mond erst danach auf. Welche Phase kannst du noch sehen?",
+      "h1": "Partielle Mondfinsternis 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-07-06T20:55:21.336Z",
+      "state": "upcoming",
+      "title": "Partielle Mondfinsternis am 6. Juli 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/07/mondfinsternis.html"
+    },
+    "ereignisse/2028/08/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/08/",
+      "depth": 3,
+      "description": "August 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "August 2028",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im August 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/08/"
+    },
+    "ereignisse/2028/08/perseiden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/08/perseiden.html",
+      "depth": 2,
+      "description": "Perseiden am 12. August 2028. Das Maximum wird gegen 16:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Perseiden 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-08-13T03:18:11.244Z",
+      "state": "upcoming",
+      "title": "Perseiden am 12. August 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/08/perseiden.html"
+    },
+    "ereignisse/2028/10/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/10/",
+      "depth": 3,
+      "description": "Oktober 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Oktober 2028",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Oktober 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/10/"
+    },
+    "ereignisse/2028/10/orioniden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/10/orioniden.html",
+      "depth": 2,
+      "description": "Orioniden am 21. Oktober 2028. Das Maximum wird gegen 09:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Orioniden 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-10-22T05:10:36.485Z",
+      "state": "upcoming",
+      "title": "Orioniden am 21. Oktober 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/10/orioniden.html"
+    },
+    "ereignisse/2028/11/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/11/",
+      "depth": 3,
+      "description": "November 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "November 2028",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im November 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/11/"
+    },
+    "ereignisse/2028/11/leoniden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/11/leoniden.html",
+      "depth": 2,
+      "description": "Leoniden am 17. November 2028. Das Maximum wird gegen 14:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Leoniden 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-11-18T05:51:53.516Z",
+      "state": "upcoming",
+      "title": "Leoniden am 17. November 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/11/leoniden.html"
+    },
+    "ereignisse/2028/12/geminiden.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/12/geminiden.html",
+      "depth": 2,
+      "description": "Geminiden am 14. Dezember 2028. Das Maximum wird gegen 03:00 Uhr erwartet. Wann ist der Himmel rund um diesen Termin dunkel genug für Sternschnuppen?",
+      "h1": "Geminiden 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-12-14T06:21:46.474Z",
+      "state": "upcoming",
+      "title": "Geminiden am 14. Dezember 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/12/geminiden.html"
+    },
+    "ereignisse/2028/12/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/12/",
+      "depth": 3,
+      "description": "Dezember 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Dezember 2028",
+      "indexable": true,
+      "links": {
+        "html": 2,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Dezember 2028 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2028/12/"
+    },
+    "ereignisse/2028/12/mondfinsternis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/12/mondfinsternis.html",
+      "depth": 2,
+      "description": "Totale Mondfinsternis am 31. Dezember 2028. Die Finsternis erreicht um 17:52 Uhr ihr Maximum. Vergleiche, wann der Mond in neun Städten über dem Horizont steht und welche Phase du sehen kannst.",
+      "h1": "Totale Mondfinsternis 2028",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2028-12-31T19:40:21.523Z",
+      "state": "upcoming",
+      "title": "Totale Mondfinsternis am 31. Dezember 2028 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2028/12/mondfinsternis.html"
+    },
+    "ereignisse/2028/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2028/",
+      "depth": 2,
+      "description": "Himmelsereignisse 2028. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Himmelsereignisse 2028",
+      "indexable": true,
+      "links": {
+        "html": 9,
+        "index.html": 15
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse 2028 · Sternenwetter",
+      "type": "year",
+      "url": "https://sternenwetter.de/ereignisse/2028/"
+    },
+    "ereignisse/2029/04/apophis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2029/04/apophis.html",
+      "depth": 2,
+      "description": "Erdbegegnung von (99942) Apophis am 13. April 2029. Gegen 23:45 Uhr kommt der Asteroid dem Erdmittelpunkt auf rund 38.000 km nahe. Der günstigste Blick kann schon früher möglich sein.",
+      "h1": "Erdbegegnung von (99942) Apophis 2029",
+      "indexable": true,
+      "links": {
+        "html": 9,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2029-04-13T22:59:00.000Z",
+      "state": "upcoming",
+      "title": "Erdbegegnung von (99942) Apophis am 13. April 2029 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2029/04/apophis.html"
+    },
+    "ereignisse/2029/04/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2029/04/",
+      "depth": 3,
+      "description": "April 2029. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "April 2029",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 9
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im April 2029 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2029/04/"
+    },
+    "ereignisse/2029/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2029/",
+      "depth": 2,
+      "description": "Himmelsereignisse 2029. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Himmelsereignisse 2029",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 9
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse 2029 · Sternenwetter",
+      "type": "year",
+      "url": "https://sternenwetter.de/ereignisse/2029/"
+    },
+    "ereignisse/2030/06/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2030/06/",
+      "depth": 3,
+      "description": "Juni 2030. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Juni 2030",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 9
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse im Juni 2030 · Sternenwetter",
+      "type": "month",
+      "url": "https://sternenwetter.de/ereignisse/2030/06/"
+    },
+    "ereignisse/2030/06/sonnenfinsternis.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2030/06/sonnenfinsternis.html",
+      "depth": 2,
+      "description": "Sonnenfinsternis am 1. Juni 2030. Wie viel der Sonnenscheibe verdeckt der Mond? Vergleiche Beginn, Maximum und Ende der Finsternis in neun Städten.",
+      "h1": "Sonnenfinsternis 2030",
+      "indexable": true,
+      "links": {
+        "html": 10,
+        "index.html": 10
+      },
+      "listed": true,
+      "robots": "unavailable_after: 2030-06-01T06:32:28.504Z",
+      "state": "upcoming",
+      "title": "Sonnenfinsternis am 1. Juni 2030 · Sternenwetter",
+      "type": "event",
+      "url": "https://sternenwetter.de/ereignisse/2030/06/sonnenfinsternis.html"
+    },
+    "ereignisse/2030/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/2030/",
+      "depth": 2,
+      "description": "Himmelsereignisse 2030. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Himmelsereignisse 2030",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 9
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse 2030 · Sternenwetter",
+      "type": "year",
+      "url": "https://sternenwetter.de/ereignisse/2030/"
+    },
+    "ereignisse/index.html": {
+      "canonical": "https://sternenwetter.de/ereignisse/",
+      "depth": 1,
+      "description": "Himmelsereignisse. Vergleiche die Beobachtungszeiten in Deutschland, Österreich und der Schweiz. Wähle einen Termin für die örtliche Sichtbarkeit.",
+      "h1": "Himmelsereignisse",
+      "indexable": true,
+      "links": {
+        "html": 27,
+        "index.html": 11
+      },
+      "listed": true,
+      "robots": "",
+      "state": "current",
+      "title": "Himmelsereignisse · Sternenwetter",
+      "type": "calendar",
+      "url": "https://sternenwetter.de/ereignisse/"
+    },
+    "index.html": {
+      "canonical": "https://sternenwetter.de/",
+      "depth": 0,
+      "description": "Wann lohnt sich der Blick nach oben? Finde Planeten, Mond und Sterne an deinem Ort und vergleiche die kommenden Nächte.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 20,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Wann lohnt sich der Blick nach oben? · Sternenwetter",
+      "type": "home",
+      "url": "https://sternenwetter.de/"
+    },
+    "objekte/iss.html": {
+      "canonical": "https://sternenwetter.de/objekte/iss.html",
+      "depth": 1,
+      "description": "Wann ist die Internationale Raumstation zu sehen? Prüfe ihre Flugbahn, Blickrichtung und Höhe für deinen Ort.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 12,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "ISS-Überflüge am eigenen Standort · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/iss.html"
+    },
+    "objekte/jupiter.html": {
+      "canonical": "https://sternenwetter.de/objekte/jupiter.html",
+      "depth": 1,
+      "description": "Stütze ein Fernglas ruhig auf. Neben Jupiter kannst du seine großen Monde entdecken.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Jupiter finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/jupiter.html"
+    },
+    "objekte/mars.html": {
+      "canonical": "https://sternenwetter.de/objekte/mars.html",
+      "depth": 1,
+      "description": "Sein rötlich-oranger Farbton fällt im Vergleich mit benachbarten Sternen auf.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Mars finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/mars.html"
+    },
+    "objekte/merkur.html": {
+      "canonical": "https://sternenwetter.de/objekte/merkur.html",
+      "depth": 1,
+      "description": "Wähle einen freien Horizont und suche erst, wenn die Sonne ganz verschwunden ist.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Merkur finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/merkur.html"
+    },
+    "objekte/mond.html": {
+      "canonical": "https://sternenwetter.de/objekte/mond.html",
+      "depth": 1,
+      "description": "Suche mit dem Fernglas entlang der Lichtgrenze nach Kraterschatten.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Mond finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/mond.html"
+    },
+    "objekte/saturn.html": {
+      "canonical": "https://sternenwetter.de/objekte/saturn.html",
+      "depth": 1,
+      "description": "Suche einen gelblichen Lichtpunkt. Für die Ringe brauchst du ein Teleskop.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Saturn finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/saturn.html"
+    },
+    "objekte/sterne.html": {
+      "canonical": "https://sternenwetter.de/objekte/sterne.html",
+      "depth": 1,
+      "description": "Lass deine Augen etwa 20 Minuten im Dunkeln ankommen. Schirme nahe Lichtquellen ab.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sterne finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/sterne.html"
+    },
+    "objekte/venus.html": {
+      "canonical": "https://sternenwetter.de/objekte/venus.html",
+      "depth": 1,
+      "description": "Achte in der Dämmerung auf einen besonders hellen, ruhigen Lichtpunkt.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Venus finden · Sternenwetter",
+      "type": "object",
+      "url": "https://sternenwetter.de/objekte/venus.html"
+    },
+    "orte/berlin.html": {
+      "canonical": "https://sternenwetter.de/orte/berlin.html",
+      "depth": 1,
+      "description": "In Berlin zeigt die Karte den Himmel bei 52.52° Nord, 13.42° Ost und 37 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Berlin · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/berlin.html"
+    },
+    "orte/dresden.html": {
+      "canonical": "https://sternenwetter.de/orte/dresden.html",
+      "depth": 1,
+      "description": "In Dresden zeigt die Karte den Himmel bei 51.05° Nord, 13.73° Ost und 113 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Dresden · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/dresden.html"
+    },
+    "orte/frankfurt_am_main.html": {
+      "canonical": "https://sternenwetter.de/orte/frankfurt_am_main.html",
+      "depth": 1,
+      "description": "In Frankfurt am Main zeigt die Karte den Himmel bei 50.13° Nord, 8.67° Ost und 124 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Frankfurt am Main · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/frankfurt_am_main.html"
+    },
+    "orte/hamburg.html": {
+      "canonical": "https://sternenwetter.de/orte/hamburg.html",
+      "depth": 1,
+      "description": "In Hamburg zeigt die Karte den Himmel bei 53.55° Nord, 9.98° Ost und 8 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Hamburg · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/hamburg.html"
+    },
+    "orte/koeln.html": {
+      "canonical": "https://sternenwetter.de/orte/koeln.html",
+      "depth": 1,
+      "description": "In Köln zeigt die Karte den Himmel bei 50.97° Nord, 6.97° Ost und 45 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Köln · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/koeln.html"
+    },
+    "orte/muenchen.html": {
+      "canonical": "https://sternenwetter.de/orte/muenchen.html",
+      "depth": 1,
+      "description": "In München zeigt die Karte den Himmel bei 48.17° Nord, 11.53° Ost und 515 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über München · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/muenchen.html"
+    },
+    "orte/stuttgart.html": {
+      "canonical": "https://sternenwetter.de/orte/stuttgart.html",
+      "depth": 1,
+      "description": "In Stuttgart zeigt die Karte den Himmel bei 48.78° Nord, 9.22° Ost und 223 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Berlin).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Stuttgart · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/stuttgart.html"
+    },
+    "orte/wien.html": {
+      "canonical": "https://sternenwetter.de/orte/wien.html",
+      "depth": 1,
+      "description": "In Wien zeigt die Karte den Himmel bei 48.2° Nord, 16.37° Ost und 171 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Vienna).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Wien · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/wien.html"
+    },
+    "orte/zuerich.html": {
+      "canonical": "https://sternenwetter.de/orte/zuerich.html",
+      "depth": 1,
+      "description": "In Zürich zeigt die Karte den Himmel bei 47.38° Nord, 8.57° Ost und 556 m Höhe. Wir rechnen mit einem freien Horizont und Ortszeit (Europe/Zurich).",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Sternenhimmel über Zürich · Sternenwetter",
+      "type": "place",
+      "url": "https://sternenwetter.de/orte/zuerich.html"
+    },
+    "wissen/astronomische-daemmerung.html": {
+      "canonical": "https://sternenwetter.de/wissen/astronomische-daemmerung.html",
+      "depth": 1,
+      "description": "Wie der Sonnenstand die Dunkelheit und den Blick auf die Sterne bestimmt.",
+      "h1": "Sternenwetter",
+      "indexable": true,
+      "links": {
+        "fragment": 11,
+        "html": 19,
+        "index.html": 2
+      },
+      "listed": true,
+      "robots": "",
+      "state": null,
+      "title": "Astronomische Dämmerung · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/astronomische-daemmerung.html"
+    },
+    "wissen/geminiden.html": {
+      "canonical": "https://sternenwetter.de/wissen/geminiden.html",
+      "depth": 2,
+      "description": "Bei den Geminiden kann sich schon der Abend lohnen. Ihr Radiant im Sternbild Zwillinge steigt im Lauf der langen Dezembernacht hoch an den Himmel.",
+      "h1": "Geminiden beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Geminiden beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/geminiden.html"
+    },
+    "wissen/leoniden.html": {
+      "canonical": "https://sternenwetter.de/wissen/leoniden.html",
+      "depth": 2,
+      "description": "Die Leoniden sind für seltene Sternschnuppenstürme bekannt. In den meisten Jahren erfordert die Beobachtung im November vor allem Geduld.",
+      "h1": "Leoniden beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Leoniden beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/leoniden.html"
+    },
+    "wissen/lyriden.html": {
+      "canonical": "https://sternenwetter.de/wissen/lyriden.html",
+      "depth": 2,
+      "description": "Im April kreuzt die Erde die Staubspur des Kometen Thatcher. Die hellsten Lyriden können auch zwischen längeren ruhigen Abschnitten aufleuchten.",
+      "h1": "Lyriden beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Lyriden beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/lyriden.html"
+    },
+    "wissen/mondfinsternis.html": {
+      "canonical": "https://sternenwetter.de/wissen/mondfinsternis.html",
+      "depth": 2,
+      "description": "Bei einer Mondfinsternis wandert der Vollmond durch den Schatten der Erde. Welche Phasen du siehst, hängt auch von Mondaufgang und Dämmerung ab.",
+      "h1": "Mondfinsternis beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Mondfinsternis beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/mondfinsternis.html"
+    },
+    "wissen/orioniden.html": {
+      "canonical": "https://sternenwetter.de/wissen/orioniden.html",
+      "depth": 2,
+      "description": "Die schnellen Sternschnuppen im Oktober stammen vom Halleyschen Kometen. Manche hinterlassen eine Spur, die noch kurz nachleuchtet.",
+      "h1": "Orioniden beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Orioniden beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/orioniden.html"
+    },
+    "wissen/perseiden.html": {
+      "canonical": "https://sternenwetter.de/wissen/perseiden.html",
+      "depth": 1,
+      "description": "Im August zieht die Erde durch die Staubspur des Kometen Swift-Tuttle. Wann lohnt es sich, für die Sternschnuppen wach zu bleiben?",
+      "h1": "Perseiden beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Perseiden beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/perseiden.html"
+    },
+    "wissen/quadrantiden.html": {
+      "canonical": "https://sternenwetter.de/wissen/quadrantiden.html",
+      "depth": 2,
+      "description": "Der erste große Sternschnuppenstrom des Jahres hat ein kurzes Maximum. Schon wenige Stunden können einen deutlichen Unterschied machen.",
+      "h1": "Quadrantiden beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Quadrantiden beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/quadrantiden.html"
+    },
+    "wissen/sonnenfinsternis.html": {
+      "canonical": "https://sternenwetter.de/wissen/sonnenfinsternis.html",
+      "depth": 2,
+      "description": "Wie viel der Sonne der Mond verdeckt, hängt vom Standort ab. Auch der erste Kontakt, das Maximum und das Ende liegen von Ort zu Ort zu anderen Zeiten.",
+      "h1": "Sonnenfinsternis beobachten",
+      "indexable": true,
+      "links": {
+        "html": 1,
+        "index.html": 8
+      },
+      "listed": true,
+      "robots": "",
+      "state": "guide",
+      "title": "Sonnenfinsternis beobachten · Sternenwetter",
+      "type": "guide",
+      "url": "https://sternenwetter.de/wissen/sonnenfinsternis.html"
+    }
+  },
+  "summary": {
+    "indexLinks": 579,
+    "indexTargets": 22,
+    "indexable": 67,
+    "listedByDepth": {
+      "0": 1,
+      "1": 20,
+      "2": 30,
+      "3": 16
+    },
+    "pages": 67,
+    "reachable": 67,
+    "sitemap": 67
+  }
+}

@@ -6,7 +6,7 @@ globalThis.CloudComparison = (() => {
   // MOSMIX N and Neff describe instants. Never bridge missing hours, mix
   // fields or use a forecast issued after the satellite observation.
   function forecast({ forecast: f, status, place, station }, at, now) {
-    const distance = Places.distance(place, f || station);
+    const distance = f?.sources?.[0].distance ?? Places.distance(place, f || station);
     if (status === 'far' || distance > Laufwetter.config.radiusKm)
       return { error: 'Station zu weit entfernt' };
     if (!f) return { error: status === 'loading' ? 'Wird geladen …' : 'Nicht verfügbar' };
@@ -95,7 +95,9 @@ globalThis.CloudComparison = (() => {
     const set = (id, value) => (document.getElementById(id).textContent = value);
     set('obsCloudPlace', place.title + ' · ' + NightTime.label(at, 'Europe/Berlin') + ' Uhr');
     set('obsCloudVerdict', verdict(observed, prediction));
-    set('obsCloudStation', 'Prognose · ' + station.title);
+    const sources = context.forecast?.sources;
+    set('obsCloudStation', 'Prognose · ' + (sources?.length > 1
+      ? sources.length + ' Stationen' : sources?.[0].name || station.title));
     set(
       'obsCloudForecast',
       prediction.error ||

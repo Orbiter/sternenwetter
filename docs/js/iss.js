@@ -123,5 +123,28 @@ globalThis.ISS = (() => {
     cache.set(sky, { orbit: e.orbit, from: now, until: passes[0]?.start ?? finish, result });
     return result;
   }
-  return { source, refreshAfter, currentEpoch, load, local, event };
+  // Keep the calendar's actual visible intervals. An hour is only a weather
+  // bucket, and a single pass may intersect two buckets or have a gap.
+  function night(slots, rows) {
+    const windows = rows.flatMap((row) => {
+      if (row.segments?.length > 1)
+        return row.segments.map(({ start, end, peak, first, last }) => ({
+          row, start, end, peak, track: [...new Set([first, peak, last])],
+        }));
+      const { peak, track } = row;
+      return [{ row, start: peak.start, end: peak.end, peak, track }];
+    }).sort((a, b) => a.start - b.start);
+    for (const slot of slots) {
+      const t = slot.t;
+      slot.passes = windows.filter(({ start, end }) => start < t + H && (end > t || start === t));
+      const pass = slot.passes.find((p) => p.peak.at === p.row.peak.at) || slot.passes[0];
+      if (!pass) continue;
+      slot.pass = pass;
+      slot.alt = pass.peak.alt;
+      slot.az = pass.peak.az;
+      slot.reason = pass.row.weatherHours?.get(t)?.reason;
+    }
+    return { slots, firstPass: slots.find((s) => s.pass) };
+  }
+  return { source, refreshAfter, currentEpoch, load, local, event, night };
 })();

@@ -205,7 +205,7 @@ test('total import outage leaves a due review open while a different event archi
   assert.equal(read(file('confirmed/site/sitemap.xml')).split(base + meteors.path).length, 2);
 });
 
-test('the first real transition check will catch stale HTML, stale sitemap and missing cards', async (t) => {
+test('release checks catch stale HTML, sitemap and robots.txt, and missing cards', async (t) => {
   const { stage, file } = sandbox(t);
   const { report } = stage(before, 'original');
   const changed = stage(solar.windows[0].startsAt, 'start').report;
@@ -219,6 +219,14 @@ test('the first real transition check will catch stale HTML, stale sitemap and m
     return new Response(fs.readFileSync(file(version + '/site/' + relative)));
   });
   assert.equal(await checkRelease(report, base), Object.keys(report.expectedFiles).length);
+  const oldReport = structuredClone(report);
+  delete oldReport.expectedFiles['robots.txt'];
+  await assert.rejects(checkRelease(oldReport, base), /Missing release checksum for robots\.txt/);
+  const robots = file('original/site/robots.txt');
+  const rules = read(robots);
+  fs.writeFileSync(robots, rules.replace(base, 'https://other.example/'));
+  await assert.rejects(checkRelease(report, base), /robots\.txt different content/);
+  fs.writeFileSync(robots, rules);
   await assert.rejects(checkRelease(changed, base), /sonnenfinsternis.html different content/);
   version = 'start';
   assert.equal(changed.months['2027/08'].open[0].state, 'ongoing');
@@ -226,6 +234,42 @@ test('the first real transition check will catch stale HTML, stale sitemap and m
   await assert.rejects(checkRelease(end, base), /sitemap.xml different content/);
   version = 'end';
   await assert.rejects(checkRelease(end, base), /jpg HTTP 404/);
+});
+
+test('only consistent public metadata and document-relative navigation pass staging', (t) => {
+  const { file, stage } = sandbox(t);
+  const { report } = stage(after, 'checked');
+  const site = file('checked/site');
+  const verify = () => verifySite(site, registry, catalog, report, base);
+  function reject(name, change, reason) {
+    const target = path.join(site, name);
+    const original = read(target);
+    fs.writeFileSync(target, change(original));
+    assert.throws(verify, reason);
+    fs.writeFileSync(target, original);
+  }
+  reject('robots.txt', (s) => s.replace('Allow: /', 'Disallow: /'), /robots\.txt must allow/);
+  reject('robots.txt', (s) => s.replace(base, 'https://example.org/'), /robots\.txt must allow/);
+  reject('ereignisse/index.html', (s) => s.replace('ereignisse/">', 'ereignisse/index.html">'),
+    /incorrect canonical URL/);
+  reject('index.html', (s) => s.replace('href="./index.html"', 'href="' + base + '"'), /must be relative/);
+  reject('index.html', (s) => s.replace('</head>', '<meta property="og:url" content="/"></head>'),
+    /incorrect og:url/);
+  // An archived page still has its own share address, even outside the sitemap.
+  reject(solar.path, (s) => s.replace('property="og:url" content="', 'property="og:url" content="bad'),
+    /incorrect og:url/);
+  reject(meteors.path, (s) => s.replace(/<meta property="og:url".*?>/, '$&$&'), /incorrect og:url/);
+  reject('index.html', (s) => s.replace('"WebSite"', '"Event"'), /unexpected structured data/);
+  reject(solar.path, (s) => s.replace('"BreadcrumbList"', '{'), /invalid JSON-LD/);
+  reject('orte/berlin.html', (s) => s.replace('vorschau/orte.jpg', 'vorschau/objekte.jpg'), /incorrect og:image/);
+  reject('objekte/jupiter.html', (s) => s.replace('property="og:title"', 'property="bad"'), /incorrect preview text/);
+  reject('wissen/perseiden.html', (s) => s.replace(/<meta property="og:url".*?>/, ''), /incorrect og:url/);
+  for (const type of ['orte', 'objekte', 'wissen'])
+    assert.ok(report.expectedFiles['vorschau/' + type + '.jpg']);
+  fs.unlinkSync(path.join(site, 'vorschau/wissen.jpg'));
+  assert.throws(verify, /vorschau\/wissen.jpg missing/);
+  fs.unlinkSync(path.join(site, 'robots.txt'));
+  assert.throws(verify, /robots\.txt missing/);
 });
 
 test('a failed check retries from scratch, names all broken paths and leaves the previous site untouched', (t) => {

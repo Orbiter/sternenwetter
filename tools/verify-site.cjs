@@ -3,9 +3,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { Script } = require('node:vm');
-const { card } = require('./event-cards.cjs');
+const { card, topicCards } = require('./event-cards.cjs');
+const { escapeHTML } = require('./event-paths.cjs');
+const { siteRoot, publicUrl, robotsText } = require('./site-urls.cjs');
 
-function verifySite(root, registry, catalog, report, base) {
+function verifySite(root, registry, catalog, report, base = siteRoot()) {
   const errors = new Set();
   const files = new Set();
   const digest = createHash('sha256');
@@ -23,8 +25,9 @@ function verifySite(root, registry, catalog, report, base) {
     const bytes = fs.readFileSync(name);
     digest.update(JSON.stringify([file, bytes.length])).update(bytes);
     // Keep the exact documents checked against this month's entries for the post-deploy check.
-    if (file.endsWith('.html') || file === 'sitemap.xml' || file === 'manifest.webmanifest' ||
-        file === 'js/event-pages.js' || (file.startsWith('ereignisse/') && file.endsWith('.jpg')))
+    if (file.endsWith('.html') || file === 'sitemap.xml' || file === 'robots.txt' ||
+        file === 'manifest.webmanifest' || file === 'js/event-pages.js' ||
+        (/^(ereignisse|vorschau)\//.test(file) && file.endsWith('.jpg')))
       expectedFiles[file] = createHash('sha256').update(bytes).digest('hex');
     if (file.endsWith('.js')) {
       try {
@@ -40,8 +43,13 @@ function verifySite(root, registry, catalog, report, base) {
     errors.add(from + ' → ' + file + ' missing');
     return false;
   }
+  const siteHosts = new Set([new URL(base).hostname, 'sternenwetter.de', 'www.sternenwetter.de']);
   function links(file, matches) {
     for (const [, url] of matches) {
+      if (/^(?:[/\\]|file:)/i.test(url) || (/^https?:/i.test(url) && siteHosts.has(new URL(url).hostname))) {
+        errors.add(file + ' internal reference must be relative: ' + url);
+        continue;
+      }
       if (/^(?:#|https?:|data:)/.test(url)) continue;
       const link = path.posix.join(path.posix.dirname(file), url.split(/[?#]/)[0]);
       requireFile(link, file);
@@ -126,6 +134,25 @@ function verifySite(root, registry, catalog, report, base) {
         !html.includes(`data-series="${series}" href="../${target}"`))
       errors.add(file + ' must point to ' + target);
   }
+  const images = new Map(registry.events.map((record) => [record.path, card(record).file]));
+  const checkedImages = new Set();
+  function verifyCard(file, html, image) {
+    const tag = `property="og:image" content="${escapeHTML(publicUrl(image, base))}"`;
+    if (!html.includes(tag) || html.match(/property="og:image"/g)?.length !== 1)
+      errors.add(file + ' incorrect og:image');
+    const title = html.match(/<title>(.*?) · Sternenwetter<\/title>/)?.[1];
+    if (!title || !html.includes(`property="og:title" content="${title}"`) ||
+        !/property="og:description" content="[^"]+"/.test(html) ||
+        !/property="og:image:alt" content="[^"]+"/.test(html))
+      errors.add(file + ' incorrect preview text');
+    if (checkedImages.has(image) || !requireFile(image, file)) return;
+    checkedImages.add(image);
+    const jpeg = fs.readFileSync(path.join(root, image));
+    const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+    if (frame < 2 || frame + 9 > jpeg.length || jpeg.readUInt16BE() !== 0xffd8 ||
+        jpeg.readUInt16BE(frame + 5) !== 630 || jpeg.readUInt16BE(frame + 7) !== 1200 ||
+        jpeg.readUInt16BE(jpeg.length - 2) !== 0xffd9) errors.add(image + ' invalid preview card');
+  }
   for (const p of registry.events) {
     if (!files.has(p.path)) continue;
     const html = read(p.path);
@@ -137,17 +164,6 @@ function verifySite(root, registry, catalog, report, base) {
       errors.add(p.path + ' incorrect expiry');
     if (html.includes('id="eventSource"') !== active)
       errors.add(p.path + ' inconsistent planning data');
-    const image = card(p).file;
-    if (requireFile(image, p.path)) {
-      const jpeg = fs.readFileSync(path.join(root, image));
-      const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
-      if (frame < 2 || frame + 9 > jpeg.length || jpeg.readUInt16BE() !== 0xffd8 ||
-          jpeg.readUInt16BE(frame + 5) !== 630 || jpeg.readUInt16BE(frame + 7) !== 1200 ||
-          jpeg.readUInt16BE(jpeg.length - 2) !== 0xffd9) errors.add(image + ' invalid preview card');
-    }
-    for (const [key, file] of [['url', p.path], ['image', image]])
-      if (!html.includes(`property="og:${key}" content="${new URL(file, base).href}"`))
-        errors.add(p.path + ' incorrect og:' + key);
     for (const old of p.previousPaths) {
       if (files.has(old) && !read(old).includes('href="' + path.posix.relative(path.posix.dirname(old), p.path) + '"'))
         errors.add(old + ' must link to ' + p.path);
@@ -156,18 +172,37 @@ function verifySite(root, registry, catalog, report, base) {
 
   const urls = new Set();
   requireFile('index.html', 'site');
+  requireFile('impressum.html', 'site');
+  if (requireFile('robots.txt', 'site') && read('robots.txt') !== robotsText(base))
+    errors.add('robots.txt must allow crawling and point to ' + publicUrl('sitemap.xml', base));
   for (const file of files) {
     if (file.endsWith('.css')) links(file, read(file).matchAll(/url\(['"]?([^)'"]+)['"]?\)/g));
     if (!file.endsWith('.html')) continue;
     const html = read(file);
-    const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
+    const canonical = escapeHTML(publicUrl(file, base));
     const state = expected.get(file);
-    const active = !state || ['current', 'upcoming', 'ongoing'].includes(state);
+    const active = file !== 'impressum.html' && (!state || ['current', 'upcoming', 'ongoing'].includes(state));
     if (active) urls.add(canonical);
     if (html.includes('@@') || html.match(/<h1>/g)?.length !== 1 || !html.trimEnd().endsWith('</html>'))
       errors.add(file + ' incomplete HTML');
-    if (html.match(/rel="canonical"/g)?.length !== 1 || !html.includes('rel="canonical" href="' + canonical + '"'))
+    const canonicalTag = `<link rel="canonical" href="${canonical}">`;
+    if (html.match(/rel="canonical"/g)?.length !== 1 || !html.includes(canonicalTag))
       errors.add(file + ' incorrect canonical URL');
+    const hasTrail = (state && state !== 'moved') || report.guides[file];
+    const schema = file === 'index.html' ? 'WebSite' : hasTrail ? 'BreadcrumbList' : null;
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    try {
+      if (blocks.length !== (schema ? 1 : 0) || (schema && JSON.parse(blocks[0][1])['@type'] !== schema))
+        errors.add(file + ' unexpected structured data');
+    } catch {
+      errors.add(file + ' invalid JSON-LD');
+    }
+    const image = images.get(file) || topicCards[file.split('/')[0]]?.file;
+    if (image) verifyCard(file, html, image);
+    const social = html.match(/<meta\b[^>]*\bproperty=["']og:url["'][^>]*>/gi) || [];
+    if ((social.length || image) &&
+        (social.length !== 1 || !social[0].includes(`content="${canonical}"`)))
+      errors.add(file + ' incorrect og:url');
     if (file.startsWith('ereignisse/') && (!state || !html.includes('<body data-state="' + state + '">')))
       errors.add(file + ' unexpected event state');
     if (html.includes('content="noindex"') === active) errors.add(file + ' incorrect robots directive');
@@ -179,7 +214,7 @@ function verifySite(root, registry, catalog, report, base) {
         if (!html.includes(`data-state="${item.state}" data-entry="${item.id}" href="${prefix}${item.path}"`))
           errors.add(file + ' incorrect entry for ' + item.path);
     }
-    links(file, html.matchAll(/(?:src|href)="([^"]+)"/g));
+    links(file, html.replace(canonicalTag, '').matchAll(/(?:src|href)="([^"]+)"/g));
   }
   const sitemap = read('sitemap.xml');
   if (!sitemap.trimEnd().endsWith('</urlset>')) errors.add('sitemap.xml incomplete');

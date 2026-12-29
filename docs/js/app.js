@@ -8,34 +8,60 @@
   const { root, place, body } = document.body.dataset;
   const query = new URLSearchParams(location.search);
   const targets = ['Stars', ...Ephemeris.bodies];
-  const sharedEvent = EventLinks.read(new URL(location.href));
+  const issPage = document.body.dataset.calendar === 'iss';
+  const sharedEvent = EventLinks.read(new URL(location.href), issPage);
   // Opening a second pass in the same tab can be a fragment-only navigation.
   window.addEventListener('hashchange', () => {
     if (/^#(iss|satellit|zug)\?/.test(location.hash)) location.reload();
   });
   const wanted = sharedEvent?.ort || query.get('ort') || place || P.read('city', 'hamburg');
-  const requested = query.get('ziel') || body;
-  const city = (id, list) => Sternenparks.resolve(id, list);
+  // Keep the published guide when the result is that city. Its public
+  // location key still travels with the link, since its centre can differ.
+  function guideId(p) {
+    if (!p.geo) return P.id(p);
+    const city = PlaceSearch.guides().find((c) => c.title === p.title && P.distance(c, p) < 10);
+    return city ? P.id(city) : p.id;
+  }
+  function placePath(id, params, hash) {
+    const selected = PlaceSearch.known(id);
+    const file = root + 'orte/' + (selected ? guideId(selected) : id) + '.html';
+    const published = [...document.querySelectorAll('footer a')].some((a) => a.getAttribute('href') === file);
+    if (published && !PlaceSearch.isId(id)) params.delete('ort');
+    else params.set('ort', id);
+    return (published ? file : root + 'index.html') + (params.size ? '?' + params : '') + hash;
+  }
+  if (place && wanted !== place && !PlaceSearch.isId(wanted)) {
+    location.replace(placePath(wanted, query, location.hash));
+    return;
+  }
+  const requested = query.get('ziel') || (issPage ? 'iss' : body);
   const m = {
     root,
     targets,
     list: Catalog,
+    objectPage: !place && body ? targets.find((b) => V.slug(b) === body) : null,
+    issPage,
     sharedEvent,
-    body: targets.find((b) => V.slug(b) === requested) || 'Jupiter',
+    body: requested === 'iss' ? 'ISS' : targets.find((b) => V.slug(b) === requested) || 'Jupiter',
+    onISS,
     fav: P.read('favorites', []),
     page: 0,
     night: 0,
-    live: false,
   };
 
   let controller,
     revision = 0,
     automatic = true,
-    requestedTime = sharedEvent ? Math.floor(sharedEvent.at / H) * H : Number(query.get('zeit')),
+    // The ISS link identifies an orbit. Its midpoint can be in a different
+    // hour from the visible part, which is selected once the pass resolves.
+    requestedTime = sharedEvent
+      ? sharedEvent.type === 'iss' ? 0 : Math.floor(sharedEvent.at / H) * H
+      : Number(query.get('zeit')),
     initial = true;
   const lookup = (t, b = m.body) => {
-    const sky = m.e.sample(b, t + H / 2);
+    const sky = m.e.sample(b === 'ISS' ? 'Stars' : b, t + H / 2);
     const weather = m.status === 'fresh' ? W.slot(m.forecast, t) : {};
+    if (b === 'ISS') return { t, ...sky, ...weather };
     const rating = Ranking.evaluate(b, sky, weather, m.status);
     if (rating.g != null && Observation.check({ target: b }, sky, m.site, m.reserve).status === 'hidden')
       return { t, ...sky, ...weather, reason: 'obstacle' };
@@ -43,22 +69,32 @@
   };
   function plan(n, b = m.body) {
     const slots = n.hours.map((t) => lookup(t, b));
+    if (b === 'ISS') return ISS.night(slots, m.iss?.rows || []);
     const choice = Ranking.choose(slots, m.now);
     const { start: startTime, end: endTime, ...rest } = choice;
     return { slots, startTime, endTime, ...rest };
   }
   function update() {
     m.now = Date.now();
+    if (m.archive && !W.fresh(m.archive, m.now)) m.archive = null;
     const f = m.forecast;
-    m.distance = P.distance(m.place, f || m.station);
+    m.distance = f?.sources?.[0].distance ?? P.distance(m.place, f || m.station);
     m.status =
-      m.distance > W.config.radiusKm ? 'far' : f ? (W.fresh(f, m.now) ? 'fresh' : 'stale') : m.load;
+      m.distance > W.config.radiusKm ? (m.load === 'loading' ? 'loading' : 'far')
+        : f ? (W.fresh(f, m.now) ? 'fresh' : 'stale') : m.load;
     ObservationMap.sync();
+    planNights();
+    EventCalendar.update(m);
+  }
+  function planNights() {
     const prev = T.noon(m.now, m.zone, -1),
       today = T.noon(m.now, m.zone);
     const nextFull = Math.ceil(m.now / H) * H;
     // Near dawn the old night can be dark now but have no complete dark hour left.
-    const first = nextFull < today && m.e.position('Sun', nextFull + H / 2).geometric <= -6 ? prev : today;
+    const passes = m.body === 'ISS' ? m.iss?.rows : null;
+    const dawnPass = passes?.some((r) => r.peak.start < today);
+    const darkHour = nextFull < today && m.e.position('Sun', nextFull + H / 2).geometric <= -6;
+    const first = dawnPass || darkHour ? prev : today;
     if (initial && !requested) {
       // Prefer a bright planet, then the Moon or a general dark-sky hour.
       const tonight = T.night(first, m.zone);
@@ -72,9 +108,10 @@
       initial && requestedTime >= first && requestedTime < first + 12 * 24 * H ? requestedTime : 0;
     const last = Math.max(
       T.noon(first, m.zone, 6),
+      ...(passes || []).map((r) => r.peak.end),
       shared,
       automatic ? 0 : m.t || 0,
-      m.status === 'fresh' ? f.end - 1 : 0,
+      m.status === 'fresh' ? m.forecast.end - 1 : 0,
     );
     m.nights = [];
     for (let start = first; start <= last && m.nights.length < 14; start = T.noon(start, m.zone, 1)) {
@@ -85,11 +122,15 @@
       0,
       m.nights.findIndex((n) => n.start === old),
     );
-    if (initial && requestedTime) {
-      const i = m.nights.findIndex((n) => n.hours.includes(requestedTime));
+    if (automatic && passes?.length)
+      m.night = Math.max(0, m.nights.findIndex((n) => n.firstPass));
+    // A station change can move a pinned hour to a different local night.
+    const pinned = initial ? requestedTime : !old && !automatic ? m.t : null;
+    if (pinned) {
+      const i = m.nights.findIndex((n) => n.hours.includes(pinned));
       if (i >= 0) {
         m.night = i;
-        m.t = requestedTime;
+        m.t = pinned;
         automatic = false;
       }
     }
@@ -100,7 +141,13 @@
     m.night = index;
     m.page = Math.floor(index / 7);
     const n = (m.n = m.nights[index]);
-    const suggested = n.peak || n.geometry || n.example;
+    let suggested = n.firstPass || n.peak || n.geometry || n.example;
+    if (m.objectPage === 'Jupiter' && m.body === m.objectPage) {
+      // Only Jupiter asks about this evening. Other pages can recommend
+      // the morning just as readily, especially for Mercury and Venus.
+      m.evening = Ranking.choose(n.slots.filter((s) => T.parts(s.t, m.zone).h >= 12), m.now);
+      suggested = m.evening.peak || n.peak || m.evening.geometry || n.geometry || m.evening.example || n.example;
+    }
     m.t = n.hours.includes(t) ? t : (suggested?.t ?? n.hours.find((h) => h >= m.now) ?? n.hours.at(-1));
     m.plans = Object.fromEntries(m.targets.map((b) => [b, b === m.body ? n : plan(n, b)]));
     m.alternative =
@@ -110,7 +157,7 @@
       m.targets.find((b) => b !== m.body && m.plans[b].peak) ||
       (!n.geometry && m.targets.find((b) => b !== m.body && m.plans[b].geometry));
     m.tracks = [...new Set(['Moon', m.body])]
-      .filter((b) => b !== 'Stars')
+      .filter((b) => b !== 'Stars' && b !== 'ISS')
       .map((b) => ({
         color: b === 'Moon' ? '#dce5ff99' : '#ffd084',
         path: Array.from({ length: n.hours.length * 2 + 1 }, (_, i) =>
@@ -119,21 +166,31 @@
       }));
     const restoreFocus = $('strip').contains(document.activeElement);
     V.overview(m);
-    EventCalendar.update(m);
     sync(true);
     if (restoreFocus) $('strip').querySelector('[aria-current]')?.focus({ preventScroll: true });
   }
   function sync(scroll) {
     m.slot = m.n.slots.find((s) => s.t === m.t);
-    m.mid = m.t + H / 2;
+    m.mid = m.slot.pass?.peak.at ?? m.t + H / 2;
     ObservationMap.follow();
     V.hour(m, scroll);
     V.chart(m);
   }
-  function chooseBody(b) {
+  // The event calendar owns the orbit, shared link and visibility filters.
+  // Receiving new data must not steal focus back after a switch to a planet.
+  function onISS(state) {
+    const entering = state && !m.iss;
+    m.iss = state;
+    if (entering && m.body !== 'ISS') setBody('ISS');
+    if (m.body !== 'ISS') return;
+    if (!state) setBody(m.beforeISS || m.objectPage || 'Jupiter');
+    planNights();
+  }
+  function setBody(b) {
+    if (b === 'ISS' && m.body !== 'ISS') m.beforeISS = m.body;
+    if (b === 'ISS') m.iss ??= { rows: [] };
+    if (!m.objectPage || b === 'ISS' || m.body === 'ISS') automatic = true;
     m.body = b;
-    automatic = true;
-    update();
   }
   function move(t) {
     const i = m.nights.findIndex((n) => n.hours.includes(t));
@@ -145,24 +202,67 @@
       sync(true);
     }
   }
-  function setup(p, manual, waitForIndex = false) {
-    const station = p.park ? Sternenparks.stationFor(p, m.list) : p;
+  function choosePlace(id) {
+    const selected = m.search?.find(id);
+    if (!selected) return;
+    const calendar = !$('eventLocation').hidden;
+    const openGuide = !m.search.input.value.trim() &&
+      (selected.park || PlaceSearch.guides().includes(selected) || (selected.geo && guideId(selected) !== id));
+    close();
+    if (!place && !openGuide) return setup(selected);
+    if (place === id && !m.manual && P.id(m.place) === id) return;
+    P.save('city', id);
+    PlaceSearch.remember(selected);
+    const params = new URLSearchParams(location.search);
+    params.set('ziel', V.slug(m.body));
+    if (!params.has('eintrag')) {
+      if (automatic) params.delete('zeit');
+      else params.set('zeit', m.t);
+    }
+    // A satellite fragment belongs to its original station.
+    const hash = sharedEvent?.ort || calendar ? '#special' : location.hash;
+    location.assign(placePath(id, params, hash));
+  }
+  function setup(p, manual, waitForPlace = false) {
+    const station = Sternenparks.stationFor(p, m.list);
     m.station = station;
     $('importError').textContent = '';
     $('weatherImport').open = false;
     m.place = manual || p;
     m.zone = m.place.timezone;
     m.e = Ephemeris.create(m.place);
+    if (m.iss || m.body === 'ISS') m.iss = { rows: [] };
     m.nights = null;
     m.night = 0;
     m.manual = !!manual;
-    automatic = true;
-    m.forecast = W.cached(station);
+    // A point adopted on the map can differ from the city or park in the document.
+    if (place && !waitForPlace && (manual || guideId(p) !== place)) {
+      document.title = document.querySelector('h1').textContent = 'Sternenwetter';
+      $('guide').hidden = true;
+      $('nightIntro')?.remove();
+      $('nightLinks')?.remove();
+    }
+    if (!m.objectPage) automatic = true;
+    m.forecast = !waitForPlace && P.distance(m.place, station) <= W.config.radiusKm ? W.cached(station) : null;
     m.weatherSource = 'cache';
     m.load = 'loading';
-    if (!manual && !initial) P.save('city', P.id(p));
+    if (!manual && !initial) {
+      P.save('city', P.id(p));
+      PlaceSearch.remember(p);
+    }
     update();
-    if (!waitForIndex) refresh();
+    if (!waitForPlace) refresh();
+  }
+  function applyStation(f) {
+    if (!f || m.place.park) return;
+    // The local time of a private location follows its nearest forecast
+    // point. Never replace the observing position or a user-supplied height.
+    if (m.manual && !f.sources) return;
+    const elevation = m.manual ? m.place.elevation : f.elevation;
+    if (m.zone === f.timezone && m.place.elevation === elevation) return;
+    m.place = { ...m.place, timezone: f.timezone, elevation };
+    m.zone = f.timezone;
+    m.e = Ephemeris.create(m.place);
   }
   async function refresh() {
     controller?.abort();
@@ -171,26 +271,23 @@
     const current = controller;
     const timer = setTimeout(() => current.abort(), 12000);
     try {
-      const response = await W.station(m.station, controller.signal);
+      const response = await W.forecastFor(m.place, m.station, m.list, current.signal, m.archive);
       if (token !== revision) return;
-      const local = W.fresh(response, Date.now())
+      const local = W.fresh(response, Date.now()) || P.distance(m.place, m.station) > W.config.radiusKm
         ? null
         : await W.snapshot(m.station, root, current.signal);
       if (token !== revision) return;
       const f = W.newest(Date.now(), response, m.forecast, local) ?? response;
       m.forecast = f;
-      if (f === response) m.weatherSource = 'direct';
+      if (f === response) m.weatherSource = m.archive && f?.source === 'points' ? 'import' : 'direct';
       else if (f === local) m.weatherSource = 'snapshot';
       m.load = 'loaded';
-      if (!m.manual && !m.place.park && (m.zone !== f.timezone || m.place.elevation !== f.elevation)) {
-        m.place = { ...m.place, timezone: f.timezone, elevation: f.elevation };
-        m.zone = f.timezone;
-        m.e = Ephemeris.create(m.place);
-      }
+      applyStation(f);
     } catch (e) {
       if (token !== revision) return;
       clearTimeout(timer);
-      const local = await W.snapshot(m.station, root, AbortSignal.timeout(6000));
+      const local = P.distance(m.place, m.station) <= W.config.radiusKm
+        ? await W.snapshot(m.station, root, AbortSignal.timeout(6000)) : null;
       if (token !== revision) return;
       m.forecast = W.newest(Date.now(), m.forecast, local);
       if (local && m.forecast === local) m.weatherSource = 'snapshot';
@@ -200,27 +297,20 @@
     }
     update();
   }
-  async function loadIndex(waitForIndex = false) {
+  async function loadPlace() {
     const token = revision;
-    try {
-      const list = await W.index(AbortSignal.timeout(12000));
-      m.list = list;
-      m.live = true;
-      const p = city(wanted, list);
-      if (waitForIndex && token === revision) {
-        if (p) {
-          initial = true;
-          setup(p);
-        } else refresh();
-      } else if (m.manual || m.place.park) {
-        const nearest = P.nearest(m.place, list);
-        if (nearest.url !== m.station.url)
-          setup(m.place.park ? m.place : nearest, m.manual ? m.place : null);
-      }
-      if ($('search')) V.results(m);
-    } catch {
-      m.live = false;
-      if (waitForIndex && token === revision) refresh();
+    const p = await PlaceSearch.resolve(wanted).catch(() => null);
+    if (token !== revision) return;
+    initial = true;
+    if (p) setup(p);
+    else {
+      const fallback = PlaceSearch.known(place || 'hamburg');
+      setup(fallback);
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      notice.textContent = `Der verlinkte Ort ist nicht verfügbar. Angezeigt wird ${fallback.title}.`;
+      $('location').closest('header').after(notice);
+      $('location').addEventListener('click', () => notice.remove(), { once: true });
     }
   }
   function custom(lat, lon, height = 0) {
@@ -233,22 +323,70 @@
   }
   function close() {
     if ($('dialog').open) $('dialog').close();
+    else if (!panel.hidden) {
+      town.blur();
+      V.closeLocation(m);
+    }
     else if (!$('eventLocation').hidden) {
-      V.closeEventLocation();
+      V.closeLocation(m);
       $('changeEventTown').focus({ preventScroll: true });
     }
   }
+  const town = $('town'), panel = $('townPanel');
+  function sizeDropdown() {
+    if (panel.hidden || !window.visualViewport) return;
+    // On touch devices the on-screen keyboard can cover part of the layout viewport.
+    const viewport = window.visualViewport;
+    const space = viewport.height + viewport.offsetTop - panel.getBoundingClientRect().top;
+    panel.style.setProperty('--available', Math.max(100, space - 10) + 'px');
+    panel.classList.toggle('compact', space < 465);
+  }
+  function openDropdown() {
+    if (!panel.hidden) return;
+    V.location(m);
+    sizeDropdown();
+  }
+  function dismissDropdown() {
+    town.focus({ preventScroll: true });
+    V.closeLocation(m);
+    town.setSelectionRange(0, 0);
+  }
+  function outsideDropdown(event) {
+    if (!panel.hidden && !$('location').contains(event.target)) V.closeLocation(m);
+  }
+  town.addEventListener('focus', openDropdown);
+  town.addEventListener('click', openDropdown);
+  town.addEventListener('beforeinput', openDropdown);
+  // Escape returns focus to the field. Typing there starts a new search.
+  town.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key.length === 1 || ['ArrowDown', 'ArrowUp', 'Backspace', 'Delete', 'Enter'].includes(event.key))
+      openDropdown();
+  }, true);
+  document.addEventListener('pointerdown', outsideDropdown);
+  document.addEventListener('focusin', outsideDropdown);
+  window.visualViewport?.addEventListener('resize', sizeDropdown);
   function share() {
+    if (m.slot.pass) return EventCalendar.shareRow(m.slot.pass.row);
     // Never expose a local filesystem path in a copied link.
     const base =
       location.protocol === 'file:' ? document.querySelector('link[rel=canonical]').href : location.href;
-    const url = new URL(root + 'index.html', base);
-    url.searchParams.set('ort', P.id(m.place.park ? m.place : m.station));
-    url.searchParams.set('ziel', V.slug(m.body));
+    const id = P.id(P.publicPlace(m)), target = V.slug(m.body);
+    // Keep a matching topic's preview. Build a fresh link so unrelated search
+    // parameters and private map positions never follow the shared hour.
+    const file = place && !m.manual && place === guideId(m.place) ? 'orte/' + place + '.html'
+      : !place && body && body === target ? 'objekte/' + body + '.html' : 'index.html';
+    const url = new URL(root + file, base);
+    url.searchParams.set('ort', id);
+    url.searchParams.set('ziel', target);
     url.searchParams.set('zeit', m.t);
-    V.share(url.href, m.manual);
+    V.share(url.href, m.manual ? m.station : null);
   }
   function calendar(reminderMinutes = 15) {
+    if (m.body === 'ISS') {
+      if (m.slot.pass) EventCalendar.exportRow(m.slot.pass.row);
+      return;
+    }
     const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.000/g, '');
     const chosen = m.t === m.n.peak?.t;
     const start = chosen ? m.n.startTime : m.t;
@@ -258,7 +396,7 @@
       .replace(/[\r\n]/g, ' ')
       .replace(/([,;\\])/g, '\\$1');
     const minutes = Number.isFinite(reminderMinutes) && reminderMinutes > 0 ? Math.round(reminderMinutes) : 0;
-    const near = !m.manual || m.distance <= W.config.radiusKm;
+    const near = !m.manual || P.distance(m.place, m.station) <= W.config.radiusKm;
     const safePlace = !m.manual ? m.place.title : near ? m.station.title : V.manual;
     const safeTitle = V.event({ ...m, place: { ...m.place, title: safePlace } });
     const onDownload = () => {
@@ -267,7 +405,7 @@
         'VERSION:2.0',
         'PRODID:-//Sternenwetter//DE',
         'BEGIN:VEVENT',
-        'UID:' + m.t + '-' + V.slug(m.body) + '-' + P.id(m.station) + '@sternenwetter',
+        'UID:' + m.t + '-' + V.slug(m.body) + '-' + P.id(P.publicPlace(m)) + '@sternenwetter',
         'DTSTAMP:' + iso(Date.now()),
         'DTSTART:' + iso(start),
         'DTEND:' + iso(end),
@@ -316,7 +454,7 @@
           start,
           end,
           details: safeTitle,
-          location: m.place.park ? m.place.title : near ? m.station.title : '',
+          location: near ? safePlace : '',
         },
       ],
       zone: m.zone,
@@ -345,7 +483,8 @@
     const d = el.dataset;
     if (d.body) {
       const jump = el.closest('#cards');
-      chooseBody(d.body);
+      setBody(d.body);
+      update();
       if (jump) $('targets').scrollIntoView({ block: 'start' });
     }
     if (d.time) {
@@ -353,14 +492,13 @@
       close();
     }
     if (d.step) move(m.t + Number(d.step) * H);
-    if (d.place) {
-      close();
-      setup(city(d.place, m.list));
-    }
+    if (d.place) choosePlace(d.place);
     if (d.fav) {
+      const selected = m.search.find(d.fav);
       m.fav = m.fav.includes(d.fav) ? m.fav.filter((x) => x !== d.fav) : [...m.fav, d.fav];
       P.save('favorites', m.fav);
-      V.results(m);
+      PlaceSearch.remember(selected);
+      m.search.update();
     }
     if (d.anchor) {
       close();
@@ -381,13 +519,14 @@
         if ($('eventLocation').hidden) V.location(m, true);
         else close();
         break;
-      case 'location':
-        V.location(m);
+      case 'closeLocation':
+        if (e.detail) close();
+        else dismissDropdown();
         break;
       case 'onlyParks': {
         const next = el.getAttribute('aria-pressed') !== 'true';
         el.setAttribute('aria-pressed', String(next));
-        V.results(m);
+        m.search.update();
         break;
       }
       case 'geo': {
@@ -402,11 +541,11 @@
             if (
               token === revision &&
               $('geo') === el &&
-              ($('dialog').open || $('eventLocation').contains(el))
+              (panel.contains(el) || $('eventLocation').contains(el))
             )
               custom(coords.latitude, coords.longitude, coords.altitude ?? 0);
           },
-          fail,
+          () => { if ($('geo') === el) fail(); },
           { timeout: 10000 },
         );
         break;
@@ -436,10 +575,10 @@
         V.table(m);
         break;
       case 'retry':
+        m.archive = null;
         m.load = 'loading';
         update();
         refresh();
-        if (!m.live) loadIndex();
         break;
       case 'night': {
         const red = document.body.classList.toggle('red');
@@ -450,23 +589,26 @@
     }
   });
   $('weatherFile').addEventListener('change', async (ev) => {
-    const file = ev.target.files[0],
+    const files = [...ev.target.files],
       token = revision;
-    if (!file) return;
+    if (!files.length) return;
     try {
-      const data = JSON.parse(await file.text());
+      const points = files.length > 1 || files[0].name === 'points.bin';
+      const data = points ? await W.importPoints(m.place, files) : JSON.parse(await files[0].text());
       if (token !== revision) return;
-      const f = W.importStation(m.station, data);
+      const f = points ? data.forecast : W.importStation(m.station, data);
       controller?.abort();
       revision++;
+      m.archive = points ? data.archive : null;
       m.forecast = f;
+      applyStation(f);
       m.weatherSource = 'import';
       m.load = 'offline';
       $('importError').textContent = '';
       $('weatherImport').open = false;
       update();
     } catch {
-      V.importError();
+      if (token === revision) V.importError();
     } finally {
       ev.target.value = '';
     }
@@ -477,11 +619,17 @@
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'slider') move(m.n.hours[+e.target.value]);
-    if (e.target.id === 'search') V.results(m);
     if (e.target.id === 'motion')
       P.save('still', document.body.classList.toggle('still', e.target.checked));
   });
   document.addEventListener('keydown', (e) => {
+    if (e.target.closest('#location')) {
+      if (e.key === 'Escape' && !panel.hidden) {
+        e.preventDefault();
+        dismissDropdown();
+      }
+      return;
+    }
     if (e.key === 'Escape' && e.target.closest('#eventLocation')) close();
     if ($('dialog').open || e.target.closest('#special, #obsPanel, input, textarea, select')) return;
     if (e.key === 'Escape' && document.body.classList.contains('full')) expand();
@@ -541,7 +689,7 @@
   window.addEventListener('scroll', markSection, { passive: true });
   window.addEventListener('resize', markSection);
   ObservationMap.init(m, update, (p, at) => {
-    if (p.park) {
+    if (p.park || p.geo) {
       setup(p);
     } else {
       const station = P.nearest(p, m.list);
@@ -550,15 +698,15 @@
     }
     move(Math.floor(at / H) * H);
   });
-  const bundled = city(wanted, Catalog);
-  setup(bundled || city('hamburg', Catalog), null, !bundled);
-  const stationIndex = loadIndex(!bundled);
+  const bundled = PlaceSearch.known(wanted);
+  setup(bundled || PlaceSearch.known(place || 'hamburg'), null, !bundled);
+  const placeReady = bundled ? null : loadPlace();
   // Map links address one published occurrence. The free-text search remains independent.
   const occurrence = EventRuntime.byId(query.get('termin'));
   function openOccurrence() {
     const now = Date.now();
     const event = EventData.events.find((e) => EventRuntime.publication(e) === occurrence);
-    const row = event && (P.id(m.place) === wanted || P.id(m.station) === wanted) &&
+    const row = event && P.id(P.publicPlace(m)) === wanted &&
       EventCalendar.derive({ events: [event] }, m.place, m.e, now, { ...m, now })[0];
     if (row?.peak && EventRuntime.eligible(event, now, row.at)) {
       ObservationMap.open(row, null, false, false, $('eventResults'));
@@ -574,8 +722,12 @@
     }
   }
   if (occurrence && location.hash === '#obsPanel') {
-    if (bundled) openOccurrence();
-    else stationIndex.then(openOccurrence);
+    function openWhenReady() {
+      if (globalThis.EventData) openOccurrence();
+      else $('special').addEventListener('catalogready', openOccurrence, { once: true });
+    }
+    if (bundled) openWhenReady();
+    else placeReady.then(openWhenReady);
   }
   let phases;
   EventRuntime.watch((now) => {
@@ -588,7 +740,7 @@
     update();
     if (
       m.load !== 'loading' &&
-      Date.now() - (m.forecast?.retrieved || 0) > H &&
+      (m.status === 'stale' || Date.now() - (m.forecast?.retrieved || 0) > H) &&
       Date.now() - lastCheck > H
     ) {
       lastCheck = Date.now();

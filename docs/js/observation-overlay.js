@@ -34,6 +34,24 @@ globalThis.ObservationOverlay = (() => {
     }
     for (const b of layers) b.onclick = () => select(b.dataset.layer);
     select(initialMode);
+    // Keep the map bounded to twelve reports. Include the centre's actual
+    // neighbours first, then prioritise points serving the most grid cells.
+    function areaPoints(data, list) {
+      const nearby = list.filter((p) =>
+        Places.distance(data.center, p) <= data.radius + Laufwetter.config.radiusKm);
+      const counts = new Map();
+      const stride = Math.max(1, Math.floor(data.cells.length / 300));
+      for (let i = 0; i < data.cells.length; i += stride) {
+        for (const { point, weight } of Laufwetter.nearest(data.cells[i].p, nearby))
+          counts.set(point, (counts.get(point) || 0) + weight);
+      }
+      const points = new Set(Laufwetter.nearest(data.center, nearby).map((s) => s.point));
+      for (const [p] of [...counts].sort((a, b) => b[1] - a[1])) {
+        if (points.size === 12) break;
+        points.add(p);
+      }
+      return [...points];
+    }
     async function forecasts(data, at, signal) {
       const t = Math.floor(at / H) * H,
         f = model.forecast,
@@ -44,15 +62,24 @@ globalThis.ObservationOverlay = (() => {
         (Laufwetter.fresh(f, model.now) && t + H > f.end)
       )
         return slots;
-      // Cap station traffic even in dense urban areas. No interpolation across
-      // unknown stations, missing values or forecast boundaries.
+      try {
+        const reports = await Laufwetter.pointForecasts(
+          (list) => areaPoints(data, list), AbortSignal.any([signal, AbortSignal.timeout(10000)]), model.archive,
+        );
+        if (reports.length)
+          return { size: reports.length, at: (p) => Laufwetter.spatialSlot(p, reports, t) };
+      } catch {
+        signal.throwIfAborted();
+      }
+      // Fall back to the existing regional layer. A blend at the observer
+      // cannot stand in for the named report of a different grid cell.
       const queue = data.stations.slice(0, 12);
       const worker = async () => {
         while (queue.length) {
           signal.throwIfAborted();
           const station = queue.shift();
           const forecast =
-            station.url === model.station.url && model.status !== 'far' ? f : await report(station);
+            station.url === model.station.url && !f?.sources && model.status !== 'far' ? f : await report(station);
           if (!Laufwetter.fresh(forecast, model.now) || t < forecast.start || t + H > forecast.end)
             continue;
           const slot = Laufwetter.slot(forecast, t);
@@ -82,7 +109,8 @@ globalThis.ObservationOverlay = (() => {
           ? 'Außerhalb der Vorhersage · Planung ohne Wetter'
           : 'Wetter noch offen · Nur Sicht und Gelände';
       const noSites = !heat.scores.some((item) => ObservationHeat.suitable(item.score));
-      const sources = 'Wetter von ' + weather.size + (weather.size === 1 ? ' Station' : ' Stationen');
+      const sources = (weather.at ? 'Wetter von ' : 'Regionale Ersatzprognose · ') +
+        weather.size + (weather.size === 1 ? ' Station' : ' Stationen');
       status(
         light
           ? 'Künstliche Himmelshelligkeit · Atlas 2025'

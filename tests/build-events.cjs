@@ -9,7 +9,7 @@ const { confirm } = require('../tools/event-paths.cjs');
 const registry = require('../events/published.json');
 const [eclipse, perseids, next, apophis] = registry.events;
 const guides = require('../tools/event-guides.cjs');
-const permanent = 18 + Object.keys(guides).length;
+const permanent = 19 + Object.keys(guides).length;
 const lastEnd = () => registry.events.map(last).sort().at(-1);
 const project = path.resolve(__dirname, '..');
 const base = 'https://example.org/sternenwetter/';

@@ -240,11 +240,17 @@ If a check fails after deployment, inspect the named URLs and the latest run of 
 
 ### Sharing event pages
 
-The [calendar](docs/js/event-calendar.js) links the headings of registered events to their dated documents. The build generates the [paths, titles and status inputs](docs/js/event-pages.js) from the current catalog ID for each occurrence. Entries without a page keep their existing controls. The main **Link teilen** button still shares the selected station, sky target and hour.
+The [calendar](docs/js/event-calendar.js) links the headings of registered events to their dated documents. The build generates the [paths, titles and status inputs](docs/js/event-pages.js) from the current catalog ID for each occurrence. Every individual result has a share icon, including rows without an exportable time and individual flights inside a group. The main **Link teilen** button still shares the selected station, sky target and hour.
 
-On a calendar entry or a [detail page](docs/ereignisse/2028/08/perseiden.html), **Teilen** uses the canonical web address, even from a downloaded site. **Mit Ort teilen** adds just the selected station key, for example `?ort=berlin`. The calendar preselects the current weather station, including for manual coordinates. The detail page accepts known station keys, highlights a matching comparison row and passes the station to the calendar. No coordinates, calendar filters, observation time or browser fragment are copied. Devices without native sharing get a copy dialog. If clipboard access fails, the link stays selected for manual copying.
+For a published occurrence in the calendar or on a [detail page](docs/ereignisse/2028/08/perseiden.html), **Teilen** uses the canonical web address, even from a downloaded site. **Mit Ort teilen** adds just the selected station key, for example `?ort=berlin`. The calendar preselects the current weather station, including for manual coordinates. The detail page accepts known station keys, highlights a matching comparison row and passes the station to the calendar. No coordinates, calendar filters, observation time or browser fragment are copied. Devices without native sharing get a copy dialog. If clipboard access fails, the link stays selected for manual copying.
 
-The HTML contains the dated title, description, canonical URL and Open Graph tags without JavaScript. The 1200 × 630 JPEG cards live next to their event pages. Their filenames depend on the Berlin date and the title. Routine offline builds and archive transitions reuse these files.
+For other results the [link rules](docs/js/event-links.js) distinguish a catalog occurrence from an observer-dependent passage. The [German overview](konzepte/Ereignislinks.md) describes the seven classes.
+
+- An object or calendar link includes `typ`, `eintrag` and `zeit` (the UTC reference time in Unix milliseconds). An opposition of Jupiter opens its object page. A close encounter opens the calendar for the pair. Both show just the identified occurrence, independently of the current ranking. A missing entry leaves an explicit notice. **Weitere Ereignisse** returns to the list.
+- A spaceflight link rechecks the published schedule by provider ID. Online observation and countdown feeds without a stable ID require an exact name and time. A recipient may need to enable an optional source for a live event. Credentials and remote webcast URLs stay out of the link.
+- A local passage shares the public station and selected observing constraints in the fragment. The [ISS page](docs/objekte/iss.html) resolves the rounded UTC midpoint of the local arc above 10° with fresh orbital elements, allowing at most three minutes of drift. A satellite uses its NORAD number and a time on the arc. A train uses the launch ID and local pass time. These links request a fresh calculation and never store a prediction in the build. No private coordinates or horizon profile are shared.
+
+The HTML for dated documents contains the dated title, description, canonical URL and Open Graph tags without JavaScript. The 1200 × 630 JPEG cards live next to their event pages. Their filenames depend on the Berlin date and the title. Routine offline builds and archive transitions reuse these files.
 
 After adding an occurrence, moving it, or changing the date or title, run the following in the Playwright and Chrome environment used for [browser checks](#verification). The [card renderer](tools/event-cards.cjs) uses a local [template](tools/event-card.html), logo and font. The normal build remains dependency-free.
 
@@ -294,10 +300,11 @@ The local calculation for 2P/Encke over Hamburg on 2027-01-17 at 17:00 UTC yield
 
 ## Verification
 
-Run the deterministic unit, fixture and static link checks with `node --test tests/core.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs tests/event-maintenance.cjs`. For browser checks, use an existing environment with Playwright and Google Chrome. Serve `docs/` with any static file preview, for example `python3 -m http.server 8473 --bind 127.0.0.1 --directory docs`. No development server is included in this project.
+Run the deterministic unit, fixture and static link checks with `node --test tests/core.cjs tests/ics-valarm.cjs tests/calendar-export.cjs tests/events.cjs tests/observation.cjs tests/satellites.cjs tests/pilot-windows.cjs tests/event-paths.cjs tests/event-status.cjs tests/build-events.cjs tests/event-runtime.cjs tests/event-links.cjs tests/event-maintenance.cjs`. For browser checks, use an existing environment with Playwright and Google Chrome. Serve `docs/` with any static file preview, for example `python3 -m http.server 8473 --bind 127.0.0.1 --directory docs`. No development server is included in this project.
 
 ```sh
 node tests/browser.cjs http://127.0.0.1:8473/
+node tests/share-results.cjs http://127.0.0.1:8473/
 node tests/event-pages.cjs
 node tests/mobile.cjs http://127.0.0.1:8473/
 BROWSER=firefox node tests/mobile.cjs http://127.0.0.1:8473/

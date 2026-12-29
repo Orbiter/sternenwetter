@@ -1286,6 +1286,9 @@ input:not([type='checkbox'], [type='range']),
   padding: clamp(14px, 1.6vw, 22px);
   scroll-margin-top: 12px;
 }
+.calendarHeading {
+  margin-bottom: 16px;
+}
 .calendarLayout {
   display: grid;
   grid-template-columns: clamp(316px, 33vw, 384px) minmax(0, 1fr);
@@ -1366,6 +1369,21 @@ input:not([type='checkbox'], [type='range']),
 #eventResults {
   padding: 15px 6px 0 0;
   scroll-margin-top: 12px;
+}
+/* The fragment and the target picker focus this entire column. Mark the
+   destination locally without changing focus rings on interactive children. */
+#eventResults:focus {
+  outline: none;
+}
+#eventResults:focus-visible:has(#sharedResult[hidden]) #eventTotal::after {
+  content: '';
+  display: inline-block;
+  margin-inline-start: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--gold);
 }
 #eventResults > .head {
   flex-wrap: wrap;
@@ -3004,6 +3022,9 @@ dialog td button {
   }
 }
 @media screen and (max-width: 760px) {
+  .calendarHeading {
+    margin-bottom: 4px;
+  }
   .calendarLayout {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
@@ -3033,6 +3054,7 @@ dialog td button {
   #eventRows {
     margin-top: 4px;
   }
+  .calendarHeading,
   #eventSidebar > .head {
     flex-wrap: wrap;
     row-gap: 0;

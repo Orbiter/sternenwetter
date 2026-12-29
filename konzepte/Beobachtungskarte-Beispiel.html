@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Beobachtungskarte ausprobieren · Sternenwetter</title>
+    <style>
+      @font-face {
+        font-family: DM;
+        src: url(../docs/vendor/dm-sans.woff2) format('woff2');
+        font-weight: 100 1000;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: dark;
+        --txt: #f3f5fc;
+        --soft: #b6c5dc;
+        --line: #2b3c55;
+        --gold: #ffcf86;
+        --mint: #94e6ce;
+        --base: #080f1c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(ellipse at 75% -40%, #1f3558, transparent 58%), var(--base);
+        color: var(--txt);
+        font:
+          16px/1.48 DM,
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        width: min(1120px, 93%);
+        margin: auto;
+        padding: 21px 0 52px;
+      }
+      header,
+      .brand,
+      .head,
+      .inline,
+      .option,
+      .sky,
+      .outcome {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header,
+      .head,
+      .option {
+        justify-content: space-between;
+      }
+      header,
+      .head,
+      .sky,
+      .inline {
+        flex-wrap: wrap;
+      }
+      header {
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .brand {
+        font-size: 20px;
+        letter-spacing: -0.7px;
+        font-weight: 710;
+        color: var(--txt);
+      }
+      svg.icon {
+        width: 24px;
+        height: 24px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.55;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .brand svg.icon {
+        width: 32px;
+        height: 32px;
+        color: var(--gold);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(34px, 4.2vw, 55px);
+        font-weight: 680;
+        line-height: 1.1;
+        letter-spacing: -0.05em;
+        margin: 28px 0 10px;
+      }
+      h2 {
+        font-size: 22px;
+        letter-spacing: -0.65px;
+      }
+      h3 {
+        font-size: 19px;
+        letter-spacing: -0.5px;
+      }
+      p,
+      small,
+      footer,
+      summary {
+        color: var(--soft);
+      }
+      small,
+      footer,
+      summary {
+        font-size: 14px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: none;
+        text-align: left;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 3px;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--gold);
+      }
+      aside {
+        background: #101d31;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 20px;
+      }
+      #map {
+        aspect-ratio: 100/58;
+        position: relative;
+        isolation: isolate;
+        border-radius: 12px;
+        margin: 12px 0 11px;
+        background: #1f3877;
+        overflow: hidden;
+      }
+      #map canvas,
+      #map svg {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #map button {
+        position: absolute;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0;
+        transform: translate(-50%, -50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #map button:after {
+        content: '';
+        width: 10px;
+        height: 10px;
+        border-radius: 100%;
+        border: 2px solid #fff;
+        background: #13233b;
+        box-shadow: 0 0 0 2px #091833;
+      }
+      #map button[aria-pressed='true']:after {
+        background: var(--gold);
+        width: 13px;
+        height: 13px;
+        box-shadow:
+          0 0 0 3px #14233b,
+          0 0 0 7px #ffe4a75e;
+      }
+      #map button[aria-pressed='true'] {
+        z-index: 2;
+      }
+      #map span {
+        position: absolute;
+        border-radius: 5px;
+        font-weight: 650;
+        font-size: clamp(12px, 1vw, 14px);
+        white-space: nowrap;
+        line-height: 1.6;
+        background: #0a1325df;
+        padding: 0 5px;
+      }
+      #map [aria-pressed='true'] span {
+        background: var(--gold);
+        color: var(--base);
+      }
+      #map .above span {
+        bottom: calc(50% + 15px);
+      }
+      #map .below span {
+        top: calc(50% + 15px);
+      }
+      #legend {
+        display: flex;
+        gap: 3px;
+      }
+      .band {
+        height: 8px;
+        flex: 1;
+        background: var(--c);
+        border-radius: 2px;
+        box-shadow: inset 0 0 0 1px #ffffff20;
+      }
+      .active {
+        outline: 2px solid white;
+        outline-offset: 1px;
+      }
+      .legend {
+        font-size: 13px;
+        color: var(--soft);
+        margin-top: 5px;
+      }
+      .place {
+        margin: 17px 0 6px;
+      }
+      #quality {
+        font-size: 15px;
+        font-weight: 650;
+        color: var(--gold);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(330px, 37%) minmax(0, 1fr);
+        grid-template-areas: 'places plot' 'places comparison';
+        grid-template-rows: auto 1fr;
+        gap: 24px 4.2%;
+        margin-top: 22px;
+        align-items: start;
+      }
+      aside {
+        grid-area: places;
+      }
+      #plot {
+        grid-area: plot;
+        min-width: 0;
+      }
+      #comparison {
+        grid-area: comparison;
+        min-width: 0;
+      }
+      #map button {
+        z-index: 1;
+      }
+      #azimuth,
+      #clock {
+        font-weight: 680;
+        color: var(--gold);
+      }
+      h1 {
+        font-size: clamp(35px, 4vw, 47px);
+        margin-top: 22px;
+      }
+      p {
+        font-size: 15px;
+      }
+      .targets,
+      #filterBar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      .targets button,
+      #filterBar button,
+      #action,
+      .step,
+      .jump {
+        padding: 9px 16px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        min-height: 44px;
+        background: #102039;
+        font-weight: 625;
+        color: var(--soft);
+      }
+      .targets button:hover,
+      #filterBar button:hover,
+      .step:hover,
+      .placeRow:hover {
+        border-color: var(--gold);
+      }
+      .targets button[aria-pressed='true'],
+      #action {
+        background: var(--gold);
+        color: #152136;
+      }
+      #filterBar button[aria-pressed='true'] {
+        background: #ffcf8614;
+        border-color: #deb77b;
+        color: var(--gold);
+      }
+      #filterBar button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        font-size: 15px;
+        padding: 8px 12px;
+      }
+      #filterBar {
+        margin: 9px 0;
+      }
+      #matches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        font-size: 15px;
+        align-items: center;
+        min-height: 42px;
+      }
+      #matches button {
+        color: var(--mint);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        padding: 8px 1px;
+        min-height: 44px;
+      }
+      #matches button:hover {
+        color: var(--gold);
+      }
+      hr {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 18px 0;
+      }
+      small {
+        display: block;
+        margin: 4px 0;
+      }
+      #guide {
+        margin: 12px 0;
+        background: linear-gradient(100deg, #152641, #101c30);
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        border-left: 3px solid var(--gold);
+      }
+      #action {
+        font-size: 14px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        text-align: center;
+      }
+      #action:hover {
+        background: #ffddaa;
+      }
+      #why {
+        font-weight: 670;
+        font-size: 17px;
+      }
+      #hint {
+        font-size: 14px;
+        margin-top: 2px;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        line-height: 1.26;
+      }
+      .facts b {
+        display: block;
+        font-size: 21px;
+        font-weight: 650;
+        letter-spacing: -0.7px;
+      }
+      .facts small {
+        color: var(--soft);
+        font-size: 13px;
+      }
+      [data-status='bad'] {
+        color: #ffb29c;
+      }
+      [data-status='ok'] {
+        color: var(--mint);
+      }
+      [data-status='warn'] {
+        color: var(--gold);
+      }
+      #chart {
+        display: block;
+        width: 100%;
+        height: 194px;
+        touch-action: pan-y;
+        cursor: pointer;
+      }
+      .legendLine {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px 16px;
+        color: var(--soft);
+        font-size: 13px;
+      }
+      .legendLine span:before {
+        content: '';
+        display: inline-block;
+        width: 14px;
+        height: 3px;
+        background: var(--gold);
+        vertical-align: middle;
+        border-radius: 4px;
+        margin-right: 6px;
+      }
+      .legendLine span:nth-child(2):before {
+        height: 9px;
+        background: #506687;
+      }
+      .legendLine span:last-child:before {
+        height: 9px;
+        background: #60c6ab;
+      }
+      .range {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 8px;
+      }
+      input {
+        accent-color: var(--gold);
+        width: 100%;
+        height: 40px;
+        cursor: pointer;
+        margin: 0;
+      }
+      .step {
+        font-size: 22px;
+        padding: 0;
+        text-align: center;
+        min-width: 44px;
+      }
+      .step:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      .placeRow {
+        display: grid;
+        width: 100%;
+        grid-template-columns: 1.2fr 1fr 1.1fr 1fr;
+        align-items: center;
+        gap: 5px;
+        color: var(--txt);
+        min-height: 53px;
+        padding: 7px 10px;
+        border: 1px solid transparent;
+        border-bottom-color: var(--line);
+        font-size: 14px;
+      }
+      .placeRow[aria-pressed='true'] {
+        border: 1px solid #534939;
+        border-radius: 9px;
+        background: #ffcf860d;
+      }
+      .placeRow[aria-pressed='true'] b {
+        color: var(--gold);
+      }
+      .placeRow small {
+        font-size: 12px;
+        margin: 0;
+      }
+      #places {
+        margin: 9px 0;
+      }
+      footer {
+        padding-top: 18px;
+        font-size: 14px;
+        max-width: 85ch;
+      }
+      summary {
+        color: var(--gold);
+        cursor: pointer;
+        padding: 12px 0;
+      }
+      .jump {
+        display: none;
+      }
+      @media (max-width: 980px) {
+        .placeRow {
+          grid-template-columns: 1fr 1fr;
+          gap: 2px 7px;
+        }
+        #guide {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        .facts b {
+          font-size: 18px;
+        }
+      }
+      @media (max-width: 820px) {
+        main {
+          max-width: 580px;
+          padding-top: 13px;
+        }
+        .layout {
+          grid-template-areas: 'plot' 'places' 'comparison';
+          grid-template-columns: 100%;
+          gap: 16px;
+          margin-top: 18px;
+        }
+        .targets {
+          gap: 5px;
+        }
+        .targets button {
+          padding: 8px 10px;
+          font-size: 14px;
+        }
+        aside {
+          padding: 14px;
+        }
+        .jump {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          margin-top: 8px;
+          width: 100%;
+          text-decoration: none;
+          font-size: 14px;
+        }
+        section,
+        aside {
+          scroll-margin: 10px;
+        }
+        #map span {
+          font-size: 12px;
+        }
+        h2 {
+          font-size: 20px;
+        }
+        .facts b {
+          font-size: 17px;
+        }
+        .facts small {
+          font-size: 12px;
+        }
+        .legendLine {
+          gap: 2px 8px;
+          font-size: 12px;
+        }
+        .placeRow {
+          padding: 9px 6px;
+        }
+        #action {
+          min-height: 42px;
+        }
+      }
+      @media (max-width: 375px) {
+        .facts {
+          grid-template-columns: 1fr 1fr;
+          gap: 6px;
+        }
+        #map span {
+          font-size: 11px;
+        }
+        .placeRow {
+          font-size: 13px;
+        }
+        .targets button {
+          font-size: 13px;
+          padding: 7px 9px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <symbol id="star" viewBox="0 0 24 24">
+          <path d="M12 2c-1 7-3 9-10 10 7 1 9 3 10 10 1-7 3-9 10-10-7-1-9-3-10-10Z" />
+          <path d="M19 2v4m-2-2h4" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <div class="brand">
+          <svg class="icon" aria-hidden="true"><use href="#star" /></svg>Sternenwetter
+        </div>
+        <span>6. Januar 2027 · MEZ · Interaktiver Entwurf</span>
+      </header>
+      <h1>Beobachtungskarte</h1>
+      <p>
+        Wähle ein Ziel, einen Ort und die Uhrzeit. Die Himmelspositionen sind berechnet. Orte, Horizont,
+        Licht und Wetter sind Beispiele.
+      </p>
+      <div class="targets" role="group" aria-label="Beobachtungsziel">
+        <button data-go="0">Jupiter</button><button data-go="1">Saturn</button
+        ><button data-go="2">M44 · Sternhaufen</button>
+      </div>
+      <div class="layout">
+        <aside id="location" aria-label="Orte und Facetten">
+          <div class="head">
+            <h2>Umgebung</h2>
+            <span id="azimuth"></span>
+          </div>
+          <div
+            id="map"
+            role="group"
+            aria-label="Fiktive Umgebung mit vier Beobachtungsorten. Norden ist oben."
+          >
+            <canvas width="600" height="348" aria-hidden="true"></canvas>
+            <svg aria-hidden="true" viewBox="0 0 600 348" fill="none" preserveAspectRatio="none">
+              <g stroke="#fffbdd" stroke-width="1.1" opacity=".34">
+                <path
+                  d="M0 64 87 85 134 77 176 95 221 98 258 115 308 110 390 144 415 156 433 177 474 195 536 191 562 198 600 193"
+                />
+                <path
+                  d="m307 0-13 47 15 63-26 34-7 90-29 26-40 7-28 25-74 7-105-7M276 234l34 4 25-16 32 19 39-2 68-44 20 33 8 40 56 33 20 47"
+                />
+                <path
+                  d="m461 348 13-27-10-29 10-36v-61l13-63 2-23 42-49L552 0M98 348l7-49-25-47-21-46 6-27 21-40 1-54L63 0M600 68l-36 17-28 48-10 31-52 31-67 4-39 42-26 63 13 44"
+                />
+              </g>
+              <path
+                d="M208-10C196 53 273 35 264 90S209 137 225 173s74 16 63 72 46 32 19 114"
+                stroke="#142a50"
+                stroke-width="6"
+                opacity=".62"
+              />
+              <path
+                d="M208-10C196 53 273 35 264 90S209 137 225 173s74 16 63 72 46 32 19 114"
+                stroke="#8bd8f6"
+                stroke-width="2.5"
+                opacity=".85"
+              />
+              <path d="M555 47 564 17l9 30-9-5Z" fill="#ffffff" stroke="#273354" stroke-width="2" />
+              <text
+                x="564"
+                y="71"
+                font-size="21"
+                font-family="sans-serif"
+                font-weight="700"
+                fill="#fff"
+                text-anchor="middle"
+                stroke="#24304b"
+                stroke-width="4"
+                paint-order="stroke"
+              >
+                N
+              </text>
+              <g id="arrow">
+                <path
+                  d="M0 -19 V -81 M-10 -69 L0 -82 L10 -69"
+                  stroke="#111a2b"
+                  stroke-width="11"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M0 -19 V -81 M-10 -69 L0 -82 L10 -69"
+                  stroke="#fff"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </g>
+              <path d="M16 309V316H110V309" stroke="#fff" stroke-width="2" />
+              <text x="64" y="338" fill="#fff" text-anchor="middle" font-size="19">5 km</text>
+            </svg>
+          </div>
+          <div id="legend" aria-hidden="true"></div>
+          <div class="head legend"><span>Sehr dunkel</span><span>Stark aufgehellt</span></div>
+          <div class="head place">
+            <h3 id="site"></h3>
+            <span id="quality"></span>
+          </div>
+          <small id="origin"></small>
+          <small
+            >Der Pfeil zeigt, in welche Richtung du schauen musst. Wähle einen Punkt für den
+            Vergleich.</small
+          >
+          <hr />
+          <h3>Objekte um <span id="when"></span> Uhr</h3>
+          <div id="filterBar" role="group" aria-label="Ziele filtern">
+            <button data-filter="all">Alle <b></b></button>
+            <button data-filter="open">Freie Sicht <b></b></button>
+            <button data-filter="dark">Dunklerer Ort hilft <b></b></button>
+          </div>
+          <div id="matches" aria-live="polite"></div>
+          <small id="filterHint"></small>
+          <a class="jump" href="#plot">Zum Zeitverlauf ↑</a>
+        </aside>
+        <section id="plot" aria-labelledby="selected">
+          <div class="head">
+            <h2 id="selected"></h2>
+            <b id="clock"></b>
+          </div>
+          <div id="guide">
+            <div aria-live="polite">
+              <div id="why"></div>
+              <p id="hint"></p>
+            </div>
+            <button id="action"></button>
+          </div>
+          <div class="facts">
+            <div><small>Objekthöhe</small><b id="angle"></b></div>
+            <div><small>Horizont</small><b id="ridge"></b></div>
+            <div><small>Abstand</small><b id="gap"></b></div>
+            <div><small>Wetter</small><b id="weather"></b></div>
+          </div>
+          <svg id="chart" role="img"></svg>
+          <div class="legendLine">
+            <span>Objekthöhe</span><span>Horizont</span><span>Freie Sicht bei klarem Himmel</span>
+          </div>
+          <div class="range">
+            <button class="step" id="back" aria-label="15 Minuten früher">−</button>
+            <input id="time" type="range" min="0" max="10" step="1" value="2" aria-label="Uhrzeit" />
+            <button class="step" id="next" aria-label="15 Minuten später">+</button>
+          </div>
+        </section>
+        <section id="comparison" aria-labelledby="compare">
+          <div class="head">
+            <h2 id="compare">Orte vergleichen</h2>
+            <small id="compareTime"></small>
+          </div>
+          <div id="places" role="group" aria-label="Plätze zur selben Zeit"></div>
+          <small
+            >Die Luftlinie und die Richtung zum Ort gelten ab dem gewählten Platz. Der Pfeil auf der Karte zeigt zum Himmelsobjekt.</small
+          >
+          <a class="jump" href="#plot">Zum Zeitverlauf ↑</a>
+        </section>
+      </div>
+      <footer>
+        <details>
+          <summary>Wie wird das Beispiel berechnet?</summary>
+          <p>
+            Die Software von Sternenwetter berechnet die Positionen von Jupiter, Saturn und dem Zentrum des
+            Sternhaufens M44 an vier Beispielorten. Die Lichtkarte zeigt die modellierte Helligkeit im
+            Zenit. Für M44 interessieren uns auch die schwächeren Sterne. Jupiter und Saturn gelten als
+            helle Ziele.
+          </p>
+          <p>
+            Für diesen Vergleich muss das Ziel mindestens 10° hoch und mindestens 2° über der örtlichen
+            Kante stehen. Der Schieber prüft 15-Minuten-Schritte. Die grünen Markierungen kennzeichnen
+            passende Prüfpunkte. Das Wetter ist simuliert. Die Karte sendet keine Standortdaten und lädt
+            keine externen Dienste.
+          </p>
+        </details>
+      </footer>
+    </main>
+    <script src="../docs/vendor/astronomy.js"></script>
+    <script src="../docs/js/time.js"></script>
+    <script src="../docs/js/ephemeris.js"></script>
+    <script>
+      'use strict';
+      const byId = (id) => document.getElementById(id);
+      const colors = ['#294684', '#327f92', '#d49054', '#ffe297'];
+      const quality = ['Sehr dunkel', 'Dunkel', 'Aufgehellt', 'Stark aufgehellt'];
+      const orientation = ['1–3', '4', '5–6', '7–9'];
+      const sites = [
+        ['Anhöhe', 0.16, 0.22, 'below'],
+        ['Feldweg', 0.48, 0.67, 'below'],
+        ['Stadtrand', 0.65, 0.415, 'above'],
+        ['Zentrum', 0.79, 0.56, 'below'],
+      ];
+      const model = (x, y) =>
+        0.012 +
+        5.6 / (1 + (Math.hypot(x - 0.79, (y - 0.56) * 0.58) / 0.11) ** 4) +
+        0.74 / (1 + (Math.hypot(x - 0.16, (y - 0.84) * 0.58) / 0.09) ** 4) +
+        1.2 / (1 + (Math.hypot(x - 0.92, (y - 0.0) * 0.58) / 0.072) ** 4);
+      const brightness = (x, y) => -2.5 * Math.log10((model(x, y) + 0.171168465) / 108000000);
+      const band = (m) => (m >= 21.69 ? 0 : m >= 20.49 ? 1 : m >= 18.94 ? 2 : 3);
+      let active = 2,
+        target = 0,
+        step = 2,
+        filter = 'all';
+      const canvas = document.querySelector('canvas'),
+        ctx = canvas.getContext('2d');
+      const pixels = ctx.createImageData(canvas.width, canvas.height);
+      const palette = colors.map((c) =>
+        c
+          .slice(1)
+          .match(/../g)
+          .map((h) => parseInt(h, 16)),
+      );
+      for (let y = 0; y < canvas.height; y++)
+        for (let x = 0; x < canvas.width; x++) {
+          const m = brightness(x / canvas.width, y / canvas.height);
+          const offset = 4 * (y * canvas.width + x);
+          const shade = 1 + 0.022 * Math.sin(x * 11 + y * 15) - 0.075 * (m - Math.floor(m));
+          palette[band(m)].forEach((value, i) => (pixels.data[offset + i] = value * shade));
+          pixels.data[offset + 3] = 255;
+        }
+      ctx.putImageData(pixels, 0, 0);
+      colors.forEach((c) => {
+        const el = document.createElement('span');
+        el.className = 'band';
+        el.style.setProperty('--c', c);
+        byId('legend').append(el);
+      });
+      const pins = sites.map(([name, x, y, side], i) => {
+        const btn = document.createElement('button'),
+          label = document.createElement('span');
+        btn.className = side;
+        label.textContent = name;
+        btn.append(label);
+        btn.style.left = x * 100 + '%';
+        btn.style.top = y * 100 + '%';
+        btn.onclick = () => {
+          active = i;
+          render();
+        };
+        byId('map').append(btn);
+        return btn;
+      });
+      const names = ['Jupiter', 'Saturn', 'M44'];
+      const heights = [310, 116, 40, 52];
+      const clocks = Array.from({ length: 11 }, (_, i) => Date.UTC(2027, 0, 6, 19, 30 + i * 15));
+      const timeAt = (i) => NightTime.label(clocks[i], 'Europe/Berlin');
+      const deg = (v) => v.toFixed(1).replace('.', ',') + '°';
+      const signed = (v) => (v > 0 ? '+' : '') + deg(v);
+      const siteData = sites.map(([name, x, y], i) => {
+        const place = {
+          lat: 52.52 + ((0.415 - y) * 0.58 * 32) / 111.2,
+          lon: 13.42 + ((x - 0.65) * 32) / (111.2 * Math.cos((52.52 * Math.PI) / 180)),
+          elevation: heights[i],
+        };
+        const m = brightness(x, y);
+        const engine = Ephemeris.create(place);
+        const observer = new Astronomy.Observer(place.lat, place.lon, place.elevation);
+        return {
+          name,
+          m,
+          group: band(m),
+          position(obj, t) {
+            if (obj !== 2) return engine.position(names[obj], t);
+            // Same M44 centre as SkyEvents.starAt (J2000).
+            const date = new Date(t);
+            const vector = Astronomy.VectorFromSphere(new Astronomy.Spherical(19.67, 8.67 * 15, 1), date);
+            const h = Astronomy.HorizonFromVector(
+              Astronomy.RotateVector(Astronomy.Rotation_EQJ_HOR(date, observer), vector),
+              'normal',
+            );
+            return { alt: h.lat, az: h.lon };
+          },
+        };
+      });
+      function sample(site, obj, i) {
+        const { alt, az } = siteData[site].position(obj, clocks[i]);
+        const roof = site === 2 && az >= 74 && az <= 108;
+        const horizon = [5, 2.5, roof ? 16 : 6, az < 180 ? 25 : 14][site];
+        const gap = alt - horizon,
+          open = gap >= 2 && alt >= 10;
+        const weather = site === 0 ? 'Regen' : i >= 8 ? 'Bewölkt' : 'Klar';
+        return {
+          alt,
+          az,
+          horizon,
+          gap,
+          open,
+          roof,
+          weather,
+          good: open && weather === 'Klar',
+          dark: obj === 2 && siteData[site].group >= 2,
+        };
+      }
+      const trails = siteData.map((_, s) => names.map((_, o) => clocks.map((_, i) => sample(s, o, i))));
+      const $ = byId;
+      function chart(series) {
+        const svg = $('chart'),
+          w = svg.clientWidth;
+        const x = (i) => 30 + ((w - 53) * i) / 10,
+          y = (h) => 145 - 2.85 * h;
+        const path = series.map((p, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(p.alt)).join(' ');
+        // The roof is a step at the place where the target crosses its edge.
+        let area = 'M' + x(0) + ' 145 L' + x(0) + ' ' + y(series[0].horizon);
+        for (let i = 1; i < series.length; i++)
+          area += ' H' + x(i - 0.5) + ' V' + y(series[i].horizon) + ' H' + x(i);
+        area += ' V145 Z';
+        let drawing = '';
+        const font = ' fill="#c0cde0" font-family="DM, sans-serif" font-size="12"';
+        for (let h = 0; h <= 40; h += 10)
+          drawing +=
+            '<path stroke="#2b405b" d="M29 ' +
+            y(h) +
+            ' H' +
+            (w - 18) +
+            '"/><text ' +
+            font +
+            ' x="22" text-anchor="end" y="' +
+            (y(h) + 4) +
+            '">' +
+            h +
+            '°</text>';
+        drawing +=
+          '<path d="' +
+          area +
+          '" fill="#506687" fill-opacity=".72" stroke="#7993b9" stroke-linejoin="round"/><path d="' +
+          path +
+          '" stroke="#ffcf86" stroke-width="2.5" stroke-linejoin="round" fill="none"/>';
+        for (const [i, p] of series.entries()) {
+          const a = x(i),
+            b = y(p.alt);
+          if (i === step)
+            drawing += '<path stroke="#ffdfaa" stroke-dasharray="4 3" d="M' + a + ' 8 V166"/>';
+          drawing +=
+            '<circle cx="' +
+            a +
+            '" cy="' +
+            b +
+            '" r="' +
+            (i === step ? 6 : 3) +
+            '" stroke="#ffcf86" fill="' +
+            (i === step ? '#ffcf86' : '#132139') +
+            '" stroke-width="2"/>';
+          drawing +=
+            '<rect x="' +
+            (a - 4) +
+            '" y="155" width="8" height="8" rx="2" fill="' +
+            (p.good ? '#75e0bd' : '#364862') +
+            '"/>';
+          if (i % 2 === 0)
+            drawing +=
+              '<text x="' + a + '" y="185" text-anchor="middle" ' + font + '>' + timeAt(i) + '</text>';
+        }
+        svg.innerHTML = drawing;
+        const slots = series.flatMap((p, i) => (p.good ? [timeAt(i)] : []));
+        svg.setAttribute(
+          'aria-label',
+          'Prüfzeitpunkte mit freier Sicht und klarem Himmel · ' + (slots.join(', ') || 'keine'),
+        );
+      }
+      // Fixed distances in the fictitious 32 km wide map, relative to the selected site.
+      function route(i) {
+        if (i === active) return 'Gewählt';
+        const east = 32 * (sites[i][1] - sites[active][1]);
+        const north = 32 * 0.58 * (sites[active][2] - sites[i][2]);
+        const angle = ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+        const bearing = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(angle / 45) % 8];
+        return Math.hypot(north, east).toFixed(1).replace('.', ',') + ' km ' + bearing;
+      }
+      function advice(p, series) {
+        const later = series.findIndex((q, i) => i > step && q.good);
+        const earlier = series.findLastIndex((q, i) => i < step && q.good);
+        const other = [1, 2, 3, 0].find(
+          (s) => s !== active && trails[s][target][step].good && (!p.dark || siteData[s].group < 2),
+        );
+        const reason =
+          p.weather === 'Regen'
+            ? 'Auf der Anhöhe regnet es.'
+            : p.weather === 'Bewölkt'
+              ? 'Wolken versperren den Blick.'
+              : p.gap <= 0
+                ? p.roof
+                  ? 'Das Dach verdeckt das Ziel.'
+                  : 'Das Ziel steht hinter der Horizontkante.'
+                : p.alt < 10
+                  ? 'Das Ziel steht unter 10° Höhe.'
+                  : p.gap < 2
+                    ? 'Der Abstand zur Kante ist knapp.'
+                    : p.dark
+                      ? 'Der Himmel ist aufgehellt.'
+                      : 'Der Blick ist frei.';
+        const title = !p.good
+          ? reason
+          : p.dark
+            ? 'Ein dunklerer Platz hilft.'
+            : 'Hier passt es um ' + timeAt(step) + ' Uhr.';
+        let text, action, run;
+        if (!p.good && later >= 0 && p.weather === 'Klar') {
+          text = 'Erster Prüfpunkt mit 2° Reserve und klarem Himmel um ' + timeAt(later) + ' Uhr.';
+          action = timeAt(later) + ' ansehen';
+          run = () => (step = later);
+        } else if ((!p.good || p.dark) && other != null) {
+          text =
+            p.dark && p.good
+              ? 'Bei weniger Streulicht erkennst du mehr schwache Sterne in M44.'
+              : 'Am Vergleichsort steht das Ziel zur selben Zeit frei bei klarem Himmel.';
+          action = sites[other][0] + ' vergleichen';
+          run = () => (active = other);
+        } else if (!p.good && earlier >= 0) {
+          text = 'Die letzte passende Zeit im Beispiel war ' + timeAt(earlier) + ' Uhr.';
+          action = timeAt(earlier) + ' ansehen';
+          run = () => (step = earlier);
+        } else if (!p.good) {
+          text =
+            'Im gezeigten Zeitraum gibt es hier keinen passenden Zeitpunkt. Prüfe einen anderen Platz.';
+        } else
+          text =
+            target === 2
+              ? 'Am dunklen Himmel sind auch schwächere Mitglieder des Sternhaufens besser zu erkennen.'
+              : 'Für diesen hellen Planeten bringt eine Fahrt ins Dunkle wenig.';
+        $('why').textContent = title;
+        $('hint').textContent = text;
+        $('action').hidden = !action;
+        $('action').textContent = action || '';
+        $('action').onclick = run
+          ? () => {
+              run();
+              render();
+            }
+          : null;
+      }
+      const targets = [...document.querySelectorAll('[data-go]')],
+        filters = [...document.querySelectorAll('[data-filter]')];
+      const rows = sites.map(([name], s) => {
+        const b = document.createElement('button');
+        b.className = 'placeRow';
+        b.onclick = () => {
+          active = s;
+          render();
+        };
+        $('places').append(b);
+        return b;
+      });
+      function render() {
+        const site = siteData[active],
+          series = trails[active][target],
+          p = series[step];
+        const time = timeAt(step),
+          name = names[target],
+          coord = sites[active];
+        $('arrow').setAttribute(
+          'transform',
+          'translate(' + coord[1] * 600 + ' ' + coord[2] * 348 + ') rotate(' + p.az + ')',
+        );
+        $('azimuth').textContent =
+          'Blick ' +
+          Math.round(p.az) +
+          '° ' +
+          ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.floor((p.az + 22.5) / 45) % 8];
+        $('site').textContent = site.name + ' · ' + heights[active] + ' m';
+        $('quality').textContent = quality[site.group];
+        $('origin').textContent =
+          'Modell · ' +
+          site.m.toFixed(1).replace('.', ',') +
+          ' mag/arcsec² · grob wie Bortle ' +
+          orientation[site.group];
+        $('selected').textContent =
+          name + ' ' + ['auf der Anhöhe', 'am Feldweg', 'am Stadtrand', 'im Zentrum'][active];
+        $('clock').textContent = $('compareTime').textContent = time + ' Uhr';
+        $('when').textContent = time;
+        $('angle').textContent = deg(p.alt);
+        $('ridge').textContent = deg(p.horizon);
+        $('gap').textContent = signed(p.gap);
+        $('weather').textContent = p.weather;
+        $('gap').dataset.status = p.gap <= 0 ? 'bad' : p.gap >= 2 ? 'ok' : 'warn';
+        $('weather').dataset.status = p.weather === 'Klar' ? 'ok' : 'bad';
+        $('time').value = step;
+        $('time').setAttribute('aria-valuetext', time + ' Uhr');
+        $('next').disabled = step === 10;
+        $('back').disabled = step === 0;
+        pins.forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)));
+        targets.forEach((b, i) => b.setAttribute('aria-pressed', String(i === target)));
+        Array.from($('legend').children).forEach((el, i) =>
+          el.classList.toggle('active', i === site.group),
+        );
+        const match = (f, o) => f === 'all' || trails[active][o][step][f];
+        filters.forEach((b) => {
+          const f = b.dataset.filter;
+          b.setAttribute('aria-pressed', String(f === filter));
+          b.querySelector('b').textContent = names.filter((_, i) => match(f, i)).length;
+        });
+        $('matches').replaceChildren(
+          ...names.flatMap((n, i) => {
+            if (!match(filter, i)) return [];
+            const b = document.createElement('button');
+            b.textContent = n;
+            b.onclick = () => {
+              target = i;
+              render();
+              $('selected').focus();
+            };
+            return [b];
+          }),
+        );
+        if (!$('matches').children.length) $('matches').textContent = 'Kein passendes Ziel.';
+        $('filterHint').textContent = !match(filter, target)
+          ? name + ' bleibt zum Vergleich geöffnet.'
+          : filter === 'dark'
+            ? 'Die Lichtwirkung ist unabhängig vom Wetter.'
+            : 'Freie Sicht bedeutet mindestens 10° Höhe und 2° Abstand zur Kante. Das Wetter wird separat geprüft.';
+        rows.forEach((b, i) => {
+          const q = trails[i][target][step];
+          const status = q.gap <= 0 ? 'Verdeckt' : q.alt < 10 ? 'Zu tief' : q.gap < 2 ? 'Knapp' : 'Frei';
+          b.setAttribute('aria-pressed', String(i === active));
+          b.innerHTML =
+            '<span><b>' +
+            siteData[i].name +
+            '</b><small>' +
+            heights[i] +
+            ' m · ' +
+            route(i) +
+            '</small></span><span>' +
+            quality[siteData[i].group] +
+            '<small>Himmel</small></span><span data-status="' +
+            (q.open ? 'ok' : 'bad') +
+            '">' +
+            status +
+            '<small>' +
+            signed(q.gap) +
+            ' Abstand</small></span><span>' +
+            q.weather +
+            '<small>Wetter</small></span>';
+        });
+        chart(series);
+        advice(p, series);
+      }
+      $('selected').tabIndex = -1;
+      targets.forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            target = i;
+            render();
+          }),
+      );
+      filters.forEach(
+        (b) =>
+          (b.onclick = () => {
+            filter = b.dataset.filter;
+            render();
+          }),
+      );
+      $('time').oninput = (e) => {
+        step = +e.target.value;
+        render();
+      };
+      $('next').onclick = () => {
+        step++;
+        render();
+      };
+      $('back').onclick = () => {
+        step--;
+        render();
+      };
+      $('chart').onclick = (e) => {
+        const r = $('chart').getBoundingClientRect();
+        step = Math.max(0, Math.min(10, Math.round(((e.clientX - r.left - 30) * 10) / (r.width - 53))));
+        render();
+      };
+      window.addEventListener('resize', () => chart(trails[active][target]));
+      render();
+    </script>
+  </body>
+</html>

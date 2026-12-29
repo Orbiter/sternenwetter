@@ -151,8 +151,8 @@ globalThis.ObservationFilters = (() => {
       }
     };
   }
-  function init(change) {
-    let selection = defaults();
+  function init(change, initial) {
+    let selection = initial ? structuredClone(initial) : defaults();
     const time = control('timeRange', 'time', 1440, 15, () => selection, draw, commit);
     const altitude = control('altRange', 'alt', 90, 1, () => selection, draw, commit);
     const ring = $('azSectors');
@@ -215,6 +215,8 @@ globalThis.ObservationFilters = (() => {
       draw();
       commit();
     };
+    $('clearObservation').hidden = !initial || (!hasTime(selection) && selection.alt.join() === '0,90' &&
+      !selection.directions.length);
     draw();
   }
   return { init, defaults, matches, sector, hasTime, cutoff };

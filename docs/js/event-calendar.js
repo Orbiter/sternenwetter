@@ -793,6 +793,113 @@ globalThis.EventCalendar = (() => {
   let orbit,
     orbitLoading = false,
     orbitCheck = 0;
+  let shared, sharedFlight, refreshFlight;
+  function leaveShared() {
+    if (!shared) return;
+    shared = sharedFlight = null;
+    calendarDirty = true;
+    clearTimeout(refreshFlight);
+    $('sharedResult').hidden = true;
+    if (!model.site?.hasHorizon) onlyFree = false;
+    const url = new URL(location.href);
+    for (const key of ['typ', 'eintrag', 'zeit']) url.searchParams.delete(key);
+    url.hash = 'eventResults';
+    if (location.protocol !== 'file:') history.replaceState(null, '', url.href);
+  }
+  function showShared(hit, reason) {
+    if (!shared) return;
+    const panel = $('sharedResult');
+    let title = 'Ereignislink', text = 'Dieser Ereignislink ist ungültig.';
+    if (!shared.invalid) {
+      const current = hit?.e ? Date.parse(hit.e.at) : hit?.at;
+      title = shared.type === 'iss' ? 'Geteilter ISS-Überflug'
+        : shared.type === 'satellit' ? 'Geteilter Überflug · NORAD ' + shared.id
+        : shared.type === 'zug' ? 'Geteilter Starlink-Zug' : 'Geteilter Termin';
+      const station = shared.ort && Places.id(model.station) === shared.ort ? model.station.title : '';
+      const dayOnly = hit?.precision === 'DAY' || hit?.e?.precision === 'DAY';
+      const when = dayOnly ? T.fmt(shared.at, 'UTC', { dateStyle: 'medium' }) + ' (UTC)'
+        : shared.ort ? T.fmt(shared.at, station ? model.zone : 'UTC', { dateStyle: 'medium' })
+        : fmt(shared.at, model.zone);
+      text = [station, when].filter(Boolean).join(' · ');
+      if (reason) text += ' · ' + reason;
+      else if (!hit) text += ' · Termin abgelaufen oder mit den aktuellen Daten und Filtern nicht verfügbar.';
+      else if (!shared.ort && current !== shared.at) text += ' · Zeitpunkt wurde aktualisiert.';
+    }
+    panel.querySelector('strong span').textContent = title;
+    panel.querySelector('.sharedDetails').textContent = text;
+    panel.querySelector('button span').textContent = shared.ort ? 'Weitere Überflüge' : 'Weitere Ereignisse';
+    if (panel.hidden) {
+      panel.hidden = false;
+      panel.scrollIntoView({ block: 'start' });
+    }
+  }
+  // Resolve only the requested spacecraft, independently of favorites, pagination or the next night.
+  function flightRows() {
+    const now = Date.now(), link = shared;
+    const none = (reason) => ({ rows: [], reason });
+    if (link.at + 15 * 60000 < now) return none('Dieser Überflug ist vorbei.');
+    if (link.at > now + 169 * H) return none('Außerhalb der aktuellen Bahnvorhersage.');
+    if (!sharedFlight || now >= sharedFlight.checked + ISS.refreshAfter) {
+      const job = sharedFlight = { checked: now, loading: true };
+      const request = link.type === 'iss' ? ISS.load() : satView.forLink(link.id, link.at);
+      request.then((e) => {
+        if (e?.kind === 'iss') e = {
+          ...e, kind: 'satellite', norad: '25544', sources: ['CATNR=25544'],
+          finish: Date.parse(e.at) + 7 * day,
+        };
+        job.e = e;
+      }).catch(() => { job.e = null; }).finally(() => {
+        if (job !== sharedFlight) return;
+        job.loading = false;
+        render();
+      });
+    }
+    const flight = sharedFlight;
+    if (flight.loading) return none('Bahndaten werden geprüft …');
+    const { e } = flight;
+    if (!e || !ISS.currentEpoch(Date.parse(e.at), now) || Math.max(now, link.at) >= e.finish)
+      return none('Keine gültigen Bahndaten für diesen Überflug verfügbar.');
+    if (flight.place !== model.place) {
+      flight.place = model.place;
+      try {
+        flight.arc = SatellitePasses.sharedArc(e, model.place, link.at, link.type === 'iss');
+      } catch {
+        flight.arc = null;
+      }
+    }
+    const arc = flight.arc;
+    if (!arc) return none('Mit der aktuellen Bahn nicht eindeutig zuzuordnen.');
+    if (arc.arcEnd <= now) return none('Dieser Überflug ist vorbei.');
+    if (!arc.samples.length) return none('Die Passage liegt im Erdschatten oder bei zu hellem Himmel.');
+    const local = SatellitePasses.remaining(arc, now, e.finish);
+    if (!local) return none('Das sichtbare Zeitfenster ist vorbei.');
+    const list = derive({ events: [e], local }, model.place, model.e, now, { ...model, now }, limits, weatherView.clearOnly);
+    const earlier = !list.length && limits && arc.samples.some((p) =>
+      p.at < now && ObservationFilters.matches(p, limits, model.zone));
+    clearTimeout(refreshFlight);
+    const end = list[0]?.peak?.end ?? local.peak.end;
+    refreshFlight = setTimeout(render, Math.max(1000, end - now + 1));
+    return { rows: list, reason: list.length ? '' : earlier ? 'Dein Zeitfenster ist vorbei. Der Überflug läuft noch.'
+      : 'Kein verbleibender Abschnitt passt zu deinen Filtern.' };
+  }
+  function shareRow(r) {
+    const base = new URL(model.root, document.querySelector('link[rel=canonical]').href);
+    const local = ['iss', 'satellit', 'zug'].includes(EventLinks.classify(r));
+    const station = model.station;
+    let url;
+    try {
+      url = EventLinks.build(r, base, {
+        station, filters: limits, free: onlyFree, reserve: model.reserve, weather: weatherView.sharedPreference,
+      });
+    } catch {
+      url = null;
+    }
+    const note = !url ? 'An der Station ' + station.title + ' lässt sich dieser Überflug nicht eindeutig bestimmen.'
+      : local ? 'Geteilt wird die Station ' + station.title + '. Genaue Koordinaten bleiben privat.' : '';
+    const date = T.fmt(local ? r.at : Date.parse(r.e.at), local ? station.timezone : model.zone, { dateStyle: 'medium' });
+    const title = EventRuntime.publication(r.e)?.title || titles(r.e) + ' · ' + date;
+    German.shareResult(title, url?.href, note);
+  }
   function stationRows(wanted) {
     $('issInfo').hidden = !wanted;
     $('liveStatus').hidden = wanted;
@@ -873,6 +980,7 @@ globalThis.EventCalendar = (() => {
       if (!button || button === more) return;
       if (button.dataset.body) expand(false);
       if (!button.dataset.category) return;
+      leaveShared();
       expand(false);
       $('eventYear').value = $('eventMonth').value = $('eventSearch').value = '';
       $('category').value = button.dataset.category;
@@ -921,7 +1029,7 @@ globalThis.EventCalendar = (() => {
         ),
       );
     }
-    const sat = kinds === 'satellite';
+    const sat = kinds === 'satellite' && shared?.type !== 'satellit';
     if (!sat) satView.leave();
     const space = kinds === 'space';
     $('special').classList.toggle('spaceMode', space);
@@ -934,7 +1042,7 @@ globalThis.EventCalendar = (() => {
       $('targetContext').querySelector('strong').textContent = $('category').selectedOptions[0].textContent;
       filtered = exportable = [];
       $('exportEvents').disabled = true;
-      spaceView(model, { query, year, month, limit });
+      spaceView(model, { query, year, month, limit, shared, showShared });
       return;
     }
     let satelliteRows;
@@ -948,8 +1056,13 @@ globalThis.EventCalendar = (() => {
       if (!satelliteRows) return;
     } else $('special').classList.remove('satWaiting');
     const wantsISS = kinds === 'iss' || (!kinds && /\biss\b|raumstation/.test(query));
-    const passes = stationRows(wantsISS);
-    const saved = !kinds
+    const direct = shared?.type === 'iss' || shared?.type === 'satellit';
+    const passes = direct ? [] : stationRows(wantsISS);
+    if (direct) {
+      $('issInfo').hidden = true;
+      $('liveStatus').hidden = true;
+    }
+    const saved = !kinds && !shared
       ? satView
           .mixed(model, limits, weatherView.clearOnly)
           .filter((r) => r.e.norad !== '25544' || !passes.length)
@@ -960,7 +1073,8 @@ globalThis.EventCalendar = (() => {
         : passes.length || saved.length
           ? [...rows, ...saved, ...passes].sort((a, b) => a.at - b.at)
           : rows;
-    const matching = sat
+    let sharedReason;
+    let matching = sat
       ? satelliteRows
       : available.filter(
           (r) =>
@@ -969,6 +1083,17 @@ globalThis.EventCalendar = (() => {
             (!month || T.parts(r.at, z).month === +month) &&
             matchesSearch(r.e, query),
         );
+    if (shared) {
+      if (shared.invalid) matching = [];
+      else if (shared.ort && (model.manual || Places.id(model.station) !== shared.ort)) {
+        matching = [];
+        sharedReason = 'Die verlinkte Station ist hier nicht verfügbar.';
+      } else if (direct) {
+        const result = flightRows();
+        matching = result.rows;
+        sharedReason = result.reason;
+      } else matching = EventLinks.match(shared, rows);
+    }
     $('targetContext').hidden = !kinds && !wantsISS;
     $('targetContext').querySelector('strong').textContent = wantsISS
       ? 'ISS-Überflüge'
@@ -1000,6 +1125,12 @@ globalThis.EventCalendar = (() => {
         : '';
     $('siteNotice').hidden = !$('siteNotice').textContent;
     filtered = sat ? satView.sort(view.filtered, view.splitAt) : view.filtered;
+    if (shared && onlyFree && !model.site?.hasHorizon) {
+      $('freeSight').disabled = false;
+      sharedReason ||= 'Der Horizont ist hier unbekannt. Deaktiviere „Freie Sicht“, um die Passage zu sehen.';
+    }
+    showShared(filtered[0], sharedReason || (matching.length && !filtered.length
+      ? 'Die aktuellen Sicht- oder Wetterfilter schließen diesen Treffer aus.' : ''));
     exportable = view.exportRows;
     $('eventTotal').textContent =
       wantsISS && orbitLoading
@@ -1069,10 +1200,11 @@ globalThis.EventCalendar = (() => {
          ${ObservationMap.row(r, i)}
          ${e.kind === 'satellite' ? satView.favorite(e.norad) : ''}
          ${flight ? '' : '<p>' + esc(info) + '</p>'}
-         ${page ? `<div class="eventShare" data-page="${esc(e.id)}">${German.eventButtons()}</div>` : ''}
+         ${page ? `<div class="eventShare" data-page="${esc(e.id)}">${German.eventButtons(true)}</div>` : ''}
          <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => (s.url ? source(s) : esc(s.name))).join(' · ')}<br>${e.kind === 'satellite' ? 'Bahnepoche ' : e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? (e.kind === 'satellite' ? ' · Geladen ' : ' · Live-Abruf ') + fmt(Date.parse(e.retrieved), z) : ''}</details>
        </div>
-       ${v && !r.blocked ? `<button class="square saveEvent" data-eventindex="${i}" title="Termin speichern" aria-label="${esc(titles(e))} speichern">${icon('calendar', 18)}</button>` : ''}
+       <div class="resultActions">${German.resultButton(titles(e), i, !!page)}
+       ${v && !r.blocked ? `<button class="square saveEvent" data-eventindex="${i}" title="Termin speichern" aria-label="${esc(titles(e))} speichern">${icon('calendar', 18)}</button>` : ''}</div>
      </article>`;
     };
     $('eventRows').innerHTML =
@@ -1082,7 +1214,7 @@ globalThis.EventCalendar = (() => {
             .slice(0, limit)
             .map((r, i) => card(r, i))
             .join('')) ||
-      (scoped.length || (wantsISS && !passes.length)
+      (shared || scoped.length || (wantsISS && !passes.length)
         ? ''
         : '<p class="emptyEvents">Keine passenden Einträge. Ändere die Filter oder prüfe den nächsten Datenstand.</p>');
     for (const button of $('eventRows').querySelectorAll('[data-observe]')) {
@@ -1100,7 +1232,7 @@ globalThis.EventCalendar = (() => {
   function update(m, force = false) {
     model = m;
     const nextPhases = EventRuntime.signature(m.now);
-    if (!m.site?.hasHorizon) onlyFree = false;
+    if (!m.site?.hasHorizon && !shared?.free) onlyFree = false;
     if (m.site?.group == null) lightMode = 'all';
     if (
       !force &&
@@ -1130,6 +1262,7 @@ globalThis.EventCalendar = (() => {
     observerReserve = m.reserve;
     minute = Math.floor(m.now / 60000);
     if (first) {
+      shared = m.sharedEvent;
       entries = EventData.events;
       weatherView = EventWeather.init(filterChanged);
       spaceView = Spaceflight.init(render);
@@ -1159,10 +1292,16 @@ globalThis.EventCalendar = (() => {
         entries = events;
         update(model, true);
       });
+      if (shared?.filters) {
+        limits = shared.filters;
+        onlyFree = shared.free;
+        m.reserve = shared.reserve;
+        $('sightMargin').value = shared.reserve;
+      }
       ObservationFilters.init((selection) => {
         limits = selection;
         filterChanged(true);
-      });
+      }, limits);
       const years = new Set(EventData.events.map((e) => new Date(e.at).getUTCFullYear()));
       for (const year of years) $('eventYear').add(new Option(year, year));
       for (let month = 1; month <= 12; month++)
@@ -1170,12 +1309,24 @@ globalThis.EventCalendar = (() => {
           new Option(T.fmt(Date.UTC(2027, month - 1, 15), 'UTC', { month: 'long' }), month),
         );
       const initial = new URLSearchParams(location.search).get('ereignis');
-      if (initial) $('eventSearch').value = initial;
-      $('eventSearch').oninput = () => filterChanged();
+      if (shared) {
+        $('category').value = shared.category || '';
+        weatherView.reset(shared.weather ? 'weather' : 'all', shared.weather || 'gaps');
+        if (shared.id?.startsWith('live-')) $('eventYear').value = new Date(shared.at).getUTCFullYear();
+      } else if (initial) $('eventSearch').value = initial;
+      else if (location.pathname.endsWith('/objekte/iss.html')) {
+        $('category').value = 'iss';
+        if (!location.hash) $('special').scrollIntoView();
+      }
+      $('sharedResult').querySelector('button').onclick = () => {
+        leaveShared();
+        filterChanged(true);
+      };
+      $('eventSearch').oninput = () => { leaveShared(); filterChanged(); };
       // A search field also fires change on blur. Replacing the list then
       // would remove the tapped result before the browser dispatches click.
       $('eventFilters').onchange = (ev) => {
-        if (ev.target !== $('eventSearch')) filterChanged();
+        if (ev.target !== $('eventSearch')) { leaveShared(); filterChanged(); }
       };
       for (const btn of $('eventSidebar').querySelectorAll('[data-pick]')) {
         const pick = btn.dataset.pick;
@@ -1189,6 +1340,7 @@ globalThis.EventCalendar = (() => {
         )
           btn.hidden = true;
         btn.onclick = () => {
+          leaveShared();
           if (!pick) {
             onlyFree = false;
             lightMode = 'all';
@@ -1212,6 +1364,12 @@ globalThis.EventCalendar = (() => {
       };
       $('exportEvents').onclick = () => exportRows(exportable);
       $('eventRows').onclick = (ev) => {
+        const result = ev.target.closest('[data-share-result]');
+        if (result) {
+          const r = filtered[+result.dataset.shareResult];
+          if (r) shareRow(r);
+          return;
+        }
         const share = ev.target.closest('[data-share-event]');
         if (share) {
           const page = EventPages[share.closest('[data-page]').dataset.page];
@@ -1266,17 +1424,19 @@ globalThis.EventCalendar = (() => {
       () => {
         if (current !== observer || request !== generation) return;
         // Release the UI between groups of events, especially on slower phones.
+        // A shared link needs only its own record. Leaving it restores the full calendar.
+        const selected = shared ? entries.filter((e) => e.id === shared.id) : entries;
         const collected = [];
         let cursor = 0;
         function chunk() {
           if (current !== observer || request !== generation) return;
           const tick = performance.now();
           do {
-            const events = entries.slice(cursor, cursor + 6);
+            const events = selected.slice(cursor, cursor + 6);
             collected.push(...derive({ events }, m.place, m.e, m.now, m, limits, weatherView.clearOnly));
             cursor += events.length;
-          } while (cursor < entries.length && performance.now() - tick < 18);
-          if (cursor < entries.length) {
+          } while (cursor < selected.length && performance.now() - tick < 18);
+          if (cursor < selected.length) {
             setTimeout(chunk, 0);
             return;
           }
@@ -1289,7 +1449,7 @@ globalThis.EventCalendar = (() => {
         }
         chunk();
       },
-      status === 'loading' ? 750 : 0,
+      !shared && status === 'loading' ? 750 : 0,
     );
   }
   return { update, derive, ics, exportEntries, openExport, titles, description, advice, safety, download };

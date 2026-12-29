@@ -49,6 +49,49 @@
 @media (max-width: 440px) {
   .eventShare button, .eventCopy .eventShare button { padding-inline: 9px; gap: 5px }
 }
+/* Each individual result has a share action, even when no export is possible. */
+.resultActions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.resultActions .shareResult { color: var(--gold) }
+#sharedResult:not([hidden]) {
+  scroll-margin-top: 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 14px 0 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#sharedResult [role="status"] {
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#sharedResult strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px 4px 8px;
+  background: #ffcf8614;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 650;
+}
+#eventResults:focus-visible #sharedResult strong { background: #ffcf8624 }
+#sharedResult button { min-height: 44px; gap: 2px }
+#sharedResult button svg { width: 16px }
+@media (max-width: 1030px) {
+  .resultActions { grid-area: 1/2/2/3 }
+  .resultActions .square { width: 44px; height: 44px }
+}
 .calSummary { margin: 0 0 16px; color: var(--muted); font-size: 14px }
 .calSummary strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 3px }
 .calSummary span { display: block }

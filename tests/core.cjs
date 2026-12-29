@@ -145,7 +145,8 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   const base = fs.readFileSync('docs/index.html', 'utf8').match(/rel="canonical" href="([^"]+)"/)[1];
   const guides = require('../tools/event-guides.cjs');
   const guideFiles = new Map(Object.entries(guides).map(([id, guide]) => ['wissen/' + id + '.html', guide]));
-  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 18);
+  assert.ok(paths.includes('objekte/iss.html'));
+  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 19);
   for (const file of guideFiles.keys()) assert.ok(paths.includes(file), file);
   assert.ok(paths.includes('ereignisse/index.html'));
   for (const record of records) {

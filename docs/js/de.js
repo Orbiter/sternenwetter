@@ -703,9 +703,31 @@ globalThis.German = (() => {
     };
     return true;
   }
-  function eventButtons() {
-    return `<button type="button" data-share-event="plain">${icon('share', 17)}Teilen</button>
-      <button type="button" data-share-event="place" aria-haspopup="dialog">${icon('pin', 17)}Mit Ort teilen</button>`;
+  function eventButtons(placeOnly = false) {
+    const plain = placeOnly ? '' : `<button type="button" data-share-event="plain">${icon('share', 17)}Teilen</button>\n      `;
+    return plain + `<button type="button" data-share-event="place" aria-haspopup="dialog">${icon('pin', 17)}Mit Ort teilen</button>`;
+  }
+  function resultButton(title, index, published = false) {
+    const label = esc(title + ' teilen');
+    return `<button type="button" class="square shareResult" aria-label="${label}" title="${label}"
+      data-share-result="${index}"${published ? ' data-share-event="plain"' : ''}>${icon('share', 18)}</button>`;
+  }
+  async function shareResult(title, url, note) {
+    if (!url) {
+      dialog('Überflug teilen', '<p>' + esc(note) + '</p>');
+      return;
+    }
+    if (!note && await nativeShare(title, url)) return;
+    copyDialog('Ereignis teilen', title + (note ? ' · ' + note : ''), url);
+    if (note && navigator.share) {
+      $('copy').insertAdjacentHTML('beforebegin', '<button id="nativeShare">Teilen</button>');
+      $('nativeShare').onclick = async () => {
+        const button = $('nativeShare');
+        const sent = await nativeShare(title, url);
+        if (button.isConnected && sent) $('dialog').close();
+        else button.remove();
+      };
+    }
   }
   async function nativeShare(title, url) {
     if (!navigator.share) return false;
@@ -774,6 +796,8 @@ globalThis.German = (() => {
     table,
     share,
     calendarDialog,
+    resultButton,
+    shareResult,
     eventButtons,
     shareEvent,
     importError: () => {

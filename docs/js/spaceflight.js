@@ -217,6 +217,12 @@ globalThis.Spaceflight = (() => {
       row.querySelector('span').textContent = T.fmt(item.at, z, { day: 'numeric', month: 'short' });
       row.querySelector('small').textContent = T.parts(item.at, z).year;
       row.querySelector('h3').textContent = item.name;
+      row.insertAdjacentHTML('beforeend', '<div class="resultActions">' +
+        German.resultButton(item.name, 'space') + '</div>');
+      row.querySelector('[data-share-result]').onclick = () => {
+        const base = new URL(document.body.dataset.root, document.querySelector('link[rel=canonical]').href);
+        German.shareResult(item.name, EventLinks.build(item, base).href);
+      };
       const time = timed
         ? (item.precision === 'HR' ? 'ca. ' : '') + T.label(item.at, z) + ' Uhr'
         : 'Datum in UTC · Uhrzeit offen';
@@ -255,9 +261,9 @@ globalThis.Spaceflight = (() => {
       }
       return row;
     }
-    return function render(m, { query, month, year, limit }) {
+    return function render(m, { query, month, year, limit, shared, showShared }) {
       if (!checked || Date.now() - checked >= 20 * 60000 || Date.now() < checked) load(false);
-      const events = combine([...cache.values()].flat(), Date.now()).filter((item) => {
+      let events = combine([...cache.values()].flat(), Date.now()).filter((item) => {
         const local = T.parts(item.at, item.precision === 'DAY' ? 'UTC' : m.zone);
         const text = [
           item.name,
@@ -275,6 +281,10 @@ globalThis.Spaceflight = (() => {
           query.split(/\s+/).every((w) => text.includes(w))
         );
       });
+      if (shared) {
+        events = EventLinks.match(shared, events);
+        showShared(events[0], loading ? 'Der aktuelle Zeitplan wird geprüft …' : '');
+      }
       const missing = [...feeds]
         .filter(([key]) => !cache.has(key))
         .map(([, s]) => s.textContent.replace(' ↗', ''));

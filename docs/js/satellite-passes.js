@@ -239,6 +239,48 @@ globalThis.SatellitePasses = (() => {
     }
     return out;
   }
+  // A share refers to the geometric arc, even when the observer can only see its last seconds.
+  // Only inspect a bounded interval on demand. Do not retain or publish a list of passages.
+  const margin = 15 * 60000;
+  function sharedArc(e, place, at, iss, sending = false) {
+    if (!Number.isFinite(at)) return null;
+    const ctx = context(place), rec = SatelliteSources.satrec(e.orbit);
+    const start = Math.floor(at / 1000) * 1000 - margin;
+    const stop = Math.min(start + 2 * margin, e.finish ?? Date.parse(e.at) + 168 * H);
+    const arcs = [];
+    let arc;
+    for (let t = start; t < stop; t += 1000) {
+      const p = ctx.position(rec, t);
+      if (p.reason === 'low') {
+        arc = null;
+        continue;
+      }
+      if (!arc) {
+        arc = { arcStart: t, samples: [] };
+        arcs.push(arc);
+      }
+      arc.arcEnd = t;
+      if (!p.reason) arc.samples.push({ ...p, seq: t / 1000 });
+    }
+    const matches = arcs.filter((a) => {
+      if (iss && (a.arcStart === start || a.arcEnd + 1000 >= stop)) return false;
+      if (iss && !sending) return Math.abs((a.arcStart + a.arcEnd) / 2 - at) <= 180000;
+      return a.arcStart <= at + 90000 && a.arcEnd >= at - 90000;
+    });
+    return matches.length === 1 ? matches[0] : null;
+  }
+  function issMiddle(e, station, at) {
+    const a = sharedArc(e, station, at, true, true);
+    return a?.samples.length >= 2 ? (a.arcStart + a.arcEnd) / 2 : null;
+  }
+  function remaining(arc, now, finish) {
+    if (!arc) return null;
+    const samples = arc.samples.filter((p) => p.at >= now);
+    if (samples.length < 2) return null;
+    const peak = samples.reduce((a, b) => a.alt >= b.alt ? a : b);
+    const pass = { ...arc, ...peak, samples, start: samples[0].at, end: samples.at(-1).at };
+    return { passes: [pass], peak: pass, step: 1000, finish };
+  }
   function track(e, place, times) {
     const ctx = context(place),
       rec = SatelliteSources.satrec(e.orbit);
@@ -273,5 +315,5 @@ globalThis.SatellitePasses = (() => {
       }
     }
   }
-  return { windowFor, context, scan, unpack, calculate, track, step, refine };
+  return { windowFor, context, scan, unpack, calculate, track, step, refine, sharedArc, issMiddle, remaining };
 })();

@@ -753,6 +753,19 @@ globalThis.SatellitePanel = (() => {
         };
       }
     }
+    async function forLink(id, at) {
+      await open();
+      const choose = () => {
+        const obj = db.index.get(id);
+        if (!obj) return null;
+        const selected = C.choose(obj, Date.now(), at);
+        return selected.orbit ? C.event(obj, selected) : null;
+      };
+      const known = choose();
+      if (known) return known;
+      await db.load('CATNR=' + id);
+      return choose();
+    }
     function chooseId(id) {
       select('all');
       $('satQuery').value = id;
@@ -876,6 +889,7 @@ globalThis.SatellitePanel = (() => {
       changed();
     };
     return {
+      forLink,
       show,
       leave,
       click,

@@ -49,7 +49,7 @@
       "name": "ISS-Überflüge",
       "short_name": "ISS",
       "description": "Sichtbare Überflüge der Internationalen Raumstation",
-      "url": "./index.html?ereignis=ISS#special",
+      "url": "./objekte/iss.html#special",
       "icons": [
         {
           "src": "icons/icon-192.png",

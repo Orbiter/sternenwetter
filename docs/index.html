@@ -29,6 +29,7 @@
 <script defer src="./js/event-pages.js"></script>
 <script defer src="./js/event-status.js"></script>
 <script defer src="./js/event-runtime.js"></script>
+<script defer src="./js/event-links.js"></script>
 <script defer src="./js/sky-events.js"></script>
 <script defer src="./js/iss.js"></script>
 <script defer src="./js/satellite-sources.js"></script>
@@ -224,10 +225,12 @@
 <button class="obsReturn" id="obsReturn">Zurück zur Auswahl</button>
 </div></div></section>
 <section id="special" class="panel" aria-labelledby="eventTitle">
+<div class="head calendarHeading">
+<h2 id="eventTitle">Himmelskalender</h2>
+<a class="calendarJump" href="#eventResults" aria-label="Zur Ergebnisliste"><span id="eventJumpCount">Zur Liste</span> <i data-icon="down"></i></a>
+</div>
 <div class="calendarLayout">
 <aside id="eventSidebar" aria-label="Kalenderfilter">
-<div class="head"><h2 id="eventTitle">Himmelskalender</h2>
-<a class="calendarJump" href="#eventResults" aria-label="Zur Ergebnisliste"><span id="eventJumpCount">Zur Liste</span> <i data-icon="down"></i></a></div>
 <div class="head townLine">
 <button id="changeEventTown" aria-expanded="false" aria-controls="eventLocation"><i data-icon="pin"></i><span id="eventTown"></span><i data-icon="down"></i></button>
 <button data-pick="" title="Alle Filter zurücksetzen"><i data-icon="reset"></i>Alle anzeigen</button>
@@ -411,6 +414,10 @@
 <div class="liveInfo"><small id="liveStatus" role="status">Mitgelieferter Kalender</small>
 <a id="telCredit" hidden href="https://telescopius.com/" target="_blank" rel="noreferrer">Powered by Telescopius.com</a></div>
 <a class="calendarJump" href="#special"><i data-icon="filters"></i>Zu den Filtern</a>
+<div id="sharedResult" hidden>
+<div role="status"><strong><i data-icon="link"></i><span></span></strong><span class="sharedDetails"></span></div>
+<button type="button" class="link"><span>Weitere Ereignisse</span><i data-icon="next"></i></button>
+</div>
 <div id="eventRows"></div>
 <button id="moreEvents" hidden>Weitere Ereignisse <i data-icon="down"></i></button>
 </div>
@@ -454,6 +461,7 @@
 <small id="printSource"></small>
 <footer><h3>Orte</h3><a href="./orte/hamburg.html">Hamburg</a> <a href="./orte/berlin.html">Berlin</a> <a href="./orte/muenchen.html">München</a> <a href="./orte/koeln.html">Köln</a> <a href="./orte/frankfurt_am_main.html">Frankfurt am Main</a> <a href="./orte/dresden.html">Dresden</a> <a href="./orte/stuttgart.html">Stuttgart</a> <a href="./orte/wien.html">Wien</a> <a href="./orte/zuerich.html">Zürich</a>
     <h3>Himmel entdecken</h3><a href="./objekte/sterne.html">Sterne</a> <a href="./objekte/mond.html">Mond</a> <a href="./objekte/merkur.html">Merkur</a> <a href="./objekte/venus.html">Venus</a> <a href="./objekte/mars.html">Mars</a> <a href="./objekte/jupiter.html">Jupiter</a> <a href="./objekte/saturn.html">Saturn</a>
+    <a href="./objekte/iss.html#special">ISS-Überflüge</a>
     <a href="./wissen/astronomische-daemmerung.html#guide">Astronomische Dämmerung</a>
     <a href="./wissen/perseiden.html">Perseiden beobachten</a>
     <a href="./ereignisse/index.html">Himmelsereignisse nach Monat</a></footer>

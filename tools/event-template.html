@@ -8,7 +8,7 @@
 <meta name="description" content="@@description">
 <link rel="canonical" href="@@canonical">
 @@robots
-@@social
+@@metadata
 <link rel="icon" href="@@rootlogo.svg">
 <link rel="stylesheet" href="@@rootereignisse.css">
 @@scripts
@@ -16,9 +16,9 @@
 <body data-state="@@state">
 <header><div class="wrap bar">
   <a class="brand" href="@@rootindex.html"><img width="34" height="34" src="@@rootlogo.svg" alt="">Sternenwetter</a>
-  <a class="calendar" href="@@rootindex.html#special">@@calendar Himmelskalender</a>
+  <a class="calendar" href="@@calendarHref">@@calendar Himmelskalender</a>
 </div></header>
-<main data-root="@@root" data-event="@@eventId">
+<main data-root="@@root" data-event="@@eventId"@@periodAttribute>
   <div class="sky"><div class="wrap">
     <nav class="crumbs" aria-label="Seitenpfad">@@crumbs</nav>
     <div class="intro">

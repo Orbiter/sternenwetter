@@ -8,6 +8,7 @@ const { evaluate, utc } = require('../docs/js/event-status.js');
 const { validate, monthsFor, snapshot } = require('./event-paths.cjs');
 const { verifySite } = require('./verify-site.cjs');
 const guides = require('./event-guides.cjs');
+require('../docs/js/event-view.js');
 const project = path.resolve(__dirname, '..');
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -86,7 +87,7 @@ function reportFor(registry, catalog, now, previous) {
     months: Object.fromEntries(Object.entries(months).sort(([a], [b]) => a.localeCompare(b))),
     changes: changesSince(previous?.months || {}, months),
     guides: Object.fromEntries(Object.keys(guides).map((id) =>
-      ['wissen/' + id + '.html', earliest.get(id)?.path || 'index.html#special'])),
+      ['wissen/' + id + '.html', earliest.get(id)?.path || EventView.seriesCalendar(id).href])),
     owners,
   };
 }
@@ -121,7 +122,7 @@ function prepare(dir, previous, revision, clock = Date.now) {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
     }).trim();
     if (path.dirname(site) !== work) throw Error('Unexpected preview directory ' + site);
-    Object.assign(report, verifySite(site, registry, catalog, report, process.env.SITE_URL || 'https://sternenwetter.de/'));
+    Object.assign(report, verifySite(site, registry, catalog, report));
     // A daily recheck should keep the last published changes visible.
     if (report.digest === previous?.digest && previous.changes) report.changes = previous.changes;
     report.revision = revision;

@@ -9,7 +9,7 @@ globalThis.EventPlan = (() => {
     panel.id = 'eventPlan';
     panel.innerHTML = `<div class="planHead"><h2>Deine Beobachtung</h2>
       <label>${icon('pin', 18)}<select aria-label="Beobachtungsort" id="planStation"></select></label></div>
-      <div id="planResult" aria-live="polite"></div>
+      <div id="planResult" aria-live="polite" data-nosnippet></div>
       <div id="planActions">
         <a id="planMap">${icon('map', 18)}Beobachtungskarte</a>
         <button id="savePlan">${icon('calendar', 18)}Termin speichern</button>
@@ -32,11 +32,8 @@ globalThis.EventPlan = (() => {
         station, place: station, e: Ephemeris.create(station), zone: station.timezone,
         forecast: W.cached(station), status: 'offline',
       };
-      const target = new URL(root + 'index.html', location.href);
-      target.searchParams.set('ort', Places.id(station));
-      target.searchParams.set('termin', page.id);
-      target.hash = 'obsPanel';
-      map.href = target.href;
+      const params = new URLSearchParams({ ort: Places.id(station), termin: page.id });
+      map.href = root + 'index.html?' + params + '#obsPanel';
     }
 
     async function load() {

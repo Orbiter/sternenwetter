@@ -1307,6 +1307,13 @@ input:not([type='checkbox'], [type='range']),
 .calendarHeading {
   margin-bottom: 16px;
 }
+#eventTitle span:not(:empty) {
+  display: block;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--muted);
+  letter-spacing: normal;
+}
 .calendarLayout {
   display: grid;
   grid-template-columns: clamp(316px, 33vw, 384px) minmax(0, 1fr);
@@ -2182,7 +2189,7 @@ input:not([type='checkbox'], [type='range']),
   box-shadow: -5px 0 #101c30;
 }
 
-/* The name stays fixed while the assessment follows the selected night. */
+/* The heading and introduction stay fixed while the answer follows the selected night. */
 .hero h1 {
   margin: 8px 0;
 }
@@ -2325,6 +2332,58 @@ input:not([type='checkbox'], [type='range']),
   }
   .outlook {
     font-size: 18px;
+  }
+}
+
+#nightIntro {
+  display: block;
+  margin: 0 0 14px;
+  max-width: 60ch;
+  font-size: clamp(14px, 1.3vw, 17px);
+  text-wrap: pretty;
+}
+#nightIntro + #answer .outlook {
+  max-width: none;
+}
+#nightIntro + #answer em {
+  white-space: nowrap;
+}
+#nightLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+#nightLinks a {
+  padding: 5px 0;
+}
+@media screen and (max-width: 760px) {
+  .hero:has(#nightIntro) {
+    background-position: center, center, 74% 50%;
+  }
+  .hero:has(#nightIntro) h1 {
+    max-width: 100%;
+    text-wrap: balance;
+  }
+  #nightLinks {
+    font-size: 13px;
+    column-gap: 14px;
+  }
+}
+@media (scripting: none) {
+  body:has(#nightIntro) .brand span {
+    display: inline;
+  }
+  body:has(#nightIntro) :is(.kicker, header button, .calendarLink, #mobileNav, #nightLinks a[href="#nights"], #nightLinks a[href="#map"], #jupiterMoons, #guide a[href="#map"]),
+  body:has(#nightIntro) main > .wrap > :not(#guide, footer) {
+    display: none;
+  }
+}
+@media print {
+  #nightIntro,
+  #nightLinks {
+    display: none;
   }
 }
 
@@ -3229,6 +3288,109 @@ dialog td button {
 }
 #issRetry {
   color: var(--gold);
+}
+#issIntro {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+#issIntro h1 {
+  margin: 0 0 10px;
+  font-size: clamp(26px, 3.5vw, 40px);
+}
+#issIntro p {
+  max-width: 62ch;
+  margin-bottom: 12px;
+}
+#issPlan {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: clamp(12px, 1.6vw, 20px);
+}
+.issPlace {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--gold);
+  font-weight: 600;
+}
+.issPlace svg {
+  width: 18px;
+}
+#issPlan #issInfo {
+  margin: 5px 0 0;
+  color: var(--ink);
+  font-size: 16px;
+  text-wrap: pretty;
+}
+#issPlan #sharedResult {
+  margin: 6px 0;
+  gap: 0 12px;
+}
+#issPlan .sharedDetails:empty {
+  display: none;
+}
+#issIntro:has(#issPassLink:not([hidden])) #issStatus {
+  font-size: clamp(17px, 2vw, 24px);
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+#issPosition {
+  font-size: 14px;
+}
+#issFilters,
+#issEpoch {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#issFilters {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+#issIntro nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+#issIntro nav a:not([hidden]),
+#issPlan #issRetry {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+@media screen and (min-width: 900px) {
+  #issIntro {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    column-gap: 30px;
+    align-content: center;
+    padding-bottom: 20px;
+    grid-template-rows: auto auto 1fr;
+  }
+  #issPlan {
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
+}
+@media (scripting: none) {
+  body[data-calendar="iss"] .brand span {
+    display: inline;
+  }
+  body[data-calendar="iss"] :is(header button, .calendarLink, .hero, #mobileNav, #guide a[href="#map"]),
+  body[data-calendar="iss"] main > .wrap > :not(#special, #guide, footer),
+  body[data-calendar="iss"] #special > :not(#issIntro) {
+    display: none;
+  }
+  #issIntro {
+    display: block;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
 }
 @media screen and (max-width: 1000px) {
   #eventTargets {

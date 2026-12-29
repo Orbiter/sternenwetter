@@ -8,18 +8,33 @@
   const { root, place, body } = document.body.dataset;
   const query = new URLSearchParams(location.search);
   const targets = ['Stars', ...Ephemeris.bodies];
-  const sharedEvent = EventLinks.read(new URL(location.href));
+  const issPage = document.body.dataset.calendar === 'iss';
+  const sharedEvent = EventLinks.read(new URL(location.href), issPage);
   // Opening a second pass in the same tab can be a fragment-only navigation.
   window.addEventListener('hashchange', () => {
     if (/^#(iss|satellit|zug)\?/.test(location.hash)) location.reload();
   });
   const wanted = sharedEvent?.ort || query.get('ort') || place || P.read('city', 'hamburg');
+  // Only the generated city links are documents. Other stations stay parameters of the app.
+  function placePath(id, params, hash) {
+    const file = root + 'orte/' + id + '.html';
+    const published = [...document.querySelectorAll('footer a')].some((a) => a.getAttribute('href') === file);
+    if (published) params.delete('ort');
+    else params.set('ort', id);
+    return (published ? file : root + 'index.html') + (params.size ? '?' + params : '') + hash;
+  }
+  if (place && wanted !== place) {
+    location.replace(placePath(wanted, query, location.hash));
+    return;
+  }
   const requested = query.get('ziel') || body;
   const city = (id, list) => list.find((p) => P.id(p) === id);
   const m = {
     root,
     targets,
     list: Catalog,
+    objectPage: !place && body ? targets.find((b) => V.slug(b) === body) : null,
+    issPage,
     sharedEvent,
     body: targets.find((b) => V.slug(b) === requested) || 'Jupiter',
     fav: P.read('favorites', []),
@@ -85,11 +100,13 @@
       0,
       m.nights.findIndex((n) => n.start === old),
     );
-    if (initial && requestedTime) {
-      const i = m.nights.findIndex((n) => n.hours.includes(requestedTime));
+    // A station change can move a pinned hour to a different local night.
+    const pinned = initial ? requestedTime : !old && !automatic ? m.t : null;
+    if (pinned) {
+      const i = m.nights.findIndex((n) => n.hours.includes(pinned));
       if (i >= 0) {
         m.night = i;
-        m.t = requestedTime;
+        m.t = pinned;
         automatic = false;
       }
     }
@@ -100,7 +117,13 @@
     m.night = index;
     m.page = Math.floor(index / 7);
     const n = (m.n = m.nights[index]);
-    const suggested = n.peak || n.geometry || n.example;
+    let suggested = n.peak || n.geometry || n.example;
+    if (m.objectPage === 'Jupiter' && m.body === m.objectPage) {
+      // Only Jupiter asks about this evening. Other pages can recommend
+      // the morning just as readily, especially for Mercury and Venus.
+      m.evening = Ranking.choose(n.slots.filter((s) => T.parts(s.t, m.zone).h >= 12), m.now);
+      suggested = m.evening.peak || n.peak || m.evening.geometry || n.geometry || m.evening.example || n.example;
+    }
     m.t = n.hours.includes(t) ? t : (suggested?.t ?? n.hours.find((h) => h >= m.now) ?? n.hours.at(-1));
     m.plans = Object.fromEntries(m.targets.map((b) => [b, b === m.body ? n : plan(n, b)]));
     m.alternative =
@@ -132,7 +155,7 @@
   }
   function chooseBody(b) {
     m.body = b;
-    automatic = true;
+    if (!m.objectPage) automatic = true;
     update();
   }
   function move(t) {
@@ -145,6 +168,22 @@
       sync(true);
     }
   }
+  function choosePlace(id) {
+    const calendar = !$('eventLocation').hidden;
+    close();
+    if (!place) return setup(city(id, m.list));
+    if (id === place && !m.manual) return;
+    P.save('city', id);
+    const params = new URLSearchParams(location.search);
+    params.set('ziel', V.slug(m.body));
+    if (!params.has('eintrag')) {
+      if (automatic) params.delete('zeit');
+      else params.set('zeit', m.t);
+    }
+    // A satellite fragment belongs to its original station.
+    const hash = sharedEvent?.ort || calendar ? '#special' : location.hash;
+    location.assign(placePath(id, params, hash));
+  }
   function setup(p, manual, waitForIndex = false) {
     m.station = p;
     $('importError').textContent = '';
@@ -155,7 +194,14 @@
     m.nights = null;
     m.night = 0;
     m.manual = !!manual;
-    automatic = true;
+    // Private coordinates stay in memory, even when opened from a city document on disk.
+    if (manual && place) {
+      document.title = document.querySelector('h1').textContent = 'Sternenwetter';
+      $('guide').hidden = true;
+      $('nightIntro')?.remove();
+      $('nightLinks')?.remove();
+    }
+    if (!m.objectPage) automatic = true;
     m.forecast = W.cached(p);
     m.weatherSource = 'cache';
     m.load = 'loading';
@@ -240,9 +286,14 @@
     // Never expose a local filesystem path in a copied link.
     const base =
       location.protocol === 'file:' ? document.querySelector('link[rel=canonical]').href : location.href;
-    const url = new URL(root + 'index.html', base);
-    url.searchParams.set('ort', P.id(m.station));
-    url.searchParams.set('ziel', V.slug(m.body));
+    const station = P.id(m.station), target = V.slug(m.body);
+    // Keep a matching topic's preview. Build a fresh link so unrelated search
+    // parameters and private map positions never follow the shared hour.
+    const file = place && !m.manual && place === station ? 'orte/' + place + '.html'
+      : !place && body && body === target ? 'objekte/' + body + '.html' : 'index.html';
+    const url = new URL(root + file, base);
+    url.searchParams.set('ort', station);
+    url.searchParams.set('ziel', target);
     url.searchParams.set('zeit', m.t);
     V.share(url.href, m.manual);
   }
@@ -303,10 +354,7 @@
       close();
     }
     if (d.step) move(m.t + Number(d.step) * H);
-    if (d.place) {
-      close();
-      setup(city(d.place, m.list));
-    }
+    if (d.place) choosePlace(d.place);
     if (d.fav) {
       m.fav = m.fav.includes(d.fav) ? m.fav.filter((x) => x !== d.fav) : [...m.fav, d.fav];
       P.save('favorites', m.fav);
@@ -514,8 +562,12 @@
     }
   }
   if (occurrence && location.hash === '#obsPanel') {
-    if (bundled) openOccurrence();
-    else stationIndex.then(openOccurrence);
+    function openWhenReady() {
+      if (globalThis.EventData) openOccurrence();
+      else $('special').addEventListener('catalogready', openOccurrence, { once: true });
+    }
+    if (bundled) openWhenReady();
+    else stationIndex.then(openWhenReady);
   }
   let phases;
   EventRuntime.watch((now) => {

@@ -14,6 +14,11 @@ const lastEnd = () => registry.events.map(last).sort().at(-1);
 const project = path.resolve(__dirname, '..');
 const base = 'https://example.org/sternenwetter/';
 const august = 'ereignisse/2027/08/index.html';
+const january = 'ereignisse/2027/01/index.html';
+const quadrantids = registry.events.find((p) => p.path === 'ereignisse/2027/01/quadrantiden.html');
+const justBefore = (instant) => new Date(Date.parse(instant) - 1).toISOString();
+const intro = (html) => html.match(/<div class="intro">[\s\S]*?<p>(.*?)<\/p>/)[1];
+const description = (html) => html.match(/<meta name="description" content="([^"]*)"/)[1];
 const last = (record) => record.windows.at(-1).endsAt;
 const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8');
 
@@ -41,9 +46,9 @@ function preview(t, at, cwd = project) {
     if (!active) assert.doesNotMatch(html, /unavailable_after|class="times"|<table/);
     for (const [, href] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
       if (href.startsWith('https:')) continue;
-      const link = new URL(href, canonical);
+      const link = new URL(href.replaceAll('&amp;', '&'), canonical);
       assert.ok(link.href.startsWith(base), link.href);
-      assert.ok(fs.statSync(path.join(dir, link.href.slice(base.length).split('#')[0])).isFile(), href);
+      assert.ok(fs.statSync(path.join(dir, link.pathname.slice(new URL(base).pathname.length))).isFile(), href);
     }
     return html;
   }
@@ -62,11 +67,13 @@ function fixture(t, published, catalog) {
 }
 
 test('fixed UTC previews are byte-identical across the whole site and leave the release untouched', (t) => {
-  const inputs = ['events/LINKS.md', 'events/published.json', 'docs/sitemap.xml', 'docs/' + eclipse.path];
+  const inputs = ['events/LINKS.md', 'events/published.json', 'docs/sitemap.xml', 'docs/robots.txt', 'docs/' + eclipse.path];
   const before = inputs.map((f) => read(project, f));
   const run = () => preview(t, '2027-01-01T00:00:00Z');
   const a = run(), b = run();
   assert.notEqual(a.dir, b.dir);
+  assert.equal(read(a.dir, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: ' + base + 'sitemap.xml\n');
+  assert.doesNotMatch(read(a.dir, 'sitemap.xml'), /<lastmod>|<loc>[^<]*(?:index\.html|[?#])/);
   assert.deepEqual(inputs.map((f) => read(project, f)), before);
   const files = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort();
   assert.deepEqual(files(a.dir), files(b.dir));
@@ -83,6 +90,28 @@ test('fixed UTC previews are byte-identical across the whole site and leave the 
   }
   assert.match(a.page(eclipse.path, 'upcoming'), /Augen schützen/);
   assert.match(a.page(apophis.path, 'upcoming'), /23:18<\/td><td>SW/);
+});
+
+test('each month links to its own calendar selection and only its related guides', (t) => {
+  const site = preview(t, '2027-01-01T00:00:00Z');
+  const months = new Set(registry.events.map((record) => path.dirname(record.path)));
+  for (const dir of months) {
+    const [, year, month] = dir.split('/');
+    const html = site.page(dir + '/index.html', 'current');
+    const href = '../../../index.html?jahr=' + year + '&amp;monat=' + month + '#special';
+    assert.ok(html.includes('class="calendar" href="' + href + '"'), dir);
+    assert.ok(html.includes('class="action" href="' + href + '">Alle Ereignisse dieses Monats'), dir);
+    const series = new Set(registry.events.filter((p) => p.path.startsWith(dir + '/') && guides[p.seriesId])
+      .map((p) => p.seriesId));
+    const links = [...html.matchAll(/href="\.\.\/\.\.\/\.\.\/wissen\/([^"]+)\.html"/g)].map((m) => m[1]);
+    assert.deepEqual(links.sort(), [...series].sort(), dir);
+  }
+  for (const id of Object.keys(guides)) {
+    const file = 'wissen/' + id + '.html';
+    const href = read(site.dir, file).match(/data-series="[^"]+" href="\.\.\/([^"]+)"/)[1];
+    assert.ok(registry.events.some((p) => p.seriesId === id && p.path === href), id);
+    assert.ok(read(site.dir, href).includes('href="../../../' + file + '"'), href);
+  }
 });
 
 test('calendar links and social cards reference the same dated, location-free documents', (t) => {
@@ -125,10 +154,38 @@ test('calendar links and social cards reference the same dated, location-free do
   assert.equal(images.size, registry.events.length);
 });
 
+test('January explains the preceding evening and retires at the exact end of the Quadrantid night', (t) => {
+  const end = last(quadrantids);
+  const before = preview(t, justBefore(end));
+  const month = before.page(january, 'current');
+  before.page(quadrantids.path, 'ongoing');
+  assert.match(month, /<h1>Himmelsereignisse im Januar 2027<\/h1>/);
+  assert.match(intro(month), /Quadrantiden.*Abend des 3\. Januar.*Maximum.*4\. Januar.*05:00 Uhr/);
+  assert.ok(description(month).includes(intro(month)));
+  assert.match(month, /class="monthHint">Nacht vom 3\. auf den 4\. Januar/);
+  assert.ok(read(before.dir, 'wissen/quadrantiden.html').includes('../' + quadrantids.path));
+  const after = preview(t, end);
+  assert.equal(after.urls.length, before.urls.length - 2);
+  after.page(quadrantids.path, 'archived');
+  const archive = after.page(january, 'archived');
+  assert.match(archive, /<title>Archiv · Himmelsereignisse im Januar 2027 · Sternenwetter/);
+  assert.doesNotMatch(archive, /monthHint/);
+  assert.doesNotMatch(description(archive) + intro(archive), /Quadrantiden|Maximum|05:00/);
+  assert.match(read(after.dir, 'wissen/quadrantiden.html'), /data-series="quadrantiden" href="\.\.\/ereignisse\/2028\/01\/quadrantiden.html"/);
+  for (const [key, name] of [['01', 'Januar'], ['07', 'Juli']]) {
+    const lunar = after.page('ereignisse/2028/' + key + '/mondfinsternis.html', 'upcoming');
+    assert.ok(lunar.includes('<h1>Partielle Mondfinsternis im ' + name + ' 2028</h1>'));
+  }
+});
+
 test('the last contact archives only the eclipse and keeps the month and Perseids current', (t) => {
   const end = last(eclipse);
-  const before = preview(t, new Date(Date.parse(end) - 1).toISOString());
+  const before = preview(t, justBefore(end));
   assert.match(before.page(eclipse.path, 'ongoing'), /Laufend/);
+  const both = before.page(august, 'current');
+  assert.match(both, /<h1>Himmelsereignisse im August 2027<\/h1>/);
+  assert.match(intro(both), /2\. August.*tagsüber.*Sonnenfinsternis.*Perseiden.*Nächte.*13\. August/);
+  assert.ok(description(both).includes(intro(both)));
   const after = preview(t, end);
   assert.equal(after.urls.length, before.urls.length - 1);
   const html = after.page(eclipse.path, 'archived');
@@ -140,6 +197,10 @@ test('the last contact archives only the eclipse and keeps the month and Perseid
   after.page(perseids.path, 'upcoming');
   const month = after.page(august, 'current');
   assert.match(month, /Beobachtungstermine[\s\S]+perseiden\.html[\s\S]+<h2>Archiv<\/h2>[\s\S]+sonnenfinsternis\.html/);
+  assert.match(intro(month), /Perseiden.*13\. August.*10:00 Uhr/);
+  assert.ok(description(month).includes(intro(month)));
+  assert.doesNotMatch(description(month), /Sonnenfinsternis|tagsüber/);
+  assert.equal(month.match(/class="monthHint"/g).length, 1);
 });
 
 test('a same-month correction keeps the link and cannot advertise a card with the old date', (t) => {
@@ -156,6 +217,26 @@ test('a same-month correction keeps the link and cannot advertise a card with th
   assert.ok(result.warnings.includes('Missing preview image for ' + eclipse.id));
 });
 
+test('topic previews keep the public document and omit coordinates, predictions and individual occurrences', (t) => {
+  const { dir } = preview(t, '2026-12-29T10:00:00Z');
+  for (const folder of ['orte', 'objekte', 'wissen']) {
+    for (const file of fs.readdirSync(path.join(dir, folder)).filter((f) => f.endsWith('.html'))) {
+      const html = read(dir, folder + '/' + file);
+      const tags = Object.fromEntries([...html.matchAll(/<meta property="og:([^"]+)" content="([^"]+)">/g)]
+        .map(([, key, value]) => [key, value]));
+      assert.equal(tags.title + ' · Sternenwetter', html.match(/<title>(.*?)<\/title>/)[1]);
+      assert.equal(tags.url, base + folder + '/' + file);
+      assert.equal(tags.image, base + 'vorschau/' + folder + '.jpg');
+      assert.ok(tags.description && tags['image:alt']);
+      if (tags.title.endsWith('?')) assert.doesNotMatch(tags.description, /^[^.!?]+\?/);
+      assert.equal(tags['image:width'], '1200');
+      assert.equal(tags['image:height'], '630');
+      assert.match(html, /name="twitter:card" content="summary_large_image"/);
+      assert.doesNotMatch(Object.values(tags).join(' '), /° (Nord|Ost)|[?&](ort|lat|lon|zeit|bogen)=|\d+ %|\d{2}:\d{2} Uhr|\b20\d\d\b/);
+    }
+  }
+});
+
 test('evergreen guides skip unconfirmed events, then fall back to the calendar without scripts', (t) => {
   const records = structuredClone(registry);
   const first = records.events.find((e) => e.id === perseids.id);
@@ -168,9 +249,13 @@ test('evergreen guides skip unconfirmed events, then fall back to the calendar w
   assert.ok(!page.includes(first.path));
   assert.ok(early.urls.includes(base + guide));
   assert.ok(early.page(first.path, 'unconfirmed').includes('../../../' + guide));
+  const month = early.page(august, 'current');
+  assert.match(intro(month), /Sonnenfinsternis/);
+  assert.doesNotMatch(intro(month) + description(month), /Perseiden/);
+  assert.equal(month.match(/class="monthHint"/g).length, 1);
   const done = preview(t, last(next), cwd);
   assert.ok(done.urls.includes(base + guide));
-  assert.match(read(done.dir, guide), /data-series="perseiden" href="\.\.\/index.html#special"/);
+  assert.match(read(done.dir, guide), /data-series="perseiden" href="\.\.\/index.html\?kategorie=meteor#special"/);
   assert.doesNotMatch(read(done.dir, guide), /noindex|unavailable_after|202[78]/);
 });
 
@@ -179,10 +264,21 @@ test('only remaining nights are shown and the year stays current after the Augus
   const html = gap.page(perseids.path, 'upcoming');
   assert.doesNotMatch(html, /22:30–04:21|2027-08-12T/);
   assert.match(html, /22:27–04:24/);
+  const oneNight = gap.page(august, 'current');
+  assert.match(intro(oneNight), /Perseiden.*Nacht vom 13\. auf den 14\. August/);
+  assert.doesNotMatch(oneNight, /vom 12\. auf den 13\./);
+  const before = preview(t, justBefore(last(perseids)));
+  const ongoing = before.page(august, 'current');
+  assert.match(ongoing, /Laufend/);
+  assert.equal(intro(ongoing), intro(oneNight));
+  assert.ok(description(ongoing).includes(intro(ongoing)));
   const dawn = preview(t, last(perseids));
-  assert.equal(dawn.urls.length, gap.urls.length - 2);
+  assert.equal(dawn.urls.length, before.urls.length - 2);
   assert.ok(dawn.page(perseids.path, 'archived').includes('href="../../../' + next.path + '"'));
-  dawn.page(august, 'archived');
+  const archive = dawn.page(august, 'archived');
+  assert.doesNotMatch(archive, /monthHint/);
+  assert.doesNotMatch(intro(archive) + description(archive), /Perseiden|Sonnenfinsternis|Maximum/);
+  dawn.page('ereignisse/2027/10/index.html', 'current');
   dawn.page('ereignisse/2027/index.html', 'current');
   dawn.page('ereignisse/index.html', 'current');
   dawn.page(next.path, 'upcoming');
@@ -190,6 +286,11 @@ test('only remaining nights are shown and the year stays current after the Augus
   assert.equal(final.urls.length, permanent);
   final.page('ereignisse/index.html', 'archived');
   assert.ok(!final.page(perseids.path, 'archived').includes(next.path));
+  for (const id of Object.keys(guides)) {
+    const category = id === 'sonnenfinsternis' ? 'solar' : id === 'mondfinsternis' ? 'lunar' : 'meteor';
+    const html = read(final.dir, 'wissen/' + id + '.html');
+    assert.ok(html.includes('data-series="' + id + '" href="../index.html?kategorie=' + category + '#special"'), id);
+  }
 });
 
 test('pruned events retain their sources and an overdue successor stays out of recommendations', (t) => {
@@ -237,6 +338,8 @@ test('Berlin month boundaries, exclusive midnight and a corrected path produce o
   for (const key of monthBoundary.listedMonths) {
     const html = result.page('ereignisse/' + key + '/index.html', 'current');
     assert.ok(html.includes('href="../../../' + overnight.path + '"'));
+    assert.match(intro(html), /Test &amp; Nacht/);
+    assert.doesNotMatch(description(html), /&amp;amp;/);
   }
   const notice = result.page(previous, 'moved');
   assert.match(notice, /Test &amp; Nacht/);

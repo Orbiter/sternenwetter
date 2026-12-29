@@ -1,6 +1,6 @@
 # Sternenwetter · Einen ISS-Überflug teilen
 
-**Konzept vom 28. Dezember 2026** · [Abgrenzung zu datierten Ereignissen](Ereignisse.md) · [Heutige ISS-Suche für Berlin](https://sternenwetter.de/?ort=berlin&ereignis=ISS#special)
+**Konzept vom 28. Dezember 2026** · [Abgrenzung zu datierten Ereignissen](Ereignisse.md) · [Heutige ISS-Suche für Berlin](../docs/objekte/iss.html?ort=berlin#special)
 
 **Ein Link soll dieselbe Passage wiederfinden, auch wenn sie inzwischen anders bewertet wird.** Dafür erhält die ISS eine einzige dauerhafte Objektseite. Der Link nennt die öffentliche Beobachtungsstation, eine UTC-Minute zur Identifikation des Überflugs und die gewählten Filter. Beim Öffnen berechnet der Browser die Passage neu. Auf dem Server gibt es weder einen Datensatz noch eine Datei pro Sichtung.
 
@@ -108,6 +108,8 @@ Die drei Minuten Toleranz und das 30-Minuten-Suchfenster sind Vorschläge für d
 ## 6. Ein dauerhaftes Dokument und keine Terminpflege
 
 Die Objektseite erklärt, wie man die ISS erkennt, wie Schatten und Dämmerung die Sichtbarkeit begrenzen und warum die Zeiten neu geprüft werden. Der Text ist auch ohne JavaScript sinnvoll. Für lokale Sichtungen ist JavaScript erforderlich. Fehlt der Zusatz nach dem Weiterleiten, öffnet sich die allgemeine ISS-Ansicht.
+
+Die [ISS-Seite](../docs/objekte/iss.html#special) zeigt direkt am Kalendereinstieg den ersten Treffer nach Anwendung der Orts-, Zeit-, Sicht- und Wetterfilter. Ein geteilter Link beschränkt die Berechnung auf die verlinkte Passage. Der [Browsertest](../tests/share-results.cjs) unterscheidet fehlende Bahndaten, fehlende beleuchtete Überflüge, leere Filterergebnisse und nicht bestätigte Links. Der Bezugszeitpunkt der Bahndaten und das Ende der Vorhersage erscheinen in Ortszeit.
 
 Nur `/objekte/iss.html` bekommt eine kanonische Adresse, einen Sitemap-Eintrag und eine zeitlose Linkvorschau. Der [Hinweis von Google zu Fragmenten](https://developers.google.com/search/docs/crawling-indexing/url-structure) ist hier relevant, weil die individuelle Auswahl ausschließlich dem Bedienzustand der App dient. Eine persönliche Vorschau mit garantierter Uhrzeit lässt sich so nicht liefern. Im Begleittext zum Teilen genügen „ISS-Überflug in Berlin am 28. Dezember · aktuelle Sichtbarkeit prüfen“ und der Link.
 

@@ -62,8 +62,21 @@ globalThis.EventLinks = (() => {
   }
 
   const invalid = { invalid: true };
+  // Calendar navigation is independent of sharing. Accept only the topics linked
+  // from the site and never turn a malformed month into a search across years.
+  function calendarFilters(params, years) {
+    const single = (key) => params.getAll(key).length === 1 ? params.get(key) : '';
+    const year = single('jahr'), month = single('monat'), topic = single('kategorie');
+    const period = /^\d{4}$/.test(year) && years.has(+year) && /^(?:0?[1-9]|1[0-2])$/.test(month);
+    return {
+      year: period ? year : '',
+      month: period ? String(+month) : '',
+      category: ['mutual', 'lunar', 'solar', 'meteor'].includes(topic) ? topics[topic] : '',
+    };
+  }
   const time = (s) => /^\d{12,13}$/.test(s) && +s < Date.UTC(2150, 0) ? +s : NaN;
-  function read(url) {
+  // The app supplies the document marker. URL-only callers can recognize both public paths.
+  function read(url, issPage = /\/objekte\/iss(?:\.html)?$/.test(url.pathname)) {
     const fragment = /^#(iss|satellit|zug)\?(.*)$/.exec(url.hash);
     const p = fragment ? new URLSearchParams(fragment[2]) : url.searchParams;
     if (!fragment && !p.has('eintrag')) return null;
@@ -84,7 +97,7 @@ globalThis.EventLinks = (() => {
         [...p.keys()].some((k) => !fields.includes(k))) return invalid;
     if (type === 'iss') {
       const parts = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)Z$/.exec(p.get('bogen'));
-      if (!parts || !url.pathname.endsWith('/objekte/iss.html')) return invalid;
+      if (!parts || !issPage) return invalid;
       at = Date.UTC(+parts[1], parts[2] - 1, +parts[3], +parts[4], +parts[5]);
       if (stamp(at) !== parts[0]) return invalid;
     } else if (type === 'satellit' && (!/^[1-9]\d{0,8}$/.test(id) || id === '25544')) return invalid;
@@ -120,5 +133,5 @@ globalThis.EventLinks = (() => {
     // A scheduled Starlink launch can subsequently have multiple visible trains.
     return hits.length === 1 && !(link.type === 'starlink' && hits[0].phase) ? hits : [];
   }
-  return { classify, build, read, match };
+  return { classify, build, read, match, calendarFilters };
 })();

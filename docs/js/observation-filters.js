@@ -28,6 +28,17 @@ globalThis.ObservationFilters = (() => {
     const list = f.directions.map((i) => labels[i]).join(' · ');
     return f.directions.length === 1 ? 45 * f.directions[0] + '° ' + list : list;
   }
+  // The ISS calculation already excludes points below 10°, even with an unrestricted slider.
+  function issLimits(f) {
+    const { time, alt, directions } = f || defaults();
+    const hours = !f || !hasTime(f) ? 'Alle Uhrzeiten'
+      : time.map((v) => clock(v).replace('⁺¹', '')).join('–') + ' Uhr';
+    const low = Math.max(10, alt[0]);
+    const height = alt[1] < 10 ? 'Bis ' + alt[1] + '° (ISS erst ab 10°)'
+      : alt[1] === 90 ? 'Ab ' + low + '° Höhe' : low + '–' + alt[1] + '° Höhe';
+    const az = directions.length ? directions.map((i) => names[i]).join(', ') : 'Alle Richtungen';
+    return [hours, height, az].join(' · ');
+  }
   function matches(point, f, zone) {
     if (!point || !(point.alt >= f.alt[0] && point.alt <= f.alt[1])) return false;
     if (f.directions.length && !f.directions.includes(sector(point.az))) return false;
@@ -219,5 +230,5 @@ globalThis.ObservationFilters = (() => {
       !selection.directions.length);
     draw();
   }
-  return { init, defaults, matches, sector, hasTime, cutoff };
+  return { init, defaults, matches, sector, hasTime, cutoff, issLimits };
 })();

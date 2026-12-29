@@ -14,6 +14,24 @@ const [orbit] = require('./iss.json');
 const iss = ISS.event({ orbit, retrieved: at }, at);
 const pass = { e: iss, originalAt: Date.parse('2026-12-28T04:08:20Z') };
 
+test('calendar links accept published topics and complete, supported year/month pairs', () => {
+  const filters = (search) => EventLinks.calendarFilters(new URLSearchParams(search), new Set([2027, 2028]));
+  const empty = { year: '', month: '', category: '' };
+  for (const month of ['8', '08']) {
+    assert.deepEqual(filters('jahr=2027&monat=' + month), { year: '2027', month: '8', category: '' });
+  }
+  for (const [topic, category] of Object.entries({ mutual: 'mutual', meteor: 'meteor,trail', lunar: 'lunar', solar: 'solar' })) {
+    const link = new URL('?kategorie=' + topic + '#special', base);
+    assert.deepEqual(filters(link.search), { ...empty, category });
+    assert.equal(read(link), null);
+  }
+  for (const bad of ['jahr=2027', 'monat=08', 'jahr=2027&monat=00', 'jahr=2027&monat=13', 'jahr=2027&monat=1e1',
+    'jahr=2027&monat=2&monat=1', 'jahr=2027&jahr=2028&monat=1', 'jahr=2029&monat=08', 'jahr=2027.0&monat=1',
+    'kategorie=constructor', 'kategorie=iss', 'kategorie=mutual&kategorie=lunar', 'kategorie=invalid']) {
+    assert.deepEqual(filters(bad), empty, bad);
+  }
+});
+
 test('all catalog entries have working targets, published documents always take priority', () => {
   let published = 0;
   for (const e of events) {
@@ -72,6 +90,17 @@ test('both ISS sources share the full geometric arc, independent of filters or r
   assert.ok(remaining.peak.start > pass.originalAt);
   assert.equal(remaining.peak.samples.filter((p) => ObservationFilters.matches(p, filters, station.timezone)).length, 0);
   assert.equal(SatellitePasses.remaining(arc, arc.arcEnd), null);
+});
+
+test('ISS links accept the extensionless alias but stay scoped to the ISS document', () => {
+  const url = build(pass, base, { station });
+  const short = new URL('objekte/iss' + url.hash, base);
+  const expected = read(url);
+  assert.equal(expected.type, 'iss');
+  assert.deepEqual(read(short), expected);
+  assert.equal(read(new URL('objekte/jupiter.html' + url.hash, base)).invalid, true);
+  assert.equal(read(new URL('objekte/iss-copy.html' + url.hash, base)).invalid, true);
+  assert.equal(read(new URL(short.href + '&ort=hamburg')).invalid, true);
 });
 
 test('satellites and trains require a station, a valid timestamp and an unambiguous arc', () => {

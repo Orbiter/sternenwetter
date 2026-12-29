@@ -252,6 +252,13 @@ meter::-moz-meter-bar { background: var(--gold) }
 }
 .entry b { display: block; font-size: 19px; font-weight: 620; letter-spacing: -.015em }
 .entry small { display: block; font-size: 14px; color: var(--muted); margin-top: 3px }
+.monthHint {
+  display: block;
+  margin-top: 5px;
+  color: var(--gold);
+  font-size: 14px;
+  text-wrap: pretty;
+}
 .day { text-align: center; color: var(--gold); font-weight: 660; font-size: 26px; line-height: 1.1 }
 .day small { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em }
 .topic {
@@ -306,6 +313,9 @@ footer a:first-child { margin-right: auto; font-weight: 650 }
   .entry { gap: 12px; grid-template-columns: 42px 34px 1fr auto }
   .entry b { font-size: 17px }
   .entry small { font-size: 13px }
+  [data-period*="/"] .layout { padding-top: 22px; gap: 24px }
+  [data-period*="/"] .list { margin-top: 6px }
+  [data-period*="/"] .entry { padding-block: 16px }
   .day { font-size: 23px }
   .topic { width: 34px }
   .topic svg { width: 20px }

@@ -99,11 +99,17 @@ globalThis.German = (() => {
   }
   const date = (t, z) => T.fmt(t, z, { day: '2-digit', month: '2-digit' });
   const stamp = (t, z) => date(t, z) + ' ' + T.label(t, z);
+  const forecastStamp = (f, z) =>
+    f?.issue != null ? 'Ausgabe ' + stamp(f.issue, z) : f ? 'Abruf ' + stamp(f.retrieved, z) : '';
   const range = (a, b, z) => T.label(a, z, true) + '–' + T.label(b, z, true) + ' Uhr';
   const nightClock = (n, t, z) => (date(t, z) === date(n.start, z) ? T.label(t, z) : stamp(t, z));
   const planet = (b) => `<i aria-hidden="true" class="planet ${b}">${b === 'Stars' ? '✦' : ''}</i>`;
   const bearing = (b, s) => (b === 'Stars' ? 'Zum Zenit' : s.alt < 0 ? 'Unter dem Horizont' : dir(s.az));
-  const altitude = (b, s) => (b === 'Stars' ? 'Sonne ' + deg(s.sun) : deg(s.alt) + ' Höhe');
+  function altitude(b, s) {
+    if (b === 'Stars') return 'Sonne ' + deg(s.sun);
+    // Don't round a rejected position up to the 10° recommendation threshold.
+    return s.alt >= 9.5 && s.alt < 10 ? 'knapp unter 10° Höhe' : deg(s.alt) + ' Höhe';
+  }
   const display = (s, b, z) =>
     `${T.label(s.t + H / 2, z)} Uhr · ${bearing(b, s)} · ${altitude(b, s)} · ${weatherName(s)}${s.cloud == null ? '' : ' ' + num(s.cloud, ' %', 1)} · Niederschlag ${num(s.rain, ' mm', 2)} · ${reasons[s.reason]}`;
   const subject = (b) => (b === 'Moon' ? 'Der Mond' : name[b]);
@@ -206,6 +212,77 @@ globalThis.German = (() => {
       lead: position,
       detail: weather + ' ' + (n.reason === 'loading' ? '' : 'Ob die Sicht frei ist, bleibt offen.'),
     };
+  }
+  function nightAnswer(m) {
+    const { n, zone: z, slot: s, mid, status, forecast } = m;
+    $('date').textContent =
+      (m.objectPage ? m.place.title : m.night ? 'Nacht' : 'Heute Nacht') +
+      ' · ' + date(n.start, z) + ' – ' + date(n.end, z) + ' · Ortszeit';
+    const [down] = m.e.crossings('Sun', n.start, n.end, -1, -18);
+    const [up] = m.e.crossings('Sun', n.start, n.end, 1, -18);
+    const dark = down && up
+      ? `Astronomisch dunkel <em>${T.label(down, z)}–${T.label(up, z)} Uhr</em>`
+      : 'Keine astronomische Dunkelheit';
+    const moon = s.moon < 0
+      ? 'Mond unter dem Horizont'
+      : `Mond ${num(s.fraction * 100, ' %')} beleuchtet · ${deg(s.moon)} hoch`;
+    const light = m.body !== 'Stars' || s.sun <= -18 ? ''
+      : s.sun > -12 ? 'Zu hell. Für Sterne sollte die Sonne mindestens 12° unter dem Horizont stehen.'
+      : 'Die Sonne steht 12° bis 18° unter dem Horizont. In dieser Dämmerung können helle Sterne sichtbar sein.';
+    const weather = status !== 'fresh' || s.cloud == null
+      ? 'Bewölkung unbekannt · ' + reasons[status === 'fresh' ? 'missing' : status]
+      : `Bewölkung ${cloud(s)}${s.rain > 0 ? ' · ' + num(s.rain, ' mm', 2) + ' Niederschlag' : ''}`;
+    const issue = forecastStamp(forecast, z);
+    $('answer').innerHTML = `<div class="outlook">${dark}</div>
+      <div class="facts"><span>${icon('clock', 17)}${T.label(mid, z)} Uhr</span><span>${icon('moon', 17)}${moon}</span></div>
+      ${light ? `<p>${icon('info', 16)}<span>${light}</span></p>` : ''}
+      <p>${icon('cloud', 17)}<span>${weather}${issue ? ' · ' + issue + ' Uhr' : ''}</span></p>`;
+  }
+  function positionAnswer(m, moon) {
+    const { n, zone: z, slot: s, body: b, mid, evening } = m;
+    $('date').textContent = m.place.title + ' · ' +
+      T.fmt(mid, z, { weekday: 'short', day: 'numeric', month: 'long' }) + ' · Ortszeit';
+    const position = s.alt < 0
+      ? num(-s.alt, '°', 1) + ' unter dem Horizont'
+      : bearing(b, s) + ' · ' + altitude(b, s);
+    const weather = s.cloud == null ? '' : ' · ' + cloud(s) + ' Bewölkung';
+    const reason = {
+      light: 'Zu hell. Die Sonne muss mindestens 6° unter dem Horizont stehen.',
+      low: n.reason === 'low'
+        ? subject(b) + ' bleibt bei Dunkelheit unter 10° Höhe.'
+        : 'Zu dieser Stunde steht ' + (b === 'Moon' ? 'der Mond' : name[b]) + ' zu tief. Nötig sind mindestens 10° Höhe.',
+      phase: 'Die Mondsichel ist zu schmal. Wir empfehlen mindestens 2 % Beleuchtung.',
+      obstacle: reasons.obstacle,
+      good: reasons.good + weather,
+      marginal: reasons.marginal + weather,
+      cloud: reasons.cloud + weather,
+      rain: reasons.rain + ' · ' + num(s.rain, ' mm', 2),
+      poor: reasons.poor + weather,
+    }[s.reason] || 'Nur astronomisch · ' + reasons[s.reason];
+    let detail = reason;
+    if (s.t + H <= m.now) detail = 'Vergangene Stunde · ' + reason;
+    else if (s.t < m.now) detail = 'Laufende Stunde · ' + reason;
+    else if (evening && s.g != null && date(mid, z) !== date(n.start, z) && !evening.peak) {
+      if (evening.reason === 'low') detail = 'Am Abend noch zu tief. ' + reason;
+      else if (['rain', 'cloud', 'poor'].includes(evening.reason))
+        detail = 'Am Abend ungünstige Bedingungen. ' + reason;
+    }
+
+    const best = n.peak || m.alternative?.peak;
+    const sky = n.geometry || m.alternative?.geometry;
+    let more = '';
+    if (best && best.t !== s.t) {
+      const label = n.peak ? 'Beste Zeit der Nacht' : 'Nächste Chance';
+      more = `<button class="link" data-time="${best.t}">${label} · ${stamp(best.t + H / 2, z)} Uhr →</button>`;
+    } else if (!best && sky && !['cloud', 'rain', 'poor'].includes(sky.reason) &&
+        sky.t !== s.t && (s.g == null || sky.alt > s.alt)) {
+      more = `<button class="link" data-time="${sky.t}">${altitude(b, sky)} · ${stamp(sky.t + H / 2, z)} Uhr →</button>`;
+    }
+    const illumination = b === 'Moon'
+      ? `<div class="facts"><span>${icon('moon', 17)}${phase(moon.phase)} · ${num(moon.fraction * 100, ' %', 1)} beleuchtet</span></div>`
+      : '';
+    $('answer').innerHTML = `<div class="outlook"><em>${T.label(mid, z)} Uhr</em> · ${position}</div>${illumination}
+      <p>${icon('info', 16)}<span>${detail}</span>${more}</p>`;
   }
   function answer(m) {
     const { n, zone: z, body: b } = m;
@@ -332,7 +409,7 @@ globalThis.German = (() => {
     const { forecast: f, station: p, zone: z } = m;
     const link = 'https://laufwetter.de/ort/' + encodeURIComponent(p.url.slice(0, -5)) + '/';
     const station = `<a href="${link}">${esc(f?.name || p.name || p.title)}</a> · ${num(m.distance, ' km', 1)} · ${esc(z)}`;
-    const issue = f?.issue ? 'Ausgabe ' + stamp(f.issue, z) : f ? 'Abruf ' + stamp(f.retrieved, z) : '';
+    const issue = forecastStamp(f, z);
     const state =
       m.status === 'fresh'
         ? {
@@ -367,8 +444,8 @@ globalThis.German = (() => {
           n.slots[0];
         const info = m.e.detail(b, best.t + H / 2);
         return `<article class="panel"><h3><button data-body="${b}">${planet(b)} ${name[b]}${icon('next', 16)}</button></h3>
-      <strong>${n.peak ? reasons[n.quality] + ' · ' + range(n.startTime, n.endTime, z) : n.geometry ? reasons[n.reason] : outlook(n, b, z).lead}</strong>
-      <div>${n.peak ? 'Beste Sicht' : 'Position'} · ${nightClock(n, best.t + H / 2, z)} Uhr · ${bearing(b, best)} · ${deg(best.alt)} · ${num(info.mag, ' mag', 1)}</div><p>${tips[b]}</p>
+      <strong><span data-nosnippet>${n.peak ? reasons[n.quality] + ' · ' + range(n.startTime, n.endTime, z) : n.geometry ? reasons[n.reason] : outlook(n, b, z).lead}</span></strong>
+      <div data-nosnippet>${n.peak ? 'Beste Sicht' : 'Position'} · ${nightClock(n, best.t + H / 2, z)} Uhr · ${bearing(b, best)} · ${deg(best.alt)} · ${num(info.mag, ' mag', 1)}</div><p>${tips[b]}</p>
       <a href="${m.root}objekte/${slug(b)}.html?ort=${encodeURIComponent(Places.id(m.station))}#guide">${name[b]} finden</a></article>`;
       })
       .join('');
@@ -386,7 +463,23 @@ globalThis.German = (() => {
     for (const btn of $('targets').children) btn.setAttribute('aria-pressed', btn.dataset.body === m.body);
     const target = $('targets').querySelector('[aria-pressed=true]');
     $('targets').scrollLeft = target.offsetLeft - $('targets').clientWidth / 2 + target.clientWidth / 2;
-    answer(m);
+    const intro = $('nightIntro');
+    if (m.objectPage) {
+      const heading = document.querySelector('.hero h1');
+      heading.dataset.original ??= heading.textContent;
+      intro.hidden = $('nightLinks').hidden = $('guide').hidden = m.body !== m.objectPage;
+      const moons = $('jupiterMoons');
+      if (moons) {
+        const station = m.manual ? '' : '&ort=' + encodeURIComponent(Places.id(m.station));
+        moons.setAttribute('href', m.root + 'index.html?kategorie=mutual' + station + '#special');
+      }
+      const title = intro.hidden ? name[m.body] + ' finden' : heading.dataset.original;
+      if (heading.textContent !== title) {
+        heading.textContent = title;
+        document.title = title + ' · Sternenwetter';
+      }
+    }
+    if (!intro || intro.hidden) answer(m);
     strip(m);
     source(m);
     cards(m);
@@ -423,6 +516,17 @@ globalThis.German = (() => {
   }
   function hour(m, scroll) {
     const { slot: s, body: b, zone: z, mid, n } = m;
+    const moon = m.e.detail('Moon', mid);
+    const intro = $('nightIntro');
+    if (intro && !intro.hidden) {
+      const position = m.objectPage && b !== 'Stars';
+      if (position) positionAnswer(m, moon);
+      else nightAnswer(m);
+      // Lock the displayed hour even if a forecast arrives on the way to the map.
+      const map = $('nightLinks').querySelector('a[href="#map"]');
+      map.dataset.time = s.t;
+      map.textContent = position && s.alt >= 0 ? 'Auf der Karte zeigen' : 'Himmelskarte';
+    }
     const time = T.label(mid, z) + ' Uhr';
     $('calendar').disabled =
       s.t < m.now || ['rain', 'cloud', 'poor', 'low', 'light', 'phase', 'obstacle'].includes(s.reason);
@@ -453,7 +557,6 @@ globalThis.German = (() => {
           : `<i style="transform:rotate(${-s.az}deg)">${icon('arrow', 17)}</i>`;
     $('bearing').innerHTML = `${pointer} ${bearing(b, s)} · ${rise}`;
     $('sky').setAttribute('aria-label', display(s, b, z));
-    const moon = m.e.detail('Moon', mid);
     $('selected').innerHTML =
       `<div><strong>${date(s.t, z)} · ${range(s.t, s.t + H, z)}</strong> · ${s.t < m.now ? 'Bereits begonnen' : reasons[s.reason]} <span>· ${phase(moon.phase)} (${num(moon.fraction * 100, ' %')})</span></div>
       <div>${weatherSymbol(s)} ${weatherName(s)}${s.cloud == null ? '' : ' · ' + num(s.cloud, ' %', 1)} ${icon('drop', 15)} ${s.rain == null ? 'Niederschlag unbekannt' : num(s.rain, ' mm', 2)}</div>`;
@@ -610,7 +713,7 @@ globalThis.German = (() => {
   function location(m, inline = false) {
     const form = `<label class="search">${icon('search')}<input autofocus type="search" id="search" aria-label="Ort suchen" placeholder="Ort suchen"></label>
       <small id="count"></small><div id="results"></div>
-      <button id="geo">${icon('location')} Standort verwenden</button><small id="error" role="status"></small>
+      <button id="geo">${icon('location')} Standort verwenden</button><small><span id="error" role="status" data-nosnippet></span></small>
       <details><summary>Koordinaten eingeben</summary><form id="coordinates">
       <label>Breite (°)<input id="lat" type="number" step="any" min="-90" max="90" required></label>
       <label>Länge (°)<input id="lon" type="number" step="any" min="-180" max="180" required></label>

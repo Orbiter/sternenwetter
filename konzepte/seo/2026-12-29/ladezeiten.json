@@ -1,0 +1,185 @@
+{
+  "date": "2026-12-29T10:00:00Z",
+  "chrome": "159.0.8154.113",
+  "node": "v24.24.0",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "measurements": {
+    "normal": {
+      "orte/berlin.html": {
+        "before": {
+          "category": "",
+          "responses": 48,
+          "encodedBodyBytes": 1375633,
+          "decodedBodyBytes": 3433877,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [188, 188, 187, 174, 188, 190, 189],
+          "calendarReadyMs": [2105, 2109, 2095, 2123, 2078, 2091, 2090],
+          "calendarWaitMs": [0, 0, 0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375835, 1375835, 1375835, 1375835, 1375835, 1375835, 1375835]
+        },
+        "after": {
+          "category": "",
+          "responses": 47,
+          "encodedBodyBytes": 535215,
+          "decodedBodyBytes": 1105852,
+          "eventDataBytes": 0,
+          "firstAnswerMs": [125, 133, 125, 121, 130, 122, 119],
+          "calendarReadyMs": [null, null, null, null, null, null, null],
+          "calendarWaitMs": [1851, 1836, 1846, 1841, 1855, 1833, 1843],
+          "withCalendarBytes": [1377293, 1377293, 1377293, 1377293, 1377293, 1377293, 1377293]
+        }
+      },
+      "objekte/jupiter.html": {
+        "before": {
+          "category": "",
+          "responses": 48,
+          "encodedBodyBytes": 1375349,
+          "decodedBodyBytes": 3433418,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [188, 184, 187, 185, 184, 155, 182],
+          "calendarReadyMs": [2108, 2092, 2155, 2121, 2104, 2092, 2127],
+          "calendarWaitMs": [0, 0, 0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375551, 1375551, 1375551, 1375551, 1375551, 1375551, 1375551]
+        },
+        "after": {
+          "category": "",
+          "responses": 47,
+          "encodedBodyBytes": 534937,
+          "decodedBodyBytes": 1105393,
+          "eventDataBytes": 0,
+          "firstAnswerMs": [140, 128, 125, 118, 120, 133, 122],
+          "calendarReadyMs": [null, null, null, null, null, null, null],
+          "calendarWaitMs": [1855, 1841, 1851, 1845, 1858, 1833, 1853],
+          "withCalendarBytes": [1377015, 1377015, 1377015, 1377015, 1377015, 1377015, 1377015]
+        }
+      },
+      "objekte/iss.html": {
+        "before": {
+          "category": "iss",
+          "responses": 48,
+          "encodedBodyBytes": 1375405,
+          "decodedBodyBytes": 3433795,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [185, 171, 170, 170, 171, 172, 185],
+          "calendarReadyMs": [185, 171, 170, 170, 171, 172, 185],
+          "calendarWaitMs": [0, 0, 0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375607, 1375607, 1375607, 1375607, 1375607, 1375607, 1375607]
+        },
+        "after": {
+          "category": "iss",
+          "responses": 48,
+          "encodedBodyBytes": 1376874,
+          "decodedBodyBytes": 3439764,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [184, 174, 169, 172, 185, 184, 186],
+          "calendarReadyMs": [184, 174, 169, 172, 185, 184, 186],
+          "calendarWaitMs": [0, 0, 0, 0, 0, 0, 0],
+          "withCalendarBytes": [1377076, 1376874, 1377076, 1377076, 1377076, 1377076, 1377076]
+        }
+      }
+    },
+    "direct": {
+      "orte/berlin.html": {
+        "before": {
+          "category": "",
+          "responses": 48,
+          "encodedBodyBytes": 1375633,
+          "decodedBodyBytes": 3433877,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [169, 190, 192, 167, 191],
+          "calendarReadyMs": [2131, 2124, 2127, 2095, 2158],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375633, 1375633, 1375633, 1375633, 1375633]
+        },
+        "after": {
+          "category": "",
+          "responses": 48,
+          "encodedBodyBytes": 1377091,
+          "decodedBodyBytes": 3439836,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [157, 157, 163, 150, 158],
+          "calendarReadyMs": [1982, 1950, 2001, 1986, 1954],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1377091, 1377091, 1377091, 1377091, 1377091]
+        }
+      },
+      "objekte/jupiter.html": {
+        "before": {
+          "category": "",
+          "responses": 48,
+          "encodedBodyBytes": 1375349,
+          "decodedBodyBytes": 3433418,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [189, 184, 184, 185, 183],
+          "calendarReadyMs": [2107, 2091, 2094, 2109, 2112],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375349, 1375349, 1375349, 1375349, 1375349]
+        },
+        "after": {
+          "category": "",
+          "responses": 48,
+          "encodedBodyBytes": 1376813,
+          "decodedBodyBytes": 3439377,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [1947, 154, 160, 154, 1944],
+          "calendarReadyMs": [1947, 1932, 1971, 1944, 1944],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1376813, 1376813, 1376813, 1376813, 1376813]
+        }
+      },
+      "objekte/iss.html": {
+        "before": {
+          "category": "iss",
+          "responses": 48,
+          "encodedBodyBytes": 1375405,
+          "decodedBodyBytes": 3433795,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [170, 184, 170, 184, 184],
+          "calendarReadyMs": [170, 184, 170, 184, 184],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375405, 1375405, 1375405, 1375405, 1375405]
+        },
+        "after": {
+          "category": "iss",
+          "responses": 48,
+          "encodedBodyBytes": 1376874,
+          "decodedBodyBytes": 3439764,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [184, 184, 185, 172, 184],
+          "calendarReadyMs": [184, 184, 185, 172, 184],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1376874, 1376874, 1376874, 1376874, 1376874]
+        }
+      }
+    },
+    "moons": {
+      "objekte/jupiter.html": {
+        "before": {
+          "category": "mutual",
+          "responses": 48,
+          "encodedBodyBytes": 1375349,
+          "decodedBodyBytes": 3433418,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [199, 198, 171, 199, 200],
+          "calendarReadyMs": [2110, 2136, 2142, 2131, 2097],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1375349, 1375349, 1375349, 1375349, 1375349]
+        },
+        "after": {
+          "category": "mutual",
+          "responses": 48,
+          "encodedBodyBytes": 1376813,
+          "decodedBodyBytes": 3439377,
+          "eventDataBytes": 841876,
+          "firstAnswerMs": [159, 198, 164, 162, 161],
+          "calendarReadyMs": [198, 198, 206, 203, 204],
+          "calendarWaitMs": [0, 0, 0, 0, 0],
+          "withCalendarBytes": [1376813, 1376813, 1376813, 1376813, 1376813]
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@
 (() => {
   const R = EventRuntime, V = EventView;
   const $ = (selector) => document.querySelector(selector);
-  const { event, root } = $('main').dataset;
+  const { event, root, period } = $('main').dataset;
   const content = $('.content'), eyebrow = $('.eyebrow');
   function entries(now) {
     return R.pages().map((record) => ({
@@ -38,17 +38,21 @@
     let previous;
     R.watch((now) => {
       const items = entries(now).filter((item) => ids.has(item.record.id));
-      const signature = items.map((item) => item.status.state).join();
+      // An entire night can elapse while the tab is hidden. The shower may
+      // still be upcoming, but only its second night is left.
+      const signature = items.map(({ status }) => status.state + '/' + status.nextChangeAt).join();
       if (previous === signature) return;
       previous = signature;
-      const view = V.overview(items, root);
+      const view = V.overview(items, root, period);
       const focused = document.activeElement?.dataset.entry;
       if (content.innerHTML !== view.content) content.innerHTML = view.content;
       if (focused) content.querySelector('[data-entry="' + focused + '"]')?.focus({ preventScroll: true });
+      if ($('.intro p').textContent !== view.lead) $('.intro p').textContent = view.lead;
+      $('meta[name=description]').content = view.description;
       if (document.body.dataset.state !== view.state) {
         document.body.dataset.state = view.state;
         eyebrow.innerHTML = icon('calendar', 17) + ' ' + V.labels[view.state];
-        retire(V.labels[view.state] + ' · ' + $('h1').textContent, view.lead);
+        retire(view.title, view.lead);
       }
     });
     return;
@@ -83,9 +87,10 @@
     station = selected;
     const id = Places.id(station);
     for (const link of document.querySelectorAll('a[href$="#special"]')) {
-      const url = new URL(link.href);
-      url.searchParams.set('ort', id);
-      link.href = url.href;
+      const [path, query] = link.getAttribute('href').split('#')[0].split('?');
+      const params = new URLSearchParams(query);
+      params.set('ort', id);
+      link.href = path + '?' + params + '#special';
     }
     const caption = $('.comparison caption');
     if (!caption) return;

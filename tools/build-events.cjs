@@ -7,9 +7,7 @@ const { card } = require('./event-cards.cjs');
 const guides = require('./event-guides.cjs');
 const template = fs.readFileSync(path.join(__dirname, 'event-template.html'), 'utf8');
 require('../docs/js/event-view.js');
-const { labels, notice, date, clock, comparison, observingTimes, actions } = EventView;
-const zone = 'Europe/Berlin';
-const month = (key) => NightTime.fmt(Date.parse(key.replace('/', '-') + '-01T12:00Z'), zone, { month: 'long' });
+const { labels, notice, date, month, clock, comparison, observingTimes, actions } = EventView;
 const index = (key) => 'ereignisse/' + (key ? key + '/' : '') + 'index.html';
 
 function describe(record, catalog, now) {
@@ -66,10 +64,11 @@ function details(item, entries, cities, root) {
   };
 }
 
-function guideList(root) {
-  const rows = Object.entries(guides).map(([id, guide]) =>
+function guideList(root, items) {
+  const series = items && new Set(items.map((item) => item.record.seriesId));
+  const rows = Object.entries(guides).filter(([id]) => !series || series.has(id)).map(([id, guide]) =>
     `<li><a href="${root}wissen/${id}.html">${guide.title} ${icon('next', 17)}</a></li>`);
-  return `<nav class="box periods"><h2>Ratgeber</h2><ul>${rows.join('')}</ul></nav>`;
+  return rows.length ? `<nav class="box periods" aria-label="Ratgeber"><h2>Ratgeber</h2><ul>${rows.join('')}</ul></nav>` : '';
 }
 
 function guidePage(series, guide, entries, root) {
@@ -78,7 +77,7 @@ function guidePage(series, guide, entries, root) {
   const sections = guide.sections.map(([title, text]) => `<section><h2>${title}</h2><p>${text}</p></section>`);
   const url = guide.url || 'https://science.nasa.gov/solar-system/meteors-meteorites/' + guide.source + '/';
   return {
-    state: 'guide', heading, title: heading, lead: guide.lead, description: guide.lead,
+    state: 'guide', heading: esc(heading), title: esc(heading), lead: esc(guide.lead), description: esc(guide.lead),
     eyebrow: `<span>Ratgeber</span> ${guide.season}`,
     content: sections.join('\n') + `<section class="sources"><h2>Weiterlesen</h2>
       <p><a href="${url}" rel="noreferrer">NASA · ${guide.title} ↗</a></p>
@@ -88,38 +87,25 @@ function guidePage(series, guide, entries, root) {
   };
 }
 
-function overview(items, periods, root) {
-  const { content, state, lead, active } = EventView.overview(items, root);
+function overview(items, periods, root, key) {
+  const view = EventView.overview(items, root, key);
   const links = periods.map((key) => {
     const title = key.includes('/') ? month(key) + ' ' + key.slice(0, 4) : key;
     return `<li><a href="${root}${index(key)}">${title} ${icon('next', 17)}</a></li>`;
   });
   const nav = links.length ? `<nav class="box periods"><h2>${icon('calendar')} ${periods[0].includes('/') ? 'Monate' : 'Jahre'}</h2><ul>${links.join('')}</ul></nav>` : '';
-  const aside = nav + `<a class="action" href="${root}index.html#special">Zum Himmelskalender ${icon('next', 16)}</a>`;
-  return { content, aside, state, lead, active };
+  const monthly = key.length === 7;
+  const filter = monthly ? `?jahr=${key.slice(0, 4)}&amp;monat=${key.slice(5)}` : '';
+  const calendarHref = root + 'index.html' + filter + '#special';
+  const label = monthly ? 'Alle Ereignisse dieses Monats' : 'Zum Himmelskalender';
+  const action = `<a class="action" href="${calendarHref}">${label} ${icon('next', 16)}</a>`;
+  const aside = monthly ? action + guideList(root, items) + nav : nav + action + (!key ? guideList(root) : '');
+  return { ...view, aside, calendarHref };
 }
 
-function sharing(record, title, description, root, base, output) {
-  const image = card(record);
-  const tags = [
-    ['og:type', 'website'],
-    ['og:site_name', 'Sternenwetter'],
-    ['og:locale', 'de_DE'],
-    ['og:title', title],
-    ['og:description', description],
-    ['og:url', esc(new URL(record.path, base).href)],
-  ];
-  if (fs.existsSync(path.join(output, image.file))) {
-    tags.push(
-      ['og:image', esc(new URL(image.file, base).href)],
-      ['og:image:type', 'image/jpeg'],
-      ['og:image:width', '1200'],
-      ['og:image:height', '630'],
-      ['og:image:alt', esc(image.title + ' · ' + image.date + ' · Sternenwetter')],
-    );
-  } else console.warn('Missing preview image for ' + record.id + '. Run node tools/event-cards.cjs');
+function sharing(record) {
   return {
-    social: tags.map(([property, value]) => `<meta property="${property}" content="${value}">`).join('\n'),
+    preview: card(record),
     share: `\n      <div class="eventShare" hidden>${German.eventButtons()}</div>`,
     dialog: `<dialog id="dialog" aria-labelledby="modalTitle">
   <div class="head"><h2 id="modalTitle"></h2><button id="close" aria-label="Schließen">${icon('close')}</button></div>
@@ -138,13 +124,14 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
   }
   function render(file, key, fields, indexable, robots = '') {
     const root = rootFor(file);
-    const parts = [`<a href="${root}index.html">Start</a>`];
-    if (file !== index('')) parts.push(`<a href="${root}${index('')}">Ereignisse</a>`);
-    else parts.push('<span aria-current="page">Ereignisse</span>');
+    const trail = [{ name: 'Start', target: 'index.html' }, { name: 'Ereignisse', target: index('') }];
     for (const period of new Set([key.slice(0, 4), key])) {
       if (period && file !== index(period))
-        parts.push(`<a href="${root}${index(period)}">${period.length === 4 ? period : month(period)}</a>`);
+        trail.push({ name: period.length === 4 ? period : month(period), target: index(period) });
     }
+    const parts = trail.map(({ name, target }) => target === file
+      ? `<span aria-current="page">${esc(name)}</span>`
+      : `<a href="${root}${target}">${esc(name)}</a>`);
     const scripts = ['time', 'icons', 'event-status', 'event-pages', 'event-runtime', 'event-view'];
     const assets = [];
     if (fields.eventId) {
@@ -158,7 +145,8 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
     }
     scripts.push('event-page');
     writePage(file, template, {
-      social: '', eventId: '', payload: '', share: '', dialog: '',
+      trail, eventId: '', payload: '', share: '', dialog: '', calendarHref: root + 'index.html#special',
+      periodAttribute: key && !fields.eventId ? ` data-period="${key}"` : '',
       scripts: [...assets, ...scripts.map((name) => `<script defer src="${root}js/${name}.js"></script>`)].join('\n'),
       ...fields,
       crumbs: parts.join(icon('next', 14)),
@@ -166,9 +154,18 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
       robots: indexable ? robots : '<meta name="robots" content="noindex">',
     }, indexable);
   }
+  // An archived occurrence still needs a distinct heading when another
+  // occurrence with the same title falls in the same year.
+  const annualTitle = (item) => item.name + ' ' + item.key.slice(0, 4);
+  const titles = new Map();
+  for (const item of entries) {
+    const title = annualTitle(item);
+    titles.set(title, (titles.get(title) || 0) + 1);
+  }
   for (const item of entries) {
     const { record, name, at, key, status, lead } = item;
-    const heading = name + ' ' + key.slice(0, 4);
+    const heading = titles.get(annualTitle(item)) > 1
+      ? name + ' im ' + month(key) + ' ' + key.slice(0, 4) : annualTitle(item);
     const prefix = status.canPlan ? '' : labels[status.state] + ' · ';
     const title = prefix + record.archive.title + ' am ' + date(at);
     const description = name + ' am ' + date(at) + '. ' + lead;
@@ -192,7 +189,7 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
       eyebrow: `<span>${labels[status.state]}</span> ${icon('calendar', 17)} ${date(at)}`,
       lead,
       ...details(item, entries, cities, root),
-      ...sharing(record, esc(title), description, root, base, output),
+      ...sharing(record),
     }, status.canPlan, status.canPlan ? `<meta name="robots" content="unavailable_after: ${record.windows.at(-1).endsAt}">` : '');
     for (const period of monthsFor(record)) {
       include(period, item);
@@ -211,13 +208,11 @@ module.exports = function buildEvents({ published, catalog, now, cities, rootFor
     const file = index(key);
     const links = !key ? keys.filter((s) => s.length === 4)
       : keys.filter((s) => s !== key && s.startsWith(key.slice(0, 4) + '/'));
-    const heading = !key ? 'Himmelsereignisse' : key.length === 4 ? 'Himmelsereignisse ' + key : month(key) + ' ' + key.slice(0, 4);
-    const { state, lead, active, content, aside } = overview(items, links, rootFor(file));
+    const { state, heading, title, lead, description, active, content, aside, calendarHref } = overview(items, links, rootFor(file), key);
     render(file, key, {
-      state, heading, title: (active ? '' : labels[state] + ' · ') + (key.length === 7 ? 'Himmelsereignisse im ' : '') + heading,
-      description: heading + '. ' + lead, lead,
+      state, heading, title, description: esc(description), lead: esc(lead),
       eyebrow: icon('calendar', 17) + ' ' + (active ? (key.length === 7 ? 'Monatsübersicht' : 'Kalender') : labels[state]),
-      content, aside: aside + (!key ? guideList(rootFor(file)) : ''),
+      content, aside, calendarHref,
     }, active);
   }
   for (const [series, guide] of Object.entries(guides)) {

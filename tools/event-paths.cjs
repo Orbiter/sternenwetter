@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const EventStatus = require('../docs/js/event-status.js');
+const { siteRoot, publicUrl } = require('./site-urls.cjs');
 require('../docs/js/time.js');
 
 function check(ok, message) {
@@ -220,7 +221,7 @@ function sourceLinks(record) {
     .join('<br>');
 }
 
-function writeNotices(registry, output, base = 'https://sternenwetter.de/') {
+function writeNotices(registry, output, base = siteRoot()) {
   validate(registry);
   for (const p of registry.events) {
     if (!p.previousPaths.length) continue;
@@ -228,7 +229,7 @@ function writeNotices(registry, output, base = 'https://sternenwetter.de/') {
     const date = NightTime.fmt(Date.parse(p.archive.at), 'Europe/Berlin', { dateStyle: 'long' });
     for (const old of p.previousPaths) {
       const relative = (target) => path.posix.relative(path.posix.dirname(old), target);
-      const canonical = escapeHTML(new URL(old, base).href);
+      const canonical = escapeHTML(publicUrl(old, base));
       const file = path.join(output, old);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       const html = [

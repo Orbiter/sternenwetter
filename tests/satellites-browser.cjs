@@ -95,7 +95,7 @@ const satcat =
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const enter = () => click('[data-category=satellite]');
     await p.goto(base + 'orte/berlin.html');
-    await ready();
+    await p.waitForSelector('#status:has-text("Live-Abruf")');
     assert.deepEqual(requests, []);
     await enter();
     assert.deepEqual(requests, ['?GROUP=visual&FORMAT=csv']);
@@ -159,7 +159,6 @@ const satcat =
     await ready();
     await p.waitForSelector('article:has-text("TEST 101101")');
     await p.reload();
-    await ready();
     await enter();
     await click('[data-sat-set=saved]');
     assert.match(await text('#eventRows'), /TEST 101101/);
@@ -167,7 +166,6 @@ const satcat =
     broken = true;
     await p.clock.setFixedTime(new Date(start + 3 * 3600000));
     await p.reload();
-    await ready();
     await enter();
     assert.match(await text('#satMessage'), /403/);
     assert.match(await text('#eventRows'), /TEST 101101/);
@@ -186,7 +184,6 @@ const satcat =
       });
     });
     await p.goto(pathToFileURL('docs/orte/berlin.html').href);
-    await ready();
     await enter();
     assert.match(await text('#satCoverage'), /Nur in diesem Tab/);
     assert.match(await text('#eventRows'), /TEST 101101/);

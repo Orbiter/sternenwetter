@@ -229,7 +229,7 @@ test('two hours of cloud history cross UTC midnight and keep the original sampli
   assert.ok(fresh(frames, now));
   assert.equal(frames.length, 13);
   assert.equal(frames[0].at, end - 2 * H);
-  assert.equal(frames[0].url, 'https://laufwetter.de/clouds/2026-12-28/2250Z/');
+  assert.equal(frames[0].tileUrl, '/clouds/2026-12-28/2250Z/{x}/{y}.png');
   assert.equal(frames.at(-1).at, end);
 });
 const event = { kind: 'night', target: 'Jupiter' };

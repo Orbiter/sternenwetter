@@ -68,6 +68,7 @@ function verifySite(root, registry, catalog, report, base = siteRoot()) {
   for (const station of assignment('js/catalog.js', 'Catalog'))
     requireFile('weather/' + station.stationId + '.js', 'js/catalog.js');
   requireFile('js/satellite-worker.js', 'js/satellite-panel.js');
+  requireFile('vendor/cloud-film.js', 'js/observation-clouds.js');
   for (const ext of ['css', 'js'])
     requireFile('vendor/maplibre/maplibre-gl.' + ext, 'js/observation-basemap.js');
   if (requireFile('manifest.webmanifest', 'site')) {

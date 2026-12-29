@@ -93,7 +93,7 @@ globalThis.CloudComparison = (() => {
       observed = frame.reading.value;
     }
     const set = (id, value) => (document.getElementById(id).textContent = value);
-    set('obsCloudPlace', place.title + ' · ' + NightTime.label(at, 'Europe/Berlin') + ' Uhr');
+    set('obsCloudPlace', place.title + ' · Aufnahme ' + NightTime.zonedClock(at, context.zone));
     set('obsCloudVerdict', verdict(observed, prediction));
     const sources = context.forecast?.sources;
     set('obsCloudStation', 'Prognose · ' + (sources?.length > 1

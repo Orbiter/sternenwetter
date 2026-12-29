@@ -109,7 +109,7 @@ async function capture(browser, file) {
       };
       const guide = document.getElementById('guide');
       return {
-        town: document.getElementById('town').innerText,
+        town: document.getElementById('town').value,
         category: document.getElementById('category').value,
         headings: [...document.querySelectorAll('h1,h2')].filter(visible).map((el) => el.innerText),
         scrollY: Math.round(scrollY),

@@ -219,6 +219,7 @@ globalThis.Sternenparks = (() => {
   function badge(place) {
     if (!place) return null;
     if (place.park) return place;
+    if (place.geo && place.title === 'Fulda') return stationBadges.fulda;
     if (!place.id && !place.url) return null;
     const key = globalThis.Places ? Places.id(place) : place.id || place.url?.slice(0, -5).toLowerCase();
     return Object.hasOwn(stationBadges, key) ? stationBadges[key] : null;
@@ -230,7 +231,7 @@ globalThis.Sternenparks = (() => {
   const resolve = (id, stations = globalThis.Catalog || []) =>
     stations.find((p) => Places.id(p) === id) || byId(id);
   const stationFor = (place, stations = globalThis.Catalog || []) =>
-    place?.park ? Places.nearest(place, stations) : place;
+    place?.park || place?.geo ? Places.nearest(place, stations) : place;
 
   return { all, byId, badge, searchText, resolve, stationFor, stationBadges };
 })();

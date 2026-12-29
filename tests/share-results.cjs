@@ -37,6 +37,7 @@ const launch = { id: 'iride', net: '2026-12-28T09:44:25Z', net_precision: { abbr
         return r.fulfill({ json: { results: url.pathname.includes('/launches') ? [launch] : [] }, headers });
       return r.abort();
     });
+    await require('./place-fixture.cjs')(p);
     // Serve the same HTML at the short URL without making a second file or redirecting.
     const alias = new URL('objekte/iss', base);
     await p.route((url) => url.origin === alias.origin && url.pathname === alias.pathname, async (r) => {

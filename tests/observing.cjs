@@ -46,13 +46,13 @@ async function check(browser) {
       assert.equal(await p.getAttribute(map, 'data-time'), await p.getAttribute('#strip [aria-current]', 'data-time'), file);
       if (city) {
         const park = parks.byId(file.slice('orte/'.length, -5));
-        assert.equal(heading, (park ? 'Sternenhimmel · ' : 'Sternenhimmel über ') + await read('#town'));
+        assert.equal(heading, (park ? 'Sternenhimmel · ' : 'Sternenhimmel über ') + await p.inputValue('#town'));
         const [, down, up] = await p.locator('#guide tbody tr:nth-child(2) td').allTextContents();
         assert.ok(answer.includes(down === '–' ? 'Keine astronomische Dunkelheit' : down + '–' + up + ' Uhr'), file);
         assert.match(answer, /Mond.*Bewölkung unbekannt/s);
         if (file.endsWith('/wien.html')) assert.match(answer, /01:30 Uhr.*Dämmerung/s);
       } else if (file === 'objekte/sterne.html') {
-        assert.ok((await read('#date')).startsWith(await read('#town')));
+        assert.ok((await read('#date')).startsWith(await p.inputValue('#town')));
         assert.match(answer, /Astronomisch dunkel.*Mond.*Bewölkung unbekannt/s);
       } else if (file === 'objekte/merkur.html') {
         assert.match(answer, /unter dem Horizont.*Merkur.*unter 10°/s);
@@ -70,7 +70,7 @@ async function check(browser) {
   assert.ok(parkLink.pathname.endsWith('/orte/bismarckturm_grimma.html'));
   assert.equal(parkLink.searchParams.get('ort'), 'bismarckturm_grimma');
   await p.goto(web + 'objekte/jupiter.html' + '?ort=' + parkLink.searchParams.get('ort'));
-  assert.match(await read('#town'), /Bismarckturm Grimma/);
+  assert.match(await p.inputValue('#town'), /Bismarckturm Grimma/);
   assert.equal(await p.getAttribute('#jupiterMoons', 'href'), '../index.html?kategorie=mutual&ort=bismarckturm_grimma#special');
   await at('2027-03-06');
   await p.goto(web + 'objekte/saturn.html?ort=hamburg');

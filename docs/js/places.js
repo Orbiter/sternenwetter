@@ -1,7 +1,7 @@
 globalThis.Places = (() => {
   const id = (place) => place.id || place.url.slice(0, -5).toLowerCase();
-  // A published park has its own identity. Private points share only the weather station.
-  const publicPlace = ({ place, station, manual }) => !manual && place.park ? place : station;
+  // Only private coordinates are replaced by a public station in a link.
+  const publicPlace = ({ place, station, manual }) => !manual && (place.park || place.geo) ? place : station;
   const valid = (p) =>
     !!p &&
     Number.isFinite(p.lat) &&

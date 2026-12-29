@@ -31,7 +31,24 @@ const gecko = process.env.BROWSER === 'firefox';
         id,
       );
     };
-    assert.match(await text('#town'), /Peter-Ording/);
+    assert.match(await page.inputValue('#town'), /Peter-Ording/);
+    await tap('#town');
+    assert.equal(await page.locator('#townPanel [data-place]').count(), 21);
+    assert.ok(await page.isHidden('#dialog'));
+    for (const [width, height] of [[320, 365], [568, 320], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const panel = document.getElementById('townPanel');
+        const rect = panel.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
+          rect.top >= document.querySelector('#town').getBoundingClientRect().bottom &&
+          panel.scrollWidth <= panel.clientWidth + 1;
+      });
+    }
+    await tap('#closeLocation');
+    assert.match(await page.inputValue('#town'), /Peter-Ording/);
+    assert.ok(await page.evaluate(() => document.activeElement.id !== 'town'));
+    assert.ok(await page.isHidden('#townPanel'));
     await jump('map');
     await tap('#mapHelp');
     assert.match(await text('#modal'), /Himmelskuppel.*Zenit.*Horizont.*Jupiter.*Osten links/s);

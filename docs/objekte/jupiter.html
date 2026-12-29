@@ -31,6 +31,7 @@
 <script defer src="../js/time.js"></script>
 <script defer src="../js/places.js"></script>
 <script defer src="../js/sternenparks.js"></script>
+<script defer src="../js/place-search.js"></script>
 <script defer src="../js/calendar-export.js"></script>
 <script defer src="../js/laufwetter.js"></script>
 <script defer src="../js/ephemeris.js"></script>
@@ -69,7 +70,10 @@
 <body data-root="../" data-place="" data-body="jupiter" data-calendar-src="../js/event-data.js">
 <header id="overview"><div class="wrap bar">
 <a class="brand" aria-label="Sternenwetter" href="../index.html"><img width="38" height="38" src="../logo.svg" alt=""><span>Sternenwetter</span></a>
-<button id="location" aria-label="Ort ändern"><i data-icon="pin"></i><span id="town">Hamburg</span><i data-icon="down"></i></button>
+<div id="location">
+<label class="townField"><i data-icon="search" aria-hidden="true"></i><input id="town" type="search" role="combobox" aria-label="Ort oder Sternenpark suchen" aria-expanded="false" aria-haspopup="grid" aria-autocomplete="list" aria-controls="townPanel" autocomplete="off" spellcheck="false" enterkeyhint="search" value="Hamburg"></label>
+<div id="townPanel" hidden></div>
+</div>
 <div class="spacer"></div>
 <a class="calendarLink" href="#special" aria-label="Himmelskalender"><i data-icon="calendar"></i><span>Kalender</span></a>
 <button id="night" aria-pressed="false" aria-label="Nachtmodus"><i data-icon="moon"></i><span>Nachtmodus</span><b></b></button>
@@ -497,7 +501,8 @@
 <p>Das ist eine Orientierung, keine Wahrscheinlichkeit. Gebäude, Lichtverschmutzung, Dunst, dünne Wolken und Luftunruhe bleiben unberücksichtigt. Wolkenwerte gelten für den gesamten Himmel. Eine passende Höhe allein garantiert keine Sicht.</p></details>
 <details id="sources"><summary>Daten und Quellen</summary>
 <p>Wetterdaten bereitgestellt von <a href="https://laufwetter.de/">laufwetter.de</a> · Grundlage DWD MOSMIX</p><p><span id="station" data-nosnippet></span></p>
-<p>Für Sternenparks und eigene Koordinaten wählen wir bis zu drei verschiedene MOSMIX-Vorhersagepunkte im Umkreis von 50 km. Je näher ein Punkt liegt, desto stärker zählt er. An einer Station gilt ihre eigene Prognose. Sind die Punktdaten nicht erreichbar, verwenden wir verfügbare Stationen der regionalen Ortsliste.</p>
+<p>Die Ortssuche nutzt <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>) über laufwetter.de. Ab drei Buchstaben laden wir die passenden Ortsnamen für Deutschland, Österreich und die Schweiz. Dabei übermitteln wir nur den vereinheitlichten Wortanfang. Sternenparks durchsuchen wir direkt im Browser.</p>
+<p>Für Suchtreffer, Sternenparks und eigene Koordinaten wählen wir bis zu drei verschiedene MOSMIX-Vorhersagepunkte im Umkreis von 50 km. Je näher ein Punkt liegt, desto stärker zählt er. An einer Station gilt ihre eigene Prognose. Sind die Punktdaten nicht erreichbar, verwenden wir verfügbare Stationen der regionalen Ortsliste.</p>
 <p>Quelle der Wetterdaten und Stationsstandorte ist der <a href="https://opendata.dwd.de/">Deutsche Wetterdienst</a>. Wir mitteln die Gesamtbewölkung an den Stundengrenzen, ersatzweise die effektive Bewölkung (Neff). Niederschlag gilt für die Stunde bis zur nächsten Grenze. Temperatur und Wind gelten zum Stundenbeginn.</p>
 <p>Himmelsberechnung mit <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine 2.1.19</a> von Don Cross (<a href="../vendor/astronomy.js">MIT</a>). Sterne aus <a href="https://github.com/astronexus/HYG-Database">HYG 4.1</a> von David Nash, gefiltert und gerundet, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Schrift DM Sans (<a href="../vendor/OFL.txt">OFL</a>). Titelbild mit KI gestaltet.</p>
 </details>

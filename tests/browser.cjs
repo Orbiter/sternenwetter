@@ -136,6 +136,7 @@ async function openSharedEvent(browser, site, url) {
     page.on('request', (req) => requests.push(req.url()));
     await page.clock.setFixedTime(new Date(first + H / 4));
     await page.route('https://www.datastro.eu/**', (route) => route.abort());
+    await require('./place-fixture.cjs')(page);
     await page.route('https://laufwetter.de/api/**', async (route) => {
       const file = decodeURIComponent(route.request().url().split('/').pop());
       const place = Catalog.find((c) => c.url === file);
@@ -155,7 +156,7 @@ async function openSharedEvent(browser, site, url) {
       page.waitForSelector('#eventRows[aria-busy="false"]', { state: 'attached', timeout: 12000 });
     const choose = async (title) => {
       await click('#location');
-      await page.fill('#search', title);
+      await page.fill('#town', title);
       await click('#results [data-place]');
     };
     await page.goto(base);
@@ -212,20 +213,20 @@ async function openSharedEvent(browser, site, url) {
     await choose('Berlin');
     await choose('München');
     await page.waitForTimeout(600);
-    assert.equal(await read('#town'), 'München');
+    assert.equal(await page.inputValue('#town'), 'München');
     assert.ok(!(await read('#status')).includes('BERLIN'));
     await page.reload();
-    assert.equal(await read('#town'), 'München');
+    assert.equal(await page.inputValue('#town'), 'München');
     await page.goto(share);
-    assert.equal(await read('#town'), 'Hamburg');
+    assert.equal(await page.inputValue('#town'), 'Hamburg');
     assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
     await click('#location');
-    await page.fill('#search', 'Berlin');
-    await click('[data-fav="berlin"]');
-    await click('#close');
+    await page.fill('#town', 'Berlin');
+    await click('[data-fav="geo-berlin-5252-1341"]');
+    await click('#closeLocation');
     await click('#location');
-    assert.equal(await read('#results [data-place]'), 'Berlin');
-    await click('#close');
+    assert.equal(await read('#results [data-place] b'), 'Berlin');
+    await click('#closeLocation');
     mode = 'offline';
     await page.reload();
     await wait('#status:has-text("Gespeicherte Prognose")');
@@ -251,7 +252,7 @@ async function openSharedEvent(browser, site, url) {
     await click('#location');
     await click('#geo');
     await wait('#error:has-text("Standort")');
-    await click('#modal details summary');
+    await click('#townPanel details summary');
     await page.fill('#lat', '10.1234');
     await page.fill('#lon', '12.4321');
     await click('#coordinates button');
@@ -272,7 +273,7 @@ async function openSharedEvent(browser, site, url) {
     await page.goto(base + berlin);
     await wait('#status:has-text("Live-Abruf")');
     assert.equal(await read('h1'), 'Sternenhimmel über Berlin');
-    assert.equal(await read('#town'), 'Berlin');
+    assert.equal(await page.inputValue('#town'), 'Berlin');
     assert.equal(await page.getAttribute('#targets [aria-pressed=true]', 'data-body'), 'Stars');
     assert.match(await read('#date'), /Heute Nacht.*27\.12\..*28\.12\..*Ortszeit/);
     assert.equal(await read('#answer em'), '18:05–06:09 Uhr');
@@ -302,22 +303,22 @@ async function openSharedEvent(browser, site, url) {
       await page.goto(root + berlin + sharedHour + '&ort=hamburg#nights');
       await page.waitForURL(root + 'orte/hamburg.html' + sharedHour + '#nights');
       assert.match(await page.title(), /über Hamburg/);
-      assert.equal(await read('#town'), 'Hamburg');
+      assert.equal(await page.inputValue('#town'), 'Hamburg');
       assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
       assert.match(await read('#clock'), /28\.12\. 01:30 Uhr/);
       await choose('Berlin');
-      assert.equal(page.url(), root + berlin + sharedHour + '#nights');
+      assert.equal(page.url(), root + berlin + sharedHour + '&ort=geo-berlin-5252-1341#nights');
       assert.equal(await read('h1'), 'Sternenhimmel über Berlin');
       await choose('Potsdam');
-      assert.equal(page.url(), root + 'index.html' + sharedHour + '&ort=potsdam#nights');
+      assert.equal(page.url(), root + 'index.html' + sharedHour + '&ort=geo-potsdam-5240-1307#nights');
       assert.equal(await read('h1'), 'Sternenwetter');
       assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
-      assert.equal(await read('#town'), 'Potsdam');
+      assert.equal(await page.inputValue('#town'), 'Potsdam');
       assert.match(await read('#clock'), /28\.12\. 01:30 Uhr/);
     }
     await page.goto(base + berlin);
     await click('#location');
-    await click('#modal details summary');
+    await click('#townPanel details summary');
     await page.fill('#lat', '52.50123');
     await page.fill('#lon', '13.42123');
     await click('#coordinates button');
@@ -344,12 +345,12 @@ async function openSharedEvent(browser, site, url) {
     assert.ok(
       requests
         .filter((url) => url.startsWith('https://laufwetter.de/'))
-        .every((url) => /^https:\/\/laufwetter\.de\/api\/(?:[\w(),.-]+\.json|points\/(?:index\.json|points\.bin))$/.test(url)),
+        .every((url) => /^https:\/\/laufwetter\.de\/(?:api\/(?:[\w(),.-]+\.json|points\/(?:index\.json|points\.bin))|js\/autocomplete\/[a-z]{3}\.json)$/.test(url)),
     );
     await page.unroute('**/weather/*.js*');
     await page.context().setOffline(true);
     await page.goto(pathToFileURL(path.resolve('docs/orte/berlin.html')).href);
-    assert.equal(await read('#town'), 'Berlin');
+    assert.equal(await page.inputValue('#town'), 'Berlin');
     assert.equal(await read('h1'), 'Sternenhimmel über Berlin');
     await wait('#answer:has-text("Bewölkung unbekannt")');
     assert.equal(await read('#answer em'), '18:05–06:09 Uhr');
@@ -457,6 +458,7 @@ async function openSharedEvent(browser, site, url) {
           url.startsWith(base) ||
           url.startsWith('file:') ||
           url.startsWith('https://laufwetter.de/api/') ||
+          url.startsWith('https://laufwetter.de/js/autocomplete/') ||
           url.startsWith('https://www.datastro.eu/api/explore/v2.1/catalog/datasets/') ||
           url.startsWith('blob:'),
       ),
@@ -519,7 +521,7 @@ async function openSharedEvent(browser, site, url) {
     assert.ok(await page.isHidden('#nightIntro'));
     assert.match(await read('#answer'), /dunkel genug.*Wetterprognose ist nicht erreichbar/s);
     await click('#location');
-    await click('#modal details summary');
+    await click('#townPanel details summary');
     await page.fill('#lat', '68');
     await page.fill('#lon', '15');
     await click('#coordinates button');

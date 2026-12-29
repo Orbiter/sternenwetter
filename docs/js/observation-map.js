@@ -336,7 +336,7 @@ globalThis.ObservationMap = (() => {
     const sites = [
       ...P.saved().map((x) => ({ ...x.place, title: '★ ' + x.place.title })),
       ...parks,
-      ...model.list,
+      ...PlaceSearch.shortcuts(),
     ];
     const parkStart = P.saved().length;
     const listStart = parkStart + parks.length;
@@ -350,12 +350,13 @@ globalThis.ObservationMap = (() => {
       select.append(group);
     }
     const citiesGroup = document.createElement('optgroup');
-    citiesGroup.label = 'Wetterstationen';
+    citiesGroup.label = 'Orte und Favoriten';
     for (let i = listStart; i < sites.length; i++) citiesGroup.append(new Option(sites[i].title, i));
     select.append(citiesGroup);
     select.onchange = () => {
       if (select.value !== '') compare(sites[+select.value]);
     };
+    if (!$('obsTownSearch')) German.addPlaceSearch(select, (p) => compare(p));
   }
   function save(remove = false) {
     const { place: p, site: s } = entries[selected].c;

@@ -41,6 +41,7 @@ async function check(browser) {
       headers: { 'Access-Control-Allow-Origin': '*' },
     });
   });
+  await require('./place-fixture.cjs')(p);
   const read = (s) => p.innerText(s);
   async function shareUrl() {
     await p.click('#share');
@@ -57,7 +58,7 @@ async function check(browser) {
   }
   async function choose(town) {
     await p.click('#location');
-    await p.fill('#search', town);
+    await p.fill('#town', town);
     await p.click('#results [data-place]');
     await p.waitForSelector('#status:has-text("Live-Abruf")');
     assert.ok((await read('#date')).startsWith(town + ' · '));
@@ -92,7 +93,7 @@ async function check(browser) {
   await chart(pinned);
   const link = await shareUrl();
   assert.equal(link.origin + link.pathname, web);
-  assert.equal(link.searchParams.get('ort'), 'berlin');
+  assert.equal(link.searchParams.get('ort'), 'geo-berlin-5252-1341');
   assert.equal(link.searchParams.get('ziel'), 'jupiter');
   assert.equal(link.searchParams.get('zeit'), String(first + 32 * H));
   assert.ok(await p.evaluate(() => ['answer', 'status', 'weatherOverview', 'obsCloudCompare', 'eventRows']
@@ -157,7 +158,7 @@ async function check(browser) {
   }
   await p.goto(disk);
   await p.click('#location');
-  await p.click('#modal details summary');
+  await p.click('#townPanel details summary');
   await p.fill('#lat', '52.50123');
   await p.fill('#lon', '13.42123');
   await p.click('#coordinates button');

@@ -172,6 +172,7 @@ function verifySite(root, registry, catalog, report, base = siteRoot()) {
 
   const urls = new Set();
   requireFile('index.html', 'site');
+  requireFile('impressum.html', 'site');
   if (requireFile('robots.txt', 'site') && read('robots.txt') !== robotsText(base))
     errors.add('robots.txt must allow crawling and point to ' + publicUrl('sitemap.xml', base));
   for (const file of files) {
@@ -180,7 +181,7 @@ function verifySite(root, registry, catalog, report, base = siteRoot()) {
     const html = read(file);
     const canonical = escapeHTML(publicUrl(file, base));
     const state = expected.get(file);
-    const active = !state || ['current', 'upcoming', 'ongoing'].includes(state);
+    const active = file !== 'impressum.html' && (!state || ['current', 'upcoming', 'ongoing'].includes(state));
     if (active) urls.add(canonical);
     if (html.includes('@@') || html.match(/<h1>/g)?.length !== 1 || !html.trimEnd().endsWith('</html>'))
       errors.add(file + ' incomplete HTML');

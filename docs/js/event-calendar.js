@@ -731,7 +731,7 @@ globalThis.EventCalendar = (() => {
   function exportRow(row) {
     const near = !model.manual || Places.distance(model.place, model.station) <= Laufwetter.config.radiusKm;
     const place = !model.manual ? model.place.title : near ? model.station.title : German.manual;
-    const loc = model.place.park ? model.place.title : near ? model.station.title : '';
+    const loc = near ? place : '';
     openExport(row, model.zone, place, null, loc);
   }
   function observeRow(row, source) {
@@ -1517,7 +1517,7 @@ globalThis.EventCalendar = (() => {
         const share = ev.target.closest('[data-share-event]');
         if (share) {
           const page = EventPages[share.closest('[data-page]').dataset.page];
-          German.shareEvent({ ...page, path: model.root + page.path }, share.dataset.shareEvent, Places.publicPlace(model), model.list);
+          German.shareEvent({ ...page, path: model.root + page.path }, share.dataset.shareEvent, Places.publicPlace(model));
           return;
         }
         satView.click(ev);

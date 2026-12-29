@@ -15,20 +15,26 @@
     if (/^#(iss|satellit|zug)\?/.test(location.hash)) location.reload();
   });
   const wanted = sharedEvent?.ort || query.get('ort') || place || P.read('city', 'hamburg');
-  // Published cities and parks have documents. Other stations stay parameters of the app.
+  // Keep the published guide when the result is that city. Its public
+  // location key still travels with the link, since its centre can differ.
+  function guideId(p) {
+    if (!p.geo) return P.id(p);
+    const city = PlaceSearch.guides().find((c) => c.title === p.title && P.distance(c, p) < 10);
+    return city ? P.id(city) : p.id;
+  }
   function placePath(id, params, hash) {
-    const file = root + 'orte/' + id + '.html';
+    const selected = PlaceSearch.known(id);
+    const file = root + 'orte/' + (selected ? guideId(selected) : id) + '.html';
     const published = [...document.querySelectorAll('footer a')].some((a) => a.getAttribute('href') === file);
-    if (published) params.delete('ort');
+    if (published && !PlaceSearch.isId(id)) params.delete('ort');
     else params.set('ort', id);
     return (published ? file : root + 'index.html') + (params.size ? '?' + params : '') + hash;
   }
-  if (place && wanted !== place) {
+  if (place && wanted !== place && !PlaceSearch.isId(wanted)) {
     location.replace(placePath(wanted, query, location.hash));
     return;
   }
   const requested = query.get('ziel') || (issPage ? 'iss' : body);
-  const city = (id, list) => Sternenparks.resolve(id, list);
   const m = {
     root,
     targets,
@@ -41,7 +47,6 @@
     fav: P.read('favorites', []),
     page: 0,
     night: 0,
-    live: false,
   };
 
   let controller,
@@ -198,11 +203,16 @@
     }
   }
   function choosePlace(id) {
+    const selected = m.search?.find(id);
+    if (!selected) return;
     const calendar = !$('eventLocation').hidden;
+    const openGuide = !m.search.input.value.trim() &&
+      (selected.park || PlaceSearch.guides().includes(selected) || (selected.geo && guideId(selected) !== id));
     close();
-    if (!place) return setup(city(id, m.list));
-    if (id === place && !m.manual && P.id(m.place) === place) return;
+    if (!place && !openGuide) return setup(selected);
+    if (place === id && !m.manual && P.id(m.place) === id) return;
     P.save('city', id);
+    PlaceSearch.remember(selected);
     const params = new URLSearchParams(location.search);
     params.set('ziel', V.slug(m.body));
     if (!params.has('eintrag')) {
@@ -213,8 +223,8 @@
     const hash = sharedEvent?.ort || calendar ? '#special' : location.hash;
     location.assign(placePath(id, params, hash));
   }
-  function setup(p, manual, waitForIndex = false) {
-    const station = p.park ? Sternenparks.stationFor(p, m.list) : p;
+  function setup(p, manual, waitForPlace = false) {
+    const station = Sternenparks.stationFor(p, m.list);
     m.station = station;
     $('importError').textContent = '';
     $('weatherImport').open = false;
@@ -226,19 +236,22 @@
     m.night = 0;
     m.manual = !!manual;
     // A point adopted on the map can differ from the city or park in the document.
-    if (place && (manual || P.id(p) !== place)) {
+    if (place && !waitForPlace && (manual || guideId(p) !== place)) {
       document.title = document.querySelector('h1').textContent = 'Sternenwetter';
       $('guide').hidden = true;
       $('nightIntro')?.remove();
       $('nightLinks')?.remove();
     }
     if (!m.objectPage) automatic = true;
-    m.forecast = P.distance(m.place, station) <= W.config.radiusKm ? W.cached(station) : null;
+    m.forecast = !waitForPlace && P.distance(m.place, station) <= W.config.radiusKm ? W.cached(station) : null;
     m.weatherSource = 'cache';
     m.load = 'loading';
-    if (!manual && !initial) P.save('city', P.id(p));
+    if (!manual && !initial) {
+      P.save('city', P.id(p));
+      PlaceSearch.remember(p);
+    }
     update();
-    if (!waitForIndex) refresh();
+    if (!waitForPlace) refresh();
   }
   function applyStation(f) {
     if (!f || m.place.park) return;
@@ -273,7 +286,8 @@
     } catch (e) {
       if (token !== revision) return;
       clearTimeout(timer);
-      const local = await W.snapshot(m.station, root, AbortSignal.timeout(6000));
+      const local = P.distance(m.place, m.station) <= W.config.radiusKm
+        ? await W.snapshot(m.station, root, AbortSignal.timeout(6000)) : null;
       if (token !== revision) return;
       m.forecast = W.newest(Date.now(), m.forecast, local);
       if (local && m.forecast === local) m.weatherSource = 'snapshot';
@@ -283,27 +297,20 @@
     }
     update();
   }
-  async function loadIndex(waitForIndex = false) {
+  async function loadPlace() {
     const token = revision;
-    try {
-      const list = await W.index(AbortSignal.timeout(12000));
-      m.list = list;
-      m.live = true;
-      const p = city(wanted, list);
-      if (waitForIndex && token === revision) {
-        if (p) {
-          initial = true;
-          setup(p);
-        } else refresh();
-      } else if (m.manual || m.place.park) {
-        const nearest = P.nearest(m.place, list);
-        if (nearest.url !== m.station.url)
-          setup(m.place.park ? m.place : nearest, m.manual ? m.place : null);
-      }
-      if ($('search')) V.results(m);
-    } catch {
-      m.live = false;
-      if (waitForIndex && token === revision) refresh();
+    const p = await PlaceSearch.resolve(wanted).catch(() => null);
+    if (token !== revision) return;
+    initial = true;
+    if (p) setup(p);
+    else {
+      const fallback = PlaceSearch.known(place || 'hamburg');
+      setup(fallback);
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      notice.textContent = `Der verlinkte Ort ist nicht verfügbar. Angezeigt wird ${fallback.title}.`;
+      $('location').closest('header').after(notice);
+      $('location').addEventListener('click', () => notice.remove(), { once: true });
     }
   }
   function custom(lat, lon, height = 0) {
@@ -316,11 +323,49 @@
   }
   function close() {
     if ($('dialog').open) $('dialog').close();
+    else if (!panel.hidden) {
+      town.blur();
+      V.closeLocation(m);
+    }
     else if (!$('eventLocation').hidden) {
-      V.closeEventLocation();
+      V.closeLocation(m);
       $('changeEventTown').focus({ preventScroll: true });
     }
   }
+  const town = $('town'), panel = $('townPanel');
+  function sizeDropdown() {
+    if (panel.hidden || !window.visualViewport) return;
+    // On touch devices the on-screen keyboard can cover part of the layout viewport.
+    const viewport = window.visualViewport;
+    const space = viewport.height + viewport.offsetTop - panel.getBoundingClientRect().top;
+    panel.style.setProperty('--available', Math.max(100, space - 10) + 'px');
+    panel.classList.toggle('compact', space < 465);
+  }
+  function openDropdown() {
+    if (!panel.hidden) return;
+    V.location(m);
+    sizeDropdown();
+  }
+  function dismissDropdown() {
+    town.focus({ preventScroll: true });
+    V.closeLocation(m);
+    town.setSelectionRange(0, 0);
+  }
+  function outsideDropdown(event) {
+    if (!panel.hidden && !$('location').contains(event.target)) V.closeLocation(m);
+  }
+  town.addEventListener('focus', openDropdown);
+  town.addEventListener('click', openDropdown);
+  town.addEventListener('beforeinput', openDropdown);
+  // Escape returns focus to the field. Typing there starts a new search.
+  town.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key.length === 1 || ['ArrowDown', 'ArrowUp', 'Backspace', 'Delete', 'Enter'].includes(event.key))
+      openDropdown();
+  }, true);
+  document.addEventListener('pointerdown', outsideDropdown);
+  document.addEventListener('focusin', outsideDropdown);
+  window.visualViewport?.addEventListener('resize', sizeDropdown);
   function share() {
     if (m.slot.pass) return EventCalendar.shareRow(m.slot.pass.row);
     // Never expose a local filesystem path in a copied link.
@@ -329,7 +374,7 @@
     const id = P.id(P.publicPlace(m)), target = V.slug(m.body);
     // Keep a matching topic's preview. Build a fresh link so unrelated search
     // parameters and private map positions never follow the shared hour.
-    const file = place && !m.manual && place === id ? 'orte/' + place + '.html'
+    const file = place && !m.manual && place === guideId(m.place) ? 'orte/' + place + '.html'
       : !place && body && body === target ? 'objekte/' + body + '.html' : 'index.html';
     const url = new URL(root + file, base);
     url.searchParams.set('ort', id);
@@ -409,7 +454,7 @@
           start,
           end,
           details: safeTitle,
-          location: m.place.park ? m.place.title : near ? m.station.title : '',
+          location: near ? safePlace : '',
         },
       ],
       zone: m.zone,
@@ -449,9 +494,11 @@
     if (d.step) move(m.t + Number(d.step) * H);
     if (d.place) choosePlace(d.place);
     if (d.fav) {
+      const selected = m.search.find(d.fav);
       m.fav = m.fav.includes(d.fav) ? m.fav.filter((x) => x !== d.fav) : [...m.fav, d.fav];
       P.save('favorites', m.fav);
-      V.results(m);
+      PlaceSearch.remember(selected);
+      m.search.update();
     }
     if (d.anchor) {
       close();
@@ -472,13 +519,14 @@
         if ($('eventLocation').hidden) V.location(m, true);
         else close();
         break;
-      case 'location':
-        V.location(m);
+      case 'closeLocation':
+        if (e.detail) close();
+        else dismissDropdown();
         break;
       case 'onlyParks': {
         const next = el.getAttribute('aria-pressed') !== 'true';
         el.setAttribute('aria-pressed', String(next));
-        V.results(m);
+        m.search.update();
         break;
       }
       case 'geo': {
@@ -493,11 +541,11 @@
             if (
               token === revision &&
               $('geo') === el &&
-              ($('dialog').open || $('eventLocation').contains(el))
+              (panel.contains(el) || $('eventLocation').contains(el))
             )
               custom(coords.latitude, coords.longitude, coords.altitude ?? 0);
           },
-          fail,
+          () => { if ($('geo') === el) fail(); },
           { timeout: 10000 },
         );
         break;
@@ -531,7 +579,6 @@
         m.load = 'loading';
         update();
         refresh();
-        if (!m.live) loadIndex();
         break;
       case 'night': {
         const red = document.body.classList.toggle('red');
@@ -572,11 +619,17 @@
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'slider') move(m.n.hours[+e.target.value]);
-    if (e.target.id === 'search') V.results(m);
     if (e.target.id === 'motion')
       P.save('still', document.body.classList.toggle('still', e.target.checked));
   });
   document.addEventListener('keydown', (e) => {
+    if (e.target.closest('#location')) {
+      if (e.key === 'Escape' && !panel.hidden) {
+        e.preventDefault();
+        dismissDropdown();
+      }
+      return;
+    }
     if (e.key === 'Escape' && e.target.closest('#eventLocation')) close();
     if ($('dialog').open || e.target.closest('#special, #obsPanel, input, textarea, select')) return;
     if (e.key === 'Escape' && document.body.classList.contains('full')) expand();
@@ -636,7 +689,7 @@
   window.addEventListener('scroll', markSection, { passive: true });
   window.addEventListener('resize', markSection);
   ObservationMap.init(m, update, (p, at) => {
-    if (p.park) {
+    if (p.park || p.geo) {
       setup(p);
     } else {
       const station = P.nearest(p, m.list);
@@ -645,9 +698,9 @@
     }
     move(Math.floor(at / H) * H);
   });
-  const bundled = city(wanted, Catalog);
-  setup(bundled || city('hamburg', Catalog), null, !bundled);
-  const stationIndex = loadIndex(!bundled);
+  const bundled = PlaceSearch.known(wanted);
+  setup(bundled || PlaceSearch.known(place || 'hamburg'), null, !bundled);
+  const placeReady = bundled ? null : loadPlace();
   // Map links address one published occurrence. The free-text search remains independent.
   const occurrence = EventRuntime.byId(query.get('termin'));
   function openOccurrence() {
@@ -674,7 +727,7 @@
       else $('special').addEventListener('catalogready', openOccurrence, { once: true });
     }
     if (bundled) openWhenReady();
-    else stationIndex.then(openWhenReady);
+    else placeReady.then(openWhenReady);
   }
   let phases;
   EventRuntime.watch((now) => {

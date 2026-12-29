@@ -117,6 +117,7 @@ aside .action { width: 100% }
 .sources { padding-top: 24px; border-top: 1px solid var(--border) }
 .sources h2 { font-size: 20px }
 .sources h2 + p { margin-bottom: 10px }
+#datenschutz p + p { margin-top: 12px }
 .sources a, .warning a, .notice a { text-decoration: underline; text-underline-offset: 3px }
 .sources a:hover, .warning a:hover, .notice a:hover { color: white }
 .notice { padding-top: 15vh }

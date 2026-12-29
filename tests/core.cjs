@@ -150,7 +150,8 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   assert.deepEqual(paths.filter((file) => file.startsWith('objekte/iss.')), ['objekte/iss.html']);
   assert.ok(!require('../events/catalog.json').events.some((e) => e.kind === 'iss'));
   assert.ok(paths.includes('wissen/sternenparks.html'));
-  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 20 + parks.length);
+  assert.ok(paths.includes('impressum.html'));
+  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 21 + parks.length);
   for (const file of guideFiles.keys()) assert.ok(paths.includes(file), file);
   assert.ok(paths.includes('ereignisse/index.html'));
   for (const record of records) {
@@ -159,6 +160,9 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   for (const file of paths) {
     const html = fs.readFileSync('docs/' + file, 'utf8');
     assert.ok(!html.includes('@@'), file);
+    const imprintLinks = html.match(/<a\b[^>]*href="[^"]*impressum\.html"/g) || [];
+    assert.equal(imprintLinks.length, file === 'index.html' ? 1 : 0, file);
+    if (file === 'index.html') assert.match(html, /<p><a href="\.\/impressum\.html">Impressum<\/a><\/p>\s*<\/footer>/);
     assert.equal(html.includes('data-calendar="iss"'), file === 'objekte/iss.html', file);
     const deferred = /^(orte|objekte)\//.test(file) && file !== 'objekte/iss.html';
     const app = html.includes('id="targetPicker"');
@@ -237,6 +241,10 @@ test('generated documents and sitemap agree, relative assets exist', () => {
       assert.match(html, /id="issPlan" hidden data-nosnippet>[\s\S]*?id="issEpoch"><\/div>[\s\S]*?class="head calendarHeading"/);
       assert.match(html, /id="guide"><h2>Die ISS am Himmel erkennen/);
       assert.doesNotMatch(html, /[?&]bogen=|id="eventRows">[^<]+/);
+    } else if (file === 'impressum.html') {
+      indexable = false;
+      assert.deepEqual(headings, ['Impressum']);
+      assert.match(html, /Michael Christen/);
     } else if (!file.startsWith('ereignisse/')) {
       assert.deepEqual(headings, ['Sternenwetter'], file);
       assert.doesNotMatch(html, /id="nightIntro"/, file);

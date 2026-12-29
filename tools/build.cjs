@@ -84,6 +84,7 @@ const modules = [
   'time',
   'places',
   'sternenparks',
+  'place-search',
   'calendar-export',
   'laufwetter',
   'ephemeris',
@@ -125,17 +126,7 @@ for (const name of modules.slice(0, -1))
   if (!['event-data', 'event-pages', 'event-runtime'].includes(name)) require('../docs/js/' + name);
 const template = fs.readFileSync('tools/template.html', 'utf8');
 const pages = [];
-const cities = [
-  'hamburg',
-  'berlin',
-  'muenchen',
-  'koeln',
-  'frankfurt_am_main',
-  'dresden',
-  'stuttgart',
-  'wien',
-  'zuerich',
-].map((id) => Catalog.find((p) => Places.id(p) === id));
+const cities = PlaceSearch.guides();
 const bodies = ['Stars', ...Ephemeris.bodies];
 // The year filter stays usable while a topic page fetches the full catalog.
 const eventYears = [...new Set(catalog.events.map((event) => new Date(event.at).getUTCFullYear()))]
@@ -166,7 +157,7 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
   const scripts = ['vendor/astronomy', 'vendor/stars', 'vendor/satellite', ...assets.map((m) => 'js/' + m)]
     .map((m) => `<script defer src="${root}${m}.js"></script>`)
     .join('\n');
-  const links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
+  let links = `<h3>Orte</h3>${cities.map((c) => `<a href="${root}orte/${Places.id(c)}.html">${c.title}</a>`).join(' ')}
     <h3>Sternenparks</h3>${parks.map((p) => `<a href="${root}orte/${p.id}.html">${p.title}</a>`).join(' ')}
     <h3>Himmel entdecken</h3>${bodies.map((b) => `<a href="${root}objekte/${German.slug(b)}.html">${German.name[b]}</a>`).join(' ')}
     <a href="${root}${issFile}#special">ISS-Überflüge</a>
@@ -174,6 +165,7 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
     <a href="${root}${parksGuideURL}#guide">Was sind Sternenparks?</a>
     <a href="${root}wissen/perseiden.html">Perseiden beobachten</a>
     <a href="${root}ereignisse/index.html">Himmelsereignisse nach Monat</a>`;
+  if (file === 'index.html') links += '\n    <p><a href="./impressum.html">Impressum</a></p>';
   const calendarAttribute = file === issFile ? ' data-calendar="iss"'
     : deferred ? ` data-calendar-src="${root}js/event-data.js"` : '';
   const heroHeading = file === issFile ? '' : `<h1>${entry.heading || 'Sternenwetter'}</h1>\n`;
@@ -270,6 +262,7 @@ page(
   <h3>Tipps für deinen Besuch bei Nacht</h3>
   <p>Plane mindestens 20 bis 30 Minuten ein, damit sich deine Augen an die Dunkelheit gewöhnen. Schalte auf dem Smartphone den <strong>Nachtmodus</strong> (Rotlicht) von Sternenwetter ein und verzichte auf helle weiße Taschenlampen. Prüfe vor der Abfahrt die <a href="../index.html#obsPanel">Beobachtungskarte</a> für lokale Horizontkanten und die Lichtkarte – und respektiere vor Ort Schutzgebiete, Wegegebote und Anwohner.</p>`,
 );
+writePage('impressum.html', fs.readFileSync('tools/impressum.html', 'utf8'), {}, false);
 require('./build-events.cjs')({ published, catalog, now, cities, rootFor, writePage, output, base });
 fs.writeFileSync(
   path.join(output, 'sitemap.xml'),

@@ -147,6 +147,7 @@ header {
   align-items: center;
 }
 .bar {
+  position: relative;
   height: 74px;
   gap: 24px;
 }
@@ -161,33 +162,133 @@ header {
   text-decoration: none;
 }
 #location {
-  border: 1px solid #354158;
-  padding: 9px 14px;
-  border-radius: 24px;
-  background: #131e31;
-  font-weight: 570;
-  max-width: 35%;
+  position: relative;
+  min-width: 0;
+  width: min(34%, 380px);
+  height: 100%;
+  display: flex;
+  align-items: center;
   margin-left: 10px;
 }
+.townField {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid #455977;
+  border-radius: 10px;
+  background: #101b2e;
+  cursor: text;
+  color: var(--muted);
+}
+.townField:hover {
+  border-color: #7288a7;
+}
+.townField:focus-within {
+  color: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px #ffcf8614;
+}
 #town {
-  white-space: nowrap;
-  overflow: hidden;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  font-size: 16px;
+  color: var(--ink);
   text-overflow: ellipsis;
 }
-#location i:first-child,
+#town::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+#town[aria-expanded='false']::-webkit-search-cancel-button {
+  display: none;
+}
+#townPanel {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 1px);
+  left: 0;
+  width: 438px;
+  max-height: min(var(--available, 100dvh), calc(100dvh - 86px - var(--nav-height, 0px)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 14px;
+  background: var(--panel);
+  border: 1px solid #354865;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 18px 36px #0007;
+}
+#townPanel .parkBar {
+  margin-top: 0;
+  flex-wrap: nowrap;
+}
+#closeLocation {
+  margin-left: auto;
+  border-radius: 8px;
+  width: 34px;
+  min-height: 34px;
+  color: var(--muted);
+}
+#closeLocation:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+#townPanel #results {
+  max-height: min(36dvh, 336px);
+  margin: 8px -6px 12px;
+  overscroll-behavior: contain;
+}
+/* Use a single scroll area when a small viewport or the keyboard leaves little room. */
+#townPanel.compact #results {
+  max-height: none;
+  overflow: visible;
+}
+#townPanel #results > div {
+  border-radius: 8px;
+}
+#townPanel #results b {
+  color: inherit;
+}
+#townPanel #results button {
+  min-height: 42px;
+}
+#townPanel details {
+  margin-top: 0;
+}
+#townPanel summary {
+  font-size: 14px;
+}
+#townPanel #geo {
+  width: 100%;
+  background: var(--soft);
+}
+.parkGuide svg {
+  display: none;
+}
+.red .townField {
+  border-color: var(--border);
+  background: var(--bg);
+}
+.red .townField:focus-within {
+  border-color: var(--gold);
+}
 .kicker i,
 .facts svg,
 #bearing svg,
 .tools svg {
   color: var(--gold);
 }
-#location svg {
-  width: 17px;
-}
 .spacer {
   flex: 1;
 }
-.bar button {
+.bar > button {
   min-height: 40px;
 }
 #night {
@@ -767,6 +868,9 @@ footer a {
 footer h3 {
   margin: 14px 0 6px;
 }
+footer p {
+  margin-top: 18px;
+}
 dialog {
   color: var(--ink);
   width: min(480px, 95vw);
@@ -793,6 +897,12 @@ input:not([type='checkbox'], [type='range']),
   width: 100%;
   margin: 8px 0;
 }
+.search:focus-within {
+  border-color: var(--gold);
+}
+.search #search:focus {
+  outline: 0;
+}
 .search #search {
   margin: 0;
   border: 0;
@@ -808,13 +918,23 @@ input:not([type='checkbox'], [type='range']),
 #results button {
   padding: 10px;
 }
-#results button:first-child {
+#results [role="gridcell"]:first-child {
   flex: 1;
+  min-width: 0;
+}
+#results [data-place] {
+  width: 100%;
   justify-content: start;
   text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-#results > div:hover {
+#results > div:hover,
+#results .currentPlace {
   background: var(--soft);
+}
+#results .currentPlace {
+  box-shadow: inset 3px 0 var(--gold);
 }
 .parkBar {
   display: flex;
@@ -1043,12 +1163,6 @@ input:not([type='checkbox'], [type='range']),
     width: 29px;
     height: 32px;
   }
-  #location {
-    padding: 6px 9px;
-    margin: 0;
-    font-size: 13px;
-    gap: 4px;
-  }
   #night b {
     display: none;
   }
@@ -1132,18 +1246,11 @@ input:not([type='checkbox'], [type='range']),
   .brand img {
     width: 24px;
   }
-  #location {
-    max-width: 34%;
-    min-height: 33px;
-  }
-  #location i:first-child {
-    display: none;
-  }
   #share {
     border: 0;
     padding: 0 2px;
   }
-  .bar button:not(#location) {
+  .bar > button {
     min-width: 24px;
   }
   .bar .spacer {
@@ -1349,10 +1456,6 @@ input:not([type='checkbox'], [type='range']),
   .bar .spacer {
     display: none;
   }
-  #location {
-    margin-right: auto;
-    min-width: 0;
-  }
 }
 @media (max-width: 360px) {
   .brand {
@@ -1362,14 +1465,10 @@ input:not([type='checkbox'], [type='range']),
   .brand img {
     width: 19px;
   }
-  #location {
-    font-size: 12px;
-    padding: 5px 6px;
-  }
   .bar {
     gap: 3px;
   }
-  .bar button:not(#location) {
+  .bar > button {
     min-width: 22px;
   }
   #targets button {
@@ -2473,6 +2572,9 @@ input:not([type='checkbox'], [type='range']),
   }
 }
 @media (scripting: none) {
+  #location {
+    display: none;
+  }
   body:has(#nightIntro) .brand span {
     display: inline;
   }
@@ -2581,12 +2683,11 @@ dialog td button {
     height: 44px;
     flex-shrink: 0;
   }
-  .bar button:not(#location),
+  .bar > button,
   #results [data-fav] {
     min-width: 44px;
   }
-  .bar button,
-  #location,
+  .bar > button,
   #results button,
   #geo,
   #copy,
@@ -2682,12 +2783,6 @@ dialog td button {
     color: var(--gold);
     background-color: var(--soft);
   }
-  .search:focus-within {
-    border-color: var(--gold);
-  }
-  .search #search:focus {
-    outline: 0;
-  }
   footer a {
     display: inline-flex;
     align-items: center;
@@ -2769,11 +2864,22 @@ dialog td button {
     display: none;
   }
   #location {
-    font-size: 15px;
-    margin: 0 auto 0 6px;
-    min-width: 0;
-    max-width: none;
-    padding: 6px 10px;
+    position: static;
+    flex: 1;
+    margin: 0 6px;
+  }
+  .townField {
+    padding: 0 10px;
+    gap: 7px;
+  }
+  #townPanel {
+    width: min(100%, 438px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-height: min(var(--available, 100dvh), calc(100dvh - 70px - var(--nav-height)));
+  }
+  #townPanel #results {
+    max-height: min(34dvh, max(100px, var(--available, 100dvh) - 186px));
   }
   #share {
     padding: 0;
@@ -2888,8 +2994,8 @@ dialog td button {
   .brand img {
     width: 29px;
   }
-  #location i:first-child {
-    display: inline-flex;
+  #location:has(#townPanel:not([hidden])) ~ :is(#night, #share) {
+    display: none;
   }
   .bar {
     gap: 1px;
@@ -2903,6 +3009,29 @@ dialog td button {
   }
   .stripHint {
     font-size: 11.5px;
+  }
+}
+@media screen and (max-width: 440px) {
+  #townPanel .parkBar {
+    gap: 4px;
+  }
+  #townPanel .parkGuide {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+  }
+  #townPanel .parkGuide span {
+    display: none;
+  }
+  #townPanel .parkGuide svg {
+    display: block;
+  }
+  #closeLocation {
+    margin-left: 0;
+    width: 44px;
+    min-height: 44px;
   }
 }
 @media screen and (max-width: 365px) {
@@ -2927,9 +3056,8 @@ dialog td button {
     flex-direction: row;
     gap: 10px;
   }
-  #location {
-    padding-inline: 6px;
-    font-size: 14px;
+  .townField {
+    padding-inline: 7px;
   }
 }
 @media screen and (max-height: 510px) and (orientation: landscape) {

@@ -486,15 +486,12 @@ globalThis.German = (() => {
       .join('');
   }
   function overview(m) {
-    $('town').textContent = m.place.title;
-    const park = globalThis.Sternenparks ? Sternenparks.badge(m.place) : null;
-    const locIcon = $('location').querySelector('[data-icon]');
-    if (locIcon) locIcon.innerHTML = icon(park ? 'meteor' : 'pin');
-    $('location').classList.toggle('isPark', !!park);
+    const town = $('town');
+    town.placeholder = m.place.title;
+    if ($('townPanel').hidden) town.value = m.place.title;
     $('mapPoint').textContent =
       (m.manual ? 'Dein Standort' : m.place.title) +
       ' · Du blickst nach oben. Die Mitte liegt direkt über dir.';
-    $('location').setAttribute('aria-label', m.place.title + ' · Ort ändern');
     if (!$('targets').querySelector('[data-body="Stars"]'))
       $('targets').insertAdjacentHTML('afterbegin', m.targets
         .map((b) => `<button data-body="${b}">${planet(b)}${name[b]}</button>`)
@@ -773,70 +770,94 @@ globalThis.German = (() => {
     const row = $('modal').querySelector('.chosen');
     if (row) row.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
-  function results(m) {
-    const norm = (s) =>
-      s
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-    const term = norm($('search').value.trim());
-    const onlyParks = $('onlyParks')?.getAttribute('aria-pressed') === 'true';
-    const parks = globalThis.Sternenparks ? Sternenparks.all() : [];
-    const combined = [...m.list, ...parks];
-    const list = combined
-      .filter((p) => {
-        const badge = globalThis.Sternenparks ? Sternenparks.badge(p) : null;
-        if (onlyParks && !badge) return false;
-        const extra = globalThis.Sternenparks ? Sternenparks.searchText(p) : '';
-        return norm(p.title + ' ' + (p.url || p.id || '') + ' ' + extra).includes(term);
-      })
-      .sort(
-        (a, b) =>
-          Number(m.fav.includes(Places.id(b))) - Number(m.fav.includes(Places.id(a))) ||
-          a.title.localeCompare(b.title, 'de'),
-      );
-    $('count').textContent =
-      list.length +
-      (onlyParks ? ' Sternenparks · ' : ' Orte · ') +
-      (m.live ? 'Live-Verzeichnis' : 'Lokales Verzeichnis');
-    $('results').innerHTML = list
-      .map((p) => {
-        const id = esc(Places.id(p));
-        const badge = globalThis.Sternenparks ? Sternenparks.badge(p) : null;
-        if (!badge)
-          return `<div><button data-place="${id}">${esc(p.title)}</button><button data-fav="${id}" aria-label="${esc(p.title)} als Favorit" aria-pressed="${m.fav.includes(Places.id(p))}">${icon('star', 18)}</button></div>`;
-        const meta = badge.shortCategory + ' · ' + badge.region;
-        return `<div><button class="parkPlace" data-place="${id}" title="${esc(badge.category + ' · ' + badge.region)}"><i class="parkIcon" aria-hidden="true">${icon('meteor', 17)}</i><span><b>${esc(p.title)}</b><small class="parkMeta">${esc(meta)}</small></span></button><button data-fav="${id}" aria-label="${esc(p.title)} als Favorit" aria-pressed="${m.fav.includes(Places.id(p))}">${icon('star', 18)}</button></div>`;
-      })
-      .join('');
+  function results(m, input, list, message) {
+    if (input === $('town')) $('townPanel').scrollTop = 0;
+    const empty = !input.value.trim();
+    const count = list.length ? list.length + (empty ? ' Vorschläge' : ' Treffer') : message ? '' : 'Keine Treffer';
+    $('count').textContent = [count, message].filter(Boolean).join(' · ');
+    $('results').innerHTML = list.map((p) => {
+      const id = esc(Places.id(p));
+      const badge = Sternenparks.badge(p);
+      const meta = badge ? badge.shortCategory + ' · ' + badge.region
+        : [p.label, p.geo && (num(p.lat, '° N', 2) + ' · ' + num(p.lon, '° O', 2))].filter(Boolean).join(' · ');
+      return `<div role="row"><div role="gridcell"><button class="parkPlace" data-place="${id}">
+        ${badge ? '<i class="parkIcon">' + icon('meteor', 17) + '</i>' : ''}
+        <span><b>${esc(p.title)}</b><small class="parkMeta">${esc(meta)}</small></span></button></div>
+        <div role="gridcell"><button data-fav="${id}" aria-label="${esc(p.title)} als Favorit" aria-pressed="${m.fav.includes(Places.id(p))}">${icon('star', 18)}</button></div></div>`;
+    }).join('');
   }
-  function closeEventLocation() {
+  function closeLocation(m) {
+    if (!m.search) return;
+    m.search.dispose();
+    m.search = null;
+    const town = $('town');
+    $('townPanel').hidden = true;
+    $('townPanel').replaceChildren();
+    town.value = m.place.title;
+    town.setAttribute('aria-expanded', 'false');
+    town.setAttribute('aria-controls', 'townPanel');
     $('eventLocation').hidden = true;
     $('eventLocation').replaceChildren();
     $('changeEventTown').setAttribute('aria-expanded', 'false');
   }
+  function addPlaceSearch(select, choose) {
+    const box = document.createElement('details');
+    const key = select.id + 'Search';
+    box.className = 'morePlaces';
+    box.innerHTML = `<summary>Weiteren Ort suchen</summary>
+      <input type="search" autocomplete="off" id="${key}" aria-label="Ort suchen" aria-controls="${key}Results" placeholder="Ort oder Sternenpark suchen">
+      <small role="status"></small><div id="${key}Results"></div>`;
+    select.closest('label').after(box);
+    const input = box.querySelector('input'), list = box.querySelector('div');
+    const lookup = PlaceSearch.bind(input, (places, message) => {
+      box.querySelector('small').textContent = message || (places.length ? '' : 'Keine Treffer');
+      list.replaceChildren(...places.map((p) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.place = Places.id(p);
+        button.textContent = [p.title, p.label, p.geo && (num(p.lat, '° N', 2) + ' · ' + num(p.lon, '° O', 2))]
+          .filter(Boolean).join(' · ');
+        return button;
+      }));
+    });
+    box.ontoggle = () => { if (box.open) input.focus(); };
+    list.onclick = (event) => {
+      event.stopPropagation();
+      const p = lookup.find(event.target.dataset.place);
+      if (!p) return;
+      box.open = false;
+      select.focus();
+      choose(p);
+    };
+  }
   function location(m, inline = false) {
-    const form = `<label class="search">${icon('search')}<input autofocus type="search" id="search" aria-label="Ort suchen" placeholder="Ort oder Sternenpark suchen"></label>
-      <div class="parkBar"><button type="button" id="onlyParks" aria-pressed="false">${icon('meteor', 16)}Nur Sternenparks</button><a class="parkGuide" href="${m.root}wissen/sternenparks.html">Was ist ein Sternenpark?</a></div>
-      <small id="count"></small><div id="results"></div>
+    const panel = inline ? $('eventLocation') : $('townPanel');
+    if (!panel.hidden) return;
+    closeLocation(m);
+    const field = `<label class="search">${icon('search')}<input type="search" id="search" autocomplete="off" aria-controls="results" aria-label="Ort suchen" placeholder="Ort oder Sternenpark suchen"></label>`;
+    panel.innerHTML = `${inline ? field : ''}
+      <div class="parkBar"><button type="button" id="onlyParks" aria-pressed="false">${icon('meteor', 16)}Nur Sternenparks</button><a class="parkGuide" href="${m.root}wissen/sternenparks.html" aria-label="Was ist ein Sternenpark?">${icon('info', 18)}<span>Was ist ein Sternenpark?</span></a>
+        ${inline ? '' : '<button id="closeLocation" aria-label="Ortssuche schließen">' + icon('close', 17) + '</button>'}</div>
+      <small id="count" role="status"></small><div id="results" role="grid" aria-label="Ortsvorschläge"></div>
       <button id="geo">${icon('location')} Standort verwenden</button><small><span id="error" role="status" data-nosnippet></span></small>
       <details><summary>Koordinaten eingeben</summary><form id="coordinates">
       <label>Breite (°)<input id="lat" type="number" step="any" min="-90" max="90" required></label>
       <label>Länge (°)<input id="lon" type="number" step="any" min="-180" max="180" required></label>
       <label>Höhe (m)<input id="height" type="number" step="any" min="-500" max="9000" value="0"></label>
-      <button>Übernehmen</button></form></details><small>Koordinaten bleiben im Browser. Wir gewichten bis zu drei Vorhersagepunkte nach Entfernung. Die Zeitzone kommt vom nächsten Punkt. Ohne Punkt im Umkreis von 50 km gilt UTC ohne Wetterwertung.</small>`;
-    // Both entry points use the same search, favourites and coordinate fields.
+      <button>Übernehmen</button></form><small>Koordinaten bleiben im Browser. Wir gewichten bis zu drei Vorhersagepunkte nach Entfernung. Die Zeitzone kommt vom nächsten Punkt. Ohne Punkt im Umkreis von 50 km gilt UTC ohne Wetterwertung.</small></details>`;
+    panel.hidden = false;
+    const input = $(inline ? 'search' : 'town');
     if (inline) {
-      $('modal').replaceChildren();
-      $('eventLocation').innerHTML = form;
-      $('eventLocation').hidden = false;
       $('changeEventTown').setAttribute('aria-expanded', 'true');
-      $('search').focus({ preventScroll: true });
+      input.focus({ preventScroll: true });
     } else {
-      closeEventLocation();
-      dialog('Ort ändern', form);
+      input.value = '';
+      input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-controls', 'results');
     }
-    results(m);
+    m.search = PlaceSearch.bind(input, (list, message) => results(m, input, list, message), () => ({
+      favorites: m.fav, onlyParks: $('onlyParks').getAttribute('aria-pressed') === 'true',
+    }));
   }
   function menu(m) {
     dialog(
@@ -949,7 +970,7 @@ globalThis.German = (() => {
       return error.name === 'AbortError';
     }
   }
-  async function shareEvent(page, mode, station, stations = Catalog) {
+  async function shareEvent(page, mode, station) {
     // Resolve from the site's canonical address, including when opened from disk.
     const url = new URL(page.path, document.querySelector('link[rel=canonical]').href);
     url.search = url.hash = '';
@@ -958,14 +979,14 @@ globalThis.German = (() => {
         copyDialog('Ereignis teilen', page.title + ' · Ohne Ortsangabe', url.href);
       return;
     }
-    const choices = new Map(stations.map((p) => [Places.id(p), p.title]));
+    const choices = new Map([...PlaceSearch.shortcuts(), ...Sternenparks.all()].map((p) => [Places.id(p), p.title]));
     if (station) choices.set(Places.id(station), station.title);
     const options = [...choices].sort((a, b) => a[1].localeCompare(b[1], 'de'))
       .map(([id, title]) => `<option value="${esc(id)}">${esc(title)}</option>`).join('');
     copyDialog('Mit Ort teilen', page.title, '',
-      `<label class="shareStation">Wetterstation
+      `<label class="shareStation">Beobachtungsort
         <select id="shareStation"><option value="">Ort auswählen</option>${options}</select>
-      </label><p class="sharePrivacy">Nur die Stationskennung wird ergänzt. Deine Koordinaten bleiben privat.</p>`);
+      </label><p class="sharePrivacy">Der Link enthält den öffentlichen Ort. Deine eigenen Koordinaten bleiben privat.</p>`);
     const select = $('shareStation'), input = $('url'), copy = $('copy');
     if (navigator.share) copy.insertAdjacentHTML('beforebegin', '<button id="nativeShare">Teilen</button>');
     const native = $('nativeShare');
@@ -979,6 +1000,13 @@ globalThis.German = (() => {
       copy.textContent = 'Link kopieren';
     };
     select.onchange();
+    addPlaceSearch(select, (p) => {
+      const id = Places.id(p);
+      if (!choices.has(id)) select.add(new Option(p.title, id));
+      choices.set(id, p.title);
+      select.value = id;
+      select.onchange();
+    });
     if (native) native.onclick = async () => {
       if (await nativeShare(page.title, input.value)) {
         if (native.isConnected) $('dialog').close();
@@ -1002,8 +1030,7 @@ globalThis.German = (() => {
     mapHelp,
     menu,
     location,
-    closeEventLocation,
-    results,
+    closeLocation,
     table,
     share,
     calendarDialog,
@@ -1011,6 +1038,7 @@ globalThis.German = (() => {
     shareResult,
     eventButtons,
     shareEvent,
+    addPlaceSearch,
     importError: () => {
       $('importError').textContent =
         'Bitte wähle eine aktuelle Laufwetter-Datei für diese Station mit Ausgabezeit oder index.json und points.bin aus demselben aktuellen Vorhersagelauf.';

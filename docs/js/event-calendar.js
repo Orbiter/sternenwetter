@@ -1085,7 +1085,7 @@ globalThis.EventCalendar = (() => {
         );
     if (shared) {
       if (shared.invalid) matching = [];
-      else if (shared.ort && (model.manual || Places.id(model.station) !== shared.ort)) {
+      else if (shared.ort && (model.manual || (Places.id(model.place) !== shared.ort && Places.id(model.station) !== shared.ort))) {
         matching = [];
         sharedReason = 'Die verlinkte Station ist hier nicht verfügbar.';
       } else if (direct) {
@@ -1388,7 +1388,8 @@ globalThis.EventCalendar = (() => {
         if (btn) {
           const near = !model.manual || model.distance <= Laufwetter.config.radiusKm;
           const place = !model.manual ? model.place.title : near ? model.station.title : German.manual;
-          openExport(filtered[+btn.dataset.eventindex], model.zone, place, null, near ? model.station.title : '');
+          const loc = model.place.park ? model.place.title : near ? model.station.title : '';
+          openExport(filtered[+btn.dataset.eventindex], model.zone, place, null, loc);
         }
       };
       $('eventSources').innerHTML = EventData.sources

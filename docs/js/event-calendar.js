@@ -591,8 +591,9 @@ globalThis.EventCalendar = (() => {
     }
     return rows.sort((a, b) => a.at - b.at);
   }
-  function ics(rows, z, place, now) {
+  function ics(rows, z, place, now, reminderMinutes = 15) {
     const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const minutes = Number.isFinite(reminderMinutes) && reminderMinutes > 0 ? Math.round(reminderMinutes) : 0;
     const field = (t) =>
       t
         .replace(/\\/g, '\\\\')
@@ -648,6 +649,15 @@ globalThis.EventCalendar = (() => {
               (e.sources?.includes('telescopius') ? ' Powered by https://telescopius.com/' : '') +
               (e.star ? ' IAU / Datastro · CC BY 4.0 · ' + LiveEvents.sources[0].url : ''),
           ),
+        ...(minutes
+          ? [
+              'BEGIN:VALARM',
+              'ACTION:DISPLAY',
+              'TRIGGER:-PT' + minutes + 'M',
+              'DESCRIPTION:' + field('Erinnerung: ' + titles(e) + ' · ' + place),
+              'END:VALARM',
+            ]
+          : []),
         'END:VEVENT',
       );
     }

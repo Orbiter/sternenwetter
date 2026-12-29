@@ -1411,12 +1411,7 @@ input:not([type='checkbox'], [type='range']),
   margin-bottom: 20px;
 }
 #eventSidebar {
-  position: sticky;
-  top: 12px;
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  min-width: 0;
   padding: 14px 18px 16px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -3196,9 +3191,6 @@ dialog td button {
     gap: 18px;
   }
   #eventSidebar {
-    position: static;
-    max-height: none;
-    overflow: visible;
     border: 0;
     background: none;
     padding: 0;

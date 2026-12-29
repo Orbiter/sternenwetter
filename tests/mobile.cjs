@@ -161,6 +161,9 @@ const gecko = process.env.BROWSER === 'firefox';
           .map((e) => e.id || e.className || e.tagName),
       );
       assert.deepEqual(overflow, [], String(width));
+      assert.ok(await page.locator('#eventSidebar').evaluate((sidebar) =>
+        sidebar.scrollHeight <= sidebar.clientHeight + 1 && getComputedStyle(sidebar).overflowY === 'visible'
+      ), 'calendar filters should scroll with the page at ' + width);
       const title = await page.locator('#eventTitle').boundingBox();
       const side = await page.locator('#eventSidebar').boundingBox();
       const results = await page.locator('#eventResults').boundingBox();
@@ -168,6 +171,12 @@ const gecko = process.env.BROWSER === 'firefox';
       if (width > 760) assert.ok(side.x + side.width < results.x);
       else assert.ok(side.y + side.height < results.y);
     }
+    // At desktop width the lower filters scroll with the page, past the first result.
+    const pick = page.locator('#eventPicks [data-pick="Apophis"]');
+    await pick.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    assert.ok((await page.locator('#eventSidebar').boundingBox()).y < 0);
+    await pick.tap();
+    await page.waitForFunction(() => document.getElementById('eventResults').getBoundingClientRect().top >= 0);
     assert.deepEqual(errors, []);
     console.log(
       (gecko ? 'Firefox' : 'Chrome') +

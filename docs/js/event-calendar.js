@@ -1055,7 +1055,6 @@ globalThis.EventCalendar = (() => {
       $('targetContext').hidden = false;
       $('targetContext').querySelector('strong').textContent = $('category').selectedOptions[0].textContent;
       filterChanged(weatherView.reset(null));
-      $('eventSidebar').scrollTop = 0;
       const pilot = model.issPage && button.dataset.category === 'iss';
       $(pilot ? 'changeEventTown' : 'eventResults').focus({ preventScroll: true });
       $(pilot ? 'special' : 'eventResults').scrollIntoView({ block: 'start' });
@@ -1121,10 +1120,6 @@ globalThis.EventCalendar = (() => {
   function filterChanged(recalculate = false) {
     if (entries && !['space', 'satellite'].includes($('category').value)) livePeriod();
     limit = 18;
-    // Keep the first match in view when filtering from the sticky sidebar.
-    const results = $('eventResults');
-    if (results.getBoundingClientRect().top < 0 && $('eventSidebar').getBoundingClientRect().top >= 0)
-      results.scrollIntoView();
     ObservationMap.recheck({ limits, onlyFree, clearOnly: weatherView.clearOnly });
     if (!entries) return requestCatalog();
     const category = selectedCategory();
@@ -1500,6 +1495,9 @@ globalThis.EventCalendar = (() => {
             return;
           }
           filterChanged(redo);
+          // A quick pick near the bottom can leave the first match above the viewport.
+          const results = $('eventResults');
+          if (pick && results.getBoundingClientRect().top < 0) results.scrollIntoView();
         };
       }
       $('moreEvents').onclick = () => {

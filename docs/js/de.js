@@ -836,7 +836,7 @@ globalThis.German = (() => {
     closeLocation(m);
     const field = `<label class="search">${icon('search')}<input type="search" id="search" autocomplete="off" aria-controls="results" aria-label="Ort suchen" placeholder="Ort oder Sternenpark suchen"></label>`;
     panel.innerHTML = `${inline ? field : ''}
-      <div class="parkBar"><button type="button" id="onlyParks" aria-pressed="false">${icon('meteor', 16)}Nur Sternenparks</button><a class="parkGuide" href="${m.root}wissen/sternenparks.html" aria-label="Was ist ein Sternenpark?">${icon('info', 18)}<span>Was ist ein Sternenpark?</span></a>
+      <div class="parkBar"><button type="button" id="onlyParks" aria-pressed="false">${icon('meteor', 16)}Nur Sternenparks</button><a class="parkGuide" href="${m.root}wissen/sternenparks.html#guide" aria-label="Was ist ein Sternenpark?">${icon('info', 18)}<span>Was ist ein Sternenpark?</span></a>
         ${inline ? '' : '<button id="closeLocation" aria-label="Ortssuche schließen">' + icon('close', 17) + '</button>'}</div>
       <small id="count" role="status"></small><div id="results" role="grid" aria-label="Ortsvorschläge"></div>
       <button id="geo">${icon('location')} Standort verwenden</button><small><span id="error" role="status" data-nosnippet></span></small>

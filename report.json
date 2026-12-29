@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-29T13:19:45.822Z",
+  "checkedAt": "2026-12-29T13:22:44.939Z",
   "lastPublishedAt": "2026-12-29T13:20:10.439Z",
   "missedChangeAt": null,
   "nextChangeAt": "2027-01-03T16:23:51.987Z",
@@ -668,6 +668,6 @@
     "wissen/sonnenfinsternis.html": "aaa90347ba6b131aae8333f80a66b24e370ffb698978ff166b8e8edaa2ce6d55",
     "wissen/sternenparks.html": "75cc11ca21ebe2e44ea26a1b537d5cd23ee12e3dc73de23dac3384002bf0d50e"
   },
-  "revision": "dab2b039059534f527c0aeacfdc9037388033ced",
+  "revision": "471ce9a5792a917c74eaa5e42d61dc5e56abb786",
   "publishedRevision": "dab2b039059534f527c0aeacfdc9037388033ced"
 }

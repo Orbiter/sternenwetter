@@ -145,10 +145,12 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   const base = fs.readFileSync('docs/index.html', 'utf8').match(/rel="canonical" href="([^"]+)"/)[1];
   assert.equal(fs.readFileSync('docs/robots.txt', 'utf8'), 'User-agent: *\nAllow: /\n\nSitemap: ' + base + 'sitemap.xml\n');
   const guides = require('../tools/event-guides.cjs');
+  const parks = require('../docs/js/sternenparks.js').all();
   const guideFiles = new Map(Object.entries(guides).map(([id, guide]) => ['wissen/' + id + '.html', guide]));
   assert.deepEqual(paths.filter((file) => file.startsWith('objekte/iss.')), ['objekte/iss.html']);
   assert.ok(!require('../events/catalog.json').events.some((e) => e.kind === 'iss'));
-  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 19);
+  assert.ok(paths.includes('wissen/sternenparks.html'));
+  assert.equal(paths.filter((f) => !f.startsWith('ereignisse/') && !guideFiles.has(f)).length, 20 + parks.length);
   for (const file of guideFiles.keys()) assert.ok(paths.includes(file), file);
   assert.ok(paths.includes('ereignisse/index.html'));
   for (const record of records) {
@@ -162,7 +164,7 @@ test('generated documents and sitemap agree, relative assets exist', () => {
     const app = html.includes('id="targetPicker"');
     assert.equal(html.includes('data-calendar-src="../js/event-data.js"'), deferred, file);
     assert.equal(/<script [^>]*src="[^"]*js\/event-data\.js"/.test(html), app && !deferred, file);
-    const headings = [...html.matchAll(/<h1>(.*?)<\/h1>/g)].map((m) => m[1]);
+    const headings = [...html.matchAll(/<h1>(.*?)<\/h1>/g)].map((m) => m[1].replaceAll('<wbr>', ''));
     const canonical = new URL(file.replace(/(^|\/)index\.html$/, '$1'), base).href;
     assert.deepEqual([...html.matchAll(/rel="canonical" href="([^"]+)"/g)].map((m) => m[1]), [canonical], file);
     for (const [, url] of html.matchAll(/property="og:url" content="([^"]*)"/g))
@@ -173,11 +175,12 @@ test('generated documents and sitemap agree, relative assets exist', () => {
       assert.equal(html.match(/data-series="/g)?.length, 1, file);
       assert.doesNotMatch(html, /unavailable_after|noindex/);
     } else if (file.startsWith('orte/')) {
-      const city = Catalog.find((c) => file === 'orte/' + Places.id(c) + '.html');
-      assert.deepEqual(headings, ['Sternenhimmel über ' + city.title], file);
+      const city = [...Catalog, ...parks].find((c) => file === 'orte/' + Places.id(c) + '.html');
+      assert.deepEqual(headings, [(city.park ? 'Sternenhimmel · ' : 'Sternenhimmel über ') + city.title], file);
       assert.ok(html.includes('<title>' + headings[0] + ' · Sternenwetter</title>'));
       assert.ok(html.includes('data-place="' + Places.id(city) + '" data-body="sterne"'));
-      assert.ok(html.includes('<meta name="description" content="Wann wird es in ' + city.title + ' dunkel'));
+      assert.ok(html.includes('<meta name="description" content="' +
+        (city.park ? city.title + ' (' + city.region + ')' : 'Wann wird es in ' + city.title + ' dunkel')));
       assert.match(html, /<meta name="description" content="[^"]+Mondlicht[^"]+Bewölkung/);
       assert.match(html, /<p id="nightIntro">.*Sterne.*<\/p>\s*<div [^>]+id="answer"><\/div>/);
       assert.match(html, /id="nightIntro"><a href="\.\.\/wissen\/astronomische-daemmerung.html#guide"/);
@@ -185,7 +188,11 @@ test('generated documents and sitemap agree, relative assets exist', () => {
       assert.match(html, /id="nightLinks".*href="#nights".*href="#map".*href="#guide"/);
       assert.ok(html.includes(city.timezone) && html.includes(city.elevation + ' m Höhe'));
       const june = { muenchen: ['00:42', '01:49'], wien: ['00:24', '01:28'], zuerich: ['00:29', '02:25'] }[Places.id(city)];
-      if (june) {
+      if (city.park) {
+        assert.ok(html.includes(city.note) && html.includes('href="' + city.source + '"'), file);
+        assert.ok(html.includes('<strong>' + Sternenparks.stationFor(city, Catalog).title + '</strong>'), file);
+        assert.match(html, /Vergleichsjahr 2026.*21\. Juni/);
+      } else if (june) {
         assert.ok(html.includes('Von ' + june.join(' bis ') + ' Uhr'));
         assert.ok(html.includes('21. Juni</td><td>' + june.join('</td><td>') + '</td>'));
         assert.doesNotMatch(html, /Abenddämmerung direkt/);
@@ -277,4 +284,31 @@ test('generated documents and sitemap agree, relative assets exist', () => {
   const actual = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.sort(), expected.sort());
+});
+test('web app manifest declares standalone icons, shortcuts and screenshots with matching PNG assets', () => {
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const { pngDimensions } = require('../tools/pwa-assets.cjs');
+  const manifest = JSON.parse(fs.readFileSync('docs/manifest.webmanifest', 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.background_color, '#080f1c');
+  assert.equal(manifest.theme_color, '#080f1c');
+  assert.ok(manifest.icons.some((i) => i.purpose === 'any' && i.sizes === '192x192'));
+  assert.ok(manifest.icons.some((i) => i.purpose === 'any' && i.sizes === '512x512'));
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.sizes === '512x512'));
+  assert.ok(manifest.shortcuts.length >= 3);
+  assert.ok(manifest.screenshots.some((s) => s.form_factor === 'narrow'));
+  assert.ok(manifest.screenshots.some((s) => s.form_factor === 'wide'));
+  const checkPath = (rel) => {
+    const file = path.join('docs', rel.split(/[?#]/)[0]);
+    assert.ok(fs.statSync(file).isFile(), file);
+    return file;
+  };
+  checkPath(manifest.start_url);
+  for (const item of [...manifest.icons, ...manifest.screenshots, ...manifest.shortcuts.flatMap((s) => s.icons || [])]) {
+    const file = checkPath(item.src);
+    const [width, height] = item.sizes.split('x').map(Number);
+    assert.deepEqual(pngDimensions(file), { width, height }, item.src);
+  }
+  for (const shortcut of manifest.shortcuts) checkPath(shortcut.url);
 });

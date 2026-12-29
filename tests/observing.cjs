@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { chromium, firefox } = require('playwright');
+const parks = require('../docs/js/sternenparks.js');
 
 const web = process.argv[2] || 'http://127.0.0.1:8473/';
 const disk = pathToFileURL('docs/').href;
@@ -44,7 +45,8 @@ async function check(browser) {
       assert.ok(answer.includes(clock.split(' ').slice(1).join(' ')), file);
       assert.equal(await p.getAttribute(map, 'data-time'), await p.getAttribute('#strip [aria-current]', 'data-time'), file);
       if (city) {
-        assert.equal(heading, 'Sternenhimmel über ' + await read('#town'));
+        const park = parks.byId(file.slice('orte/'.length, -5));
+        assert.equal(heading, (park ? 'Sternenhimmel · ' : 'Sternenhimmel über ') + await read('#town'));
         const [, down, up] = await p.locator('#guide tbody tr:nth-child(2) td').allTextContents();
         assert.ok(answer.includes(down === '–' ? 'Keine astronomische Dunkelheit' : down + '–' + up + ' Uhr'), file);
         assert.match(answer, /Mond.*Bewölkung unbekannt/s);
@@ -61,6 +63,15 @@ async function check(browser) {
       }
     }
   }
+  // The park uses Leipzig weather, but its own public ID must survive sharing.
+  await p.goto(disk + 'orte/bismarckturm_grimma.html');
+  await p.click('#share');
+  const parkLink = new URL(await p.inputValue('#url'));
+  assert.ok(parkLink.pathname.endsWith('/orte/bismarckturm_grimma.html'));
+  assert.equal(parkLink.searchParams.get('ort'), 'bismarckturm_grimma');
+  await p.goto(web + 'objekte/jupiter.html' + '?ort=' + parkLink.searchParams.get('ort'));
+  assert.match(await read('#town'), /Bismarckturm Grimma/);
+  assert.equal(await p.getAttribute('#jupiterMoons', 'href'), '../index.html?kategorie=mutual&ort=bismarckturm_grimma#special');
   await at('2027-03-06');
   await p.goto(web + 'objekte/saturn.html?ort=hamburg');
   assert.match(await read('#answer .outlook'), /knapp unter 10° Höhe/);

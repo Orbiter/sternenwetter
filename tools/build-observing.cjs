@@ -1,7 +1,7 @@
 // Static observing guides use a fixed comparison year. The browser computes
 // the selected night, chart hour and weather independently of the build date.
 const year = 2026;
-function cityGuide(city, twilight) {
+function placeGuide(city, twilight, parksGuideURL) {
   const { title, timezone: zone } = city;
   const sky = Ephemeris.create(city);
   const T = NightTime;
@@ -19,6 +19,22 @@ function cityGuide(city, twilight) {
   const june = nights[1];
   const rows = nights.map(({ start, down, up, duration }) =>
     `<tr><td>${day(start)}</td><td>${clock(down)}</td><td>${clock(up)}</td><td>${duration}</td></tr>`).join('');
+  const table = `<table><caption>Astronomische Dunkelheit · Vergleichsjahr ${year}</caption><thead><tr><th>Abend</th><th>Beginn</th><th>Ende</th><th>Dauer</th></tr></thead><tbody>${rows}</tbody></table>
+    <p>Die Sonne steht in diesen Zeiten mehr als 18° unter dem Horizont. Ein Strich bedeutet, dass sie diese Grenze in der Nacht nicht erreicht.</p>`;
+  const degrees = (value) => value.toLocaleString('de-DE') + '°';
+  if (city.park) {
+    const station = Sternenparks.stationFor(city, Catalog);
+    const km = Places.distance(city, station).toFixed(1).replace('.', ',');
+    const status = city.certified
+      ? `${city.category} · von DarkSky International seit ${city.certified} zertifiziert`
+      : `${city.category} · ohne DarkSky-International-Zertifikat`;
+    return `<h2>${title}</h2>
+    <p class="parkTag">${icon('meteor', 18)}<span>${status}</span></p>
+    <p>${city.note}</p>
+    <p>Wir berechnen Himmelspositionen, Dämmerung und Beobachtungskarte direkt für ${degrees(city.lat)} Nord, ${degrees(city.lon)} Ost und ${city.elevation} m Höhe (${zone}). Die Wetterprognose liefert die nächstgelegene Laufwetter-Station <strong>${station.title}</strong> (${km} km entfernt).</p>
+    ${table}
+    <p><a href="../${parksGuideURL}#guide">Was ist ein Sternenpark?</a> · <a href="${city.source}" rel="noreferrer" target="_blank">Offizielle Informationen ↗</a></p>`;
+  }
   let heading, summer;
   if (june.down) {
     heading = `Wann wird es im Juni in ${title} richtig dunkel?`;
@@ -37,12 +53,10 @@ function cityGuide(city, twilight) {
     heading = `Warum bleibt es im Juni in ${title} so hell?`;
     summer = `Rund um die Sommersonnenwende sinkt die Sonne in ${title} nachts keine 18° unter den Horizont. Vom ${edge(-1)} bis zum ${edge(1)} ${year} geht die Abenddämmerung direkt in die Morgendämmerung über. Helle Planeten können trotzdem sichtbar sein. Lichtschwache Sterne sind am aufgehellten Himmel schwerer zu erkennen.`;
   }
-  const degrees = (value) => value.toLocaleString('de-DE') + '°';
   return `<h2>${heading}</h2>
     <p>${summer}</p>
     <p>Zum Vergleich beginnt die astronomische Dunkelheit am 21. Dezember um ${clock(nights[3].down)} Uhr. Die Tabelle zeigt vier Beispielnächte in Ortszeit. Das Ende liegt jeweils am nächsten Morgen. <a href="${twilight}">Wie die astronomische Dämmerung bestimmt wird</a></p>
-    <table><caption>Astronomische Dunkelheit · Vergleichsjahr ${year}</caption><thead><tr><th>Abend</th><th>Beginn</th><th>Ende</th><th>Dauer</th></tr></thead><tbody>${rows}</tbody></table>
-    <p>Die Sonne steht in diesen Zeiten mehr als 18° unter dem Horizont. Ein Strich bedeutet, dass sie diese Grenze in der Nacht nicht erreicht.</p>
+    ${table}
     <p>Für ${title} rechnen wir mit ${degrees(city.lat)} Nord, ${degrees(city.lon)} Ost und ${city.elevation} m Höhe bei freiem Horizont. Die Zeitzone ist ${zone}.</p>`;
 }
 
@@ -119,15 +133,17 @@ function objectGuide(b, info, twilight) {
       <p>${limits}</p>`;
 }
 
-module.exports = function buildObserving({ cities, bodies, guideURL, page }) {
+module.exports = function buildObserving({ cities, parks, bodies, guideURL, parksGuideURL, page }) {
   const twilight = `../${guideURL}#guide`;
-  for (const city of cities) {
+  for (const city of [...cities, ...parks]) {
     const id = Places.id(city);
-    const heading = 'Sternenhimmel über ' + city.title;
-    const question = `Wann wird es in ${city.title} dunkel genug für Sterne?`;
-    const description = question + ' Vergleiche die astronomische Dunkelheit, das Mondlicht und die Bewölkung für deine Beobachtungszeit.';
-    page(`orte/${id}.html`, heading, description, cityGuide(city, twilight), id, German.slug('Stars'), city.title, {
-      heading,
+    const heading = (city.park ? 'Sternenhimmel · ' : 'Sternenhimmel über ') + city.title;
+    const question = `Wann wird es ${city.park ? 'hier' : 'in ' + city.title} dunkel genug für Sterne?`;
+    const description = city.park
+      ? `${city.title} (${city.region}) · Prüfe Dunkelheit, Mondlicht und Bewölkung für deine Beobachtungsnacht auf der Himmelskarte.`
+      : question + ' Vergleiche die astronomische Dunkelheit, das Mondlicht und die Bewölkung für deine Beobachtungszeit.';
+    page(`orte/${id}.html`, heading, description, placeGuide(city, twilight, parksGuideURL), id, German.slug('Stars'), city.title, {
+      heading: heading.replaceAll('/', '/<wbr>'),
       intro: `<p id="nightIntro"><a href="${twilight}">${question}</a> Achte auch auf Mondlicht und Wolken.</p>`,
       actions: '<nav id="nightLinks" aria-label="Beobachtungsnacht"><a href="#nights">Nachtübersicht</a><a href="#map">Himmelskarte</a><a href="#guide">Jahresvergleich</a><a href="../ereignisse/index.html">Nächste Himmelsereignisse</a></nav>',
     });

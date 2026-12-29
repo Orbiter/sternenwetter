@@ -66,7 +66,7 @@
     Catalog.find((p) => Places.id(p) === tr.dataset.station));
   const buttons = $('.eventShare'), dialog = $('#dialog');
   const requested = new URLSearchParams(location.search).get('ort');
-  let station = Catalog.find((p) => Places.id(p) === requested);
+  let station = Sternenparks.resolve(requested, Catalog);
   buttons.hidden = false;
   buttons.onclick = (event) => {
     const button = event.target.closest('[data-share-event]');

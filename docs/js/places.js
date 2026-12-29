@@ -1,5 +1,7 @@
 globalThis.Places = (() => {
-  const id = (place) => place.url.slice(0, -5).toLowerCase();
+  const id = (place) => place.id || place.url.slice(0, -5).toLowerCase();
+  // A published park has its own identity. Private points share only the weather station.
+  const publicPlace = ({ place, station, manual }) => !manual && place.park ? place : station;
   const valid = (p) =>
     !!p &&
     Number.isFinite(p.lat) &&
@@ -45,5 +47,5 @@ globalThis.Places = (() => {
       return false;
     }
   }
-  return { id, valid, distance, nearest, merge, read, save };
+  return { id, publicPlace, valid, distance, nearest, merge, read, save };
 })();

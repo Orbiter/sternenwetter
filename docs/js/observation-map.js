@@ -335,16 +335,29 @@ globalThis.ObservationMap = (() => {
     $('obsLat').value = +p.lat.toFixed(6);
     $('obsLon').value = +p.lon.toFixed(6);
     $('obsHeight').value = p.elevation;
+    const parks = globalThis.Sternenparks ? Sternenparks.all() : [];
     const sites = [
       ...P.saved().map((x) => ({ ...x.place, title: '★ ' + x.place.title })),
+      ...parks,
       ...model.list,
     ];
-    $('obsTown').replaceChildren(
-      new Option('Ort auswählen …', ''),
-      ...sites.map((q, i) => new Option(q.title, i)),
-    );
-    $('obsTown').onchange = () => {
-      if ($('obsTown').value !== '') compare(sites[+$('obsTown').value]);
+    const parkStart = P.saved().length;
+    const listStart = parkStart + parks.length;
+    const select = $('obsTown');
+    select.replaceChildren(new Option('Ort auswählen …', ''));
+    for (let i = 0; i < parkStart; i++) select.add(new Option(sites[i].title, i));
+    if (parks.length) {
+      const group = document.createElement('optgroup');
+      group.label = 'Sternenparks in Deutschland';
+      for (let i = parkStart; i < listStart; i++) group.append(new Option(sites[i].title, i));
+      select.append(group);
+    }
+    const citiesGroup = document.createElement('optgroup');
+    citiesGroup.label = 'Wetterstationen';
+    for (let i = listStart; i < sites.length; i++) citiesGroup.append(new Option(sites[i].title, i));
+    select.append(citiesGroup);
+    select.onchange = () => {
+      if (select.value !== '') compare(sites[+select.value]);
     };
   }
   function save(remove = false) {

@@ -591,14 +591,7 @@ globalThis.EventCalendar = (() => {
     }
     return rows.sort((a, b) => a.at - b.at);
   }
-  function ics(rows, z, place, now) {
-    const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
-    const field = (t) =>
-      t
-        .replace(/\\/g, '\\\\')
-        .replace(/([,;])/g, '\\$1')
-        .replace(/[\r\n]+/g, '\\n');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sternenwetter//Himmelskalender DE//DE'];
+  function exportEntries(rows, z, place, now) {
     const parts = rows
       .map((r) => globalThis.EventRuntime ? EventRuntime.exportWindow(r, now) : r)
       .filter(Boolean)
@@ -616,6 +609,7 @@ globalThis.EventCalendar = (() => {
             }))
           : r,
       );
+    const entries = [];
     for (const r of parts) {
       const { peak: v, e } = r,
         { label, info } = description(r, z);
@@ -630,24 +624,52 @@ globalThis.EventCalendar = (() => {
         : (v.end ?? v.at + 30 * 60000);
       const end = Math.min(finish, r.cutoff ?? Infinity);
       if (r.uid && end < start + 1000) continue;
+      entries.push({
+        uid,
+        start,
+        end: Math.max(start + 1000, end),
+        title: titles(e) + ' · ' + place,
+        location: place,
+        details:
+          (r.weatherWindow ? 'Beste Zeit ' + T.label(v.at, z) + ' Uhr · ' : '') +
+          advice(r, z) +
+          ' · ' +
+          label +
+          ' · ' +
+          info +
+          (e.sources?.includes('telescopius') ? ' Powered by https://telescopius.com/' : '') +
+          (e.star ? ' IAU / Datastro · CC BY 4.0 · ' + LiveEvents.sources[0].url : ''),
+      });
+    }
+    return entries;
+  }
+  function ics(rows, z, place, now, reminderMinutes = 15) {
+    const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const minutes = Number.isFinite(reminderMinutes) && reminderMinutes > 0 ? Math.round(reminderMinutes) : 0;
+    const field = (t) =>
+      t
+        .replace(/\\/g, '\\\\')
+        .replace(/([,;])/g, '\\$1')
+        .replace(/[\r\n]+/g, '\\n');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sternenwetter//Himmelskalender DE//DE'];
+    for (const item of exportEntries(rows, z, place, now)) {
       lines.push(
         'BEGIN:VEVENT',
-        'UID:' + uid + '@sternenwetter',
+        'UID:' + item.uid + '@sternenwetter',
         'DTSTAMP:' + iso(now),
-        'DTSTART:' + iso(start),
-        'DTEND:' + iso(Math.max(start + 1000, end)),
-        'SUMMARY:' + field(titles(e) + ' · ' + place),
-        'DESCRIPTION:' +
-          field(
-            (r.weatherWindow ? 'Beste Zeit ' + T.label(v.at, z) + ' Uhr · ' : '') +
-              advice(r, z) +
-              ' · ' +
-              label +
-              ' · ' +
-              info +
-              (e.sources?.includes('telescopius') ? ' Powered by https://telescopius.com/' : '') +
-              (e.star ? ' IAU / Datastro · CC BY 4.0 · ' + LiveEvents.sources[0].url : ''),
-          ),
+        'DTSTART:' + iso(item.start),
+        'DTEND:' + iso(item.end),
+        'SUMMARY:' + field(item.title),
+        'DESCRIPTION:' + field(item.details),
+        ...(minutes
+          ? [
+              'BEGIN:VALARM',
+              'ACTION:DISPLAY',
+              'TRIGGER:-PT' + minutes + 'M',
+              'DESCRIPTION:' + field('Erinnerung: ' + item.title),
+              'END:VALARM',
+            ]
+          : []),
         'END:VEVENT',
       );
     }
@@ -706,6 +728,19 @@ globalThis.EventCalendar = (() => {
     return true;
   }
   const exportRows = (list) => download(list, model.zone, model.place.title);
+  function openExport(row, zone, place, validate, location = place) {
+    const items = exportEntries([row], zone, place, Date.now()).map((item) => ({ ...item, location }));
+    if (!items.length) return false;
+    const stillValid = () =>
+      exportEntries([row], zone, place, Date.now()).length > 0 && (!validate || validate());
+    return German.calendarDialog({
+      heading: 'Termin speichern',
+      items,
+      zone,
+      onDownload: () => download([row], zone, place),
+      validate: stillValid,
+    });
+  }
   function source(s) {
     return `<a rel="noreferrer" target="_blank" href="${esc(s.url)}">${esc(s.name)} ↗</a>`;
   }
@@ -782,7 +817,8 @@ globalThis.EventCalendar = (() => {
       title = shared.type === 'iss' ? 'Geteilter ISS-Überflug'
         : shared.type === 'satellit' ? 'Geteilter Überflug · NORAD ' + shared.id
         : shared.type === 'zug' ? 'Geteilter Starlink-Zug' : 'Geteilter Termin';
-      const station = shared.ort && Places.id(model.station) === shared.ort ? model.station.title : '';
+      const place = Places.publicPlace(model);
+      const station = shared.ort && Places.id(place) === shared.ort ? place.title : '';
       const dayOnly = hit?.precision === 'DAY' || hit?.e?.precision === 'DAY';
       const when = dayOnly ? T.fmt(shared.at, 'UTC', { dateStyle: 'medium' }) + ' (UTC)'
         : shared.ort ? T.fmt(shared.at, station ? model.zone : 'UTC', { dateStyle: 'medium' })
@@ -855,7 +891,7 @@ globalThis.EventCalendar = (() => {
   function shareRow(r) {
     const base = new URL(model.root, document.querySelector('link[rel=canonical]').href);
     const local = ['iss', 'satellit', 'zug'].includes(EventLinks.classify(r));
-    const station = model.station;
+    const station = Places.publicPlace(model);
     let url;
     try {
       url = EventLinks.build(r, base, {
@@ -1184,7 +1220,7 @@ globalThis.EventCalendar = (() => {
         );
     if (shared) {
       if (shared.invalid) matching = [];
-      else if (shared.ort && (model.manual || Places.id(model.station) !== shared.ort)) {
+      else if (shared.ort && (model.manual || Places.id(Places.publicPlace(model)) !== shared.ort)) {
         matching = [];
         sharedReason = 'Die verlinkte Station ist hier nicht verfügbar.';
       } else if (direct) {
@@ -1482,7 +1518,7 @@ globalThis.EventCalendar = (() => {
         const share = ev.target.closest('[data-share-event]');
         if (share) {
           const page = EventPages[share.closest('[data-page]').dataset.page];
-          German.shareEvent({ ...page, path: model.root + page.path }, share.dataset.shareEvent, model.station, model.list);
+          German.shareEvent({ ...page, path: model.root + page.path }, share.dataset.shareEvent, Places.publicPlace(model), model.list);
           return;
         }
         satView.click(ev);
@@ -1494,7 +1530,12 @@ globalThis.EventCalendar = (() => {
         const hour = ev.target.closest('.eventHours button');
         if (hour) EventWeather.inspect(hour);
         const btn = ev.target.closest('[data-eventindex]');
-        if (btn) exportRows([filtered[+btn.dataset.eventindex]]);
+        if (btn) {
+          const near = !model.manual || model.distance <= Laufwetter.config.radiusKm;
+          const place = !model.manual ? model.place.title : near ? model.station.title : German.manual;
+          const loc = model.place.park ? model.place.title : near ? model.station.title : '';
+          openExport(filtered[+btn.dataset.eventindex], model.zone, place, null, loc);
+        }
       };
       if (!hasCatalog()) {
         $('liveSettings').inert = true;
@@ -1581,5 +1622,5 @@ globalThis.EventCalendar = (() => {
       !shared && !kinds && status === 'loading' ? 750 : 0,
     );
   }
-  return { update, derive, ics, titles, description, advice, safety, download };
+  return { update, derive, ics, exportEntries, openExport, titles, description, advice, safety, download };
 })();

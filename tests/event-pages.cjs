@@ -105,9 +105,17 @@ async function run(browser, dir) {
     }
   }
   await checkLinks(local, 'wien', pathToFileURL(dir + path.sep).href);
-  const download = local.waitForEvent('download');
+  await local.selectOption('#planStation', 'bismarckturm_grimma');
+  await checkLinks(local, 'bismarckturm_grimma', pathToFileURL(dir + path.sep).href);
+  await local.selectOption('#planStation', 'wien');
   await local.focus('#savePlan');
   await local.keyboard.press('Enter');
+  const google = new URL(await local.getAttribute('#googleCalendar', 'href'));
+  assert.equal(google.searchParams.get('action'), 'TEMPLATE');
+  assert.match(google.searchParams.get('text'), /Perseiden · Wien/);
+  assert.match(google.searchParams.get('dates'), /^202808/);
+  const download = local.waitForEvent('download');
+  await local.click('#downloadIcs');
   const text = fs.readFileSync(await (await download).path(), 'utf8');
   assert.ok(text.includes('UID:' + next.id + '@sternenwetter'));
   assert.match(text, /SUMMARY:Perseiden · Wien/);

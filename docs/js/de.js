@@ -446,12 +446,16 @@ globalThis.German = (() => {
         return `<article class="panel"><h3><button data-body="${b}">${planet(b)} ${name[b]}${icon('next', 16)}</button></h3>
       <strong><span data-nosnippet>${n.peak ? reasons[n.quality] + ' · ' + range(n.startTime, n.endTime, z) : n.geometry ? reasons[n.reason] : outlook(n, b, z).lead}</span></strong>
       <div data-nosnippet>${n.peak ? 'Beste Sicht' : 'Position'} · ${nightClock(n, best.t + H / 2, z)} Uhr · ${bearing(b, best)} · ${deg(best.alt)} · ${num(info.mag, ' mag', 1)}</div><p>${tips[b]}</p>
-      <a href="${m.root}objekte/${slug(b)}.html?ort=${encodeURIComponent(Places.id(m.station))}#guide">${name[b]} finden</a></article>`;
+      <a href="${m.root}objekte/${slug(b)}.html?ort=${encodeURIComponent(Places.id(Places.publicPlace(m)))}#guide">${name[b]} finden</a></article>`;
       })
       .join('');
   }
   function overview(m) {
     $('town').textContent = m.place.title;
+    const park = globalThis.Sternenparks ? Sternenparks.badge(m.place) : null;
+    const locIcon = $('location').querySelector('[data-icon]');
+    if (locIcon) locIcon.innerHTML = icon(park ? 'meteor' : 'pin');
+    $('location').classList.toggle('isPark', !!park);
     $('mapPoint').textContent =
       (m.manual ? 'Dein Standort' : m.place.title) +
       ' · Du blickst nach oben. Die Mitte liegt direkt über dir.';
@@ -470,7 +474,7 @@ globalThis.German = (() => {
       intro.hidden = $('nightLinks').hidden = $('guide').hidden = m.body !== m.objectPage;
       const moons = $('jupiterMoons');
       if (moons) {
-        const station = m.manual ? '' : '&ort=' + encodeURIComponent(Places.id(m.station));
+        const station = m.manual ? '' : '&ort=' + encodeURIComponent(Places.id(Places.publicPlace(m)));
         moons.setAttribute('href', m.root + 'index.html?kategorie=mutual' + station + '#special');
       }
       const title = intro.hidden ? name[m.body] + ' finden' : heading.dataset.original;
@@ -689,19 +693,33 @@ globalThis.German = (() => {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
     const term = norm($('search').value.trim());
-    const list = m.list
-      .filter((p) => norm(p.title + ' ' + p.url).includes(term))
+    const onlyParks = $('onlyParks')?.getAttribute('aria-pressed') === 'true';
+    const parks = globalThis.Sternenparks ? Sternenparks.all() : [];
+    const combined = [...m.list, ...parks];
+    const list = combined
+      .filter((p) => {
+        const badge = globalThis.Sternenparks ? Sternenparks.badge(p) : null;
+        if (onlyParks && !badge) return false;
+        const extra = globalThis.Sternenparks ? Sternenparks.searchText(p) : '';
+        return norm(p.title + ' ' + (p.url || p.id || '') + ' ' + extra).includes(term);
+      })
       .sort(
         (a, b) =>
           Number(m.fav.includes(Places.id(b))) - Number(m.fav.includes(Places.id(a))) ||
           a.title.localeCompare(b.title, 'de'),
       );
     $('count').textContent =
-      list.length + ' Orte · ' + (m.live ? 'Live-Verzeichnis' : 'Lokales Verzeichnis');
+      list.length +
+      (onlyParks ? ' Sternenparks · ' : ' Orte · ') +
+      (m.live ? 'Live-Verzeichnis' : 'Lokales Verzeichnis');
     $('results').innerHTML = list
       .map((p) => {
         const id = esc(Places.id(p));
-        return `<div><button data-place="${id}">${esc(p.title)}</button><button data-fav="${id}" aria-label="${esc(p.title)} als Favorit" aria-pressed="${m.fav.includes(Places.id(p))}">${icon('star', 18)}</button></div>`;
+        const badge = globalThis.Sternenparks ? Sternenparks.badge(p) : null;
+        if (!badge)
+          return `<div><button data-place="${id}">${esc(p.title)}</button><button data-fav="${id}" aria-label="${esc(p.title)} als Favorit" aria-pressed="${m.fav.includes(Places.id(p))}">${icon('star', 18)}</button></div>`;
+        const meta = badge.shortCategory + ' · ' + badge.region;
+        return `<div><button class="parkPlace" data-place="${id}" title="${esc(badge.category + ' · ' + badge.region)}"><i class="parkIcon" aria-hidden="true">${icon('meteor', 17)}</i><span><b>${esc(p.title)}</b><small class="parkMeta">${esc(meta)}</small></span></button><button data-fav="${id}" aria-label="${esc(p.title)} als Favorit" aria-pressed="${m.fav.includes(Places.id(p))}">${icon('star', 18)}</button></div>`;
       })
       .join('');
   }
@@ -711,7 +729,8 @@ globalThis.German = (() => {
     $('changeEventTown').setAttribute('aria-expanded', 'false');
   }
   function location(m, inline = false) {
-    const form = `<label class="search">${icon('search')}<input autofocus type="search" id="search" aria-label="Ort suchen" placeholder="Ort suchen"></label>
+    const form = `<label class="search">${icon('search')}<input autofocus type="search" id="search" aria-label="Ort suchen" placeholder="Ort oder Sternenpark suchen"></label>
+      <div class="parkBar"><button type="button" id="onlyParks" aria-pressed="false">${icon('meteor', 16)}Nur Sternenparks</button><a class="parkGuide" href="${m.root}wissen/sternenparks.html">Was ist ein Sternenpark?</a></div>
       <small id="count"></small><div id="results"></div>
       <button id="geo">${icon('location')} Standort verwenden</button><small><span id="error" role="status" data-nosnippet></span></small>
       <details><summary>Koordinaten eingeben</summary><form id="coordinates">
@@ -738,6 +757,7 @@ globalThis.German = (() => {
       `<div class="menu"><button data-anchor="map">Himmelskarte</button><button data-anchor="nights">Nachtübersicht</button><button data-anchor="special">Himmelskalender</button><button data-anchor="objects">Was kann ich sehen?</button>
       <button data-anchor="why">Sicht zur gewählten Stunde</button><button data-anchor="sources">Daten und Quellen</button>
       <a href="${m.root}wissen/astronomische-daemmerung.html#guide">Astronomische Dämmerung</a>
+      <a href="${m.root}wissen/sternenparks.html#guide">Sternenparks in Deutschland</a>
       <label><input id="motion" type="checkbox" ${document.body.classList.contains('still') ? 'checked' : ''}> Bewegung reduzieren</label></div>`,
     );
   }
@@ -762,6 +782,49 @@ globalThis.German = (() => {
     copyDialog('Himmel teilen', manual
       ? 'Der Link verwendet den Ort der Wetterstation. Deine Koordinaten bleiben privat.'
       : 'Der Link enthält Ort, Beobachtungsziel und Stunde.', link);
+  }
+  function calendarDialog({ heading = 'Im Kalender speichern', items, zone, onDownload, validate }) {
+    if (!items?.length) return false;
+    const first = items[0];
+    const when = items.length === 1
+      ? CalendarExport.rangeLabel(first.start, first.end, zone)
+      : `${items.length} sichtbare Abschnitte · ${CalendarExport.rangeLabel(first.start, items.at(-1).end, zone)}`;
+    const googleLinks = items
+      .map((item, i) => {
+        const href = CalendarExport.googleUrl(item);
+        const label = items.length === 1
+          ? 'In Google Kalender öffnen ↗'
+          : `Google Kalender · Abschnitt ${i + 1} (${T.label(item.start, zone)}–${T.label(item.end, zone)} Uhr) ↗`;
+        return `<a${i === 0 ? ' id="googleCalendar"' : ''} class="calGoogle" data-segment="${i}" target="_blank" rel="noreferrer" href="${esc(href)}">${icon('bell', 18)}${esc(label)}</a>`;
+      })
+      .join('');
+    dialog(
+      heading,
+      `<p class="calSummary"><strong>${esc(first.title)}</strong><span>${esc(when)}</span></p>
+      <div class="calActions">
+        ${googleLinks}
+        <button type="button" id="downloadIcs" class="calIcs">${icon('calendar', 18)}Als Kalenderdatei (.ics) speichern</button>
+      </div>
+      <p class="calNote">Auf Android öffnet der Link direkt die Google-Kalender-App mit deinen Standard-Erinnerungen. Es werden nur Titel, Zeitraum, Beschreibung und der Stationsname übergeben.</p>`,
+    );
+    const guard = () => !validate || validate();
+    for (const link of $('modal').querySelectorAll('.calGoogle')) {
+      link.onclick = (ev) => {
+        if (!guard()) {
+          ev.preventDefault();
+          $('dialog').close();
+        }
+      };
+    }
+    $('downloadIcs').onclick = () => {
+      if (!guard()) {
+        $('dialog').close();
+        return;
+      }
+      onDownload();
+      if ($('dialog').open) $('dialog').close();
+    };
+    return true;
   }
   function eventButtons(placeOnly = false) {
     const plain = placeOnly ? '' : `<button type="button" data-share-event="plain">${icon('share', 17)}Teilen</button>\n      `;
@@ -855,6 +918,7 @@ globalThis.German = (() => {
     results,
     table,
     share,
+    calendarDialog,
     resultButton,
     shareResult,
     eventButtons,

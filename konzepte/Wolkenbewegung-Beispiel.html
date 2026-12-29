@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wie weit reicht ein Wolkentrend? · Sternenwetter</title>
+<style>
+@font-face { font-family: DM; src: url(../docs/vendor/dm-sans.woff2) format('woff2'); font-weight: 100 1000; }
+:root { color-scheme: dark; --gold: #ffd183; --mint: #83e3ca; --muted: #b1c1db; --line: #2b3d59; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #080f1c; color: #f3f6ff; font: 16px/1.5 DM, system-ui, sans-serif; }
+main { width: min(94%, 890px); margin: clamp(20px,5vh,68px) auto; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 14px; color: var(--gold); }
+h1,h2,p { margin: 0; }
+h1 { font-size: clamp(28px,5vw,46px); line-height: 1.15; letter-spacing: -.045em; margin: 18px 0 8px; }
+h2 { font-size: 19px; letter-spacing: -.02em; }
+p,footer { color: var(--muted); }
+article,section { background: #101d31; border-radius: 16px; border: 1px solid var(--line); padding: clamp(14px,3vw,24px); }
+article { margin: 24px 0 14px; display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; }
+article aside { background: #091424; padding: 18px; border-radius: 10px; align-self: stretch; display: grid; align-content: center; }
+aside b { font-size: 31px; letter-spacing: -.04em; color: var(--mint); }
+aside.expired b { color: var(--gold); }
+aside p,section p,footer { font-size: 14px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; }
+#leads { display: flex; gap: 4px; margin: 10px 0 18px; }
+#leads label { flex: 1; position: relative; }
+#leads input { position: absolute; opacity: 0; }
+#leads span { display: block; text-align: center; border: 1px solid #40526e; padding: 9px 0; border-radius: 8px; cursor: pointer; }
+#leads input:focus-visible + span { outline: 2px solid white; outline-offset: 2px; }
+#leads input:checked + span { background: var(--gold); border-color: var(--gold); color: #14213a; font-weight: 750; }
+label[for=age],.key { display: flex; justify-content: space-between; gap: 4px; }
+output { color: var(--gold); font-weight: 680; }
+#age { margin: 2px 0 0; width: 100%; accent-color: var(--gold); min-height: 28px; }
+.results { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.key { font-size: 15px; margin: 16px 0 6px; }
+.bar { background: var(--line); border-radius: 6px; overflow: hidden; height: 10px; }
+.bar div { background: var(--mint); height: 100%; }
+#base { background: #9eb4d5; }
+#open { color: var(--gold); font-size: 34px; font-weight: 720; margin-top: 20px; letter-spacing: -.035em; }
+#clear { background: var(--gold); }
+section p { margin-top: 16px; }
+footer { margin: 16px 4px; }
+@media(max-width: 670px){ article,.results { grid-template-columns: 1fr; gap: 12px; } aside b { font-size: 26px; } }
+</style>
+</head>
+<body>
+<main>
+<header><b>Sternenwetter · Methodenstudie</b><span>28. – 29. Dezember 2026 · 180 Orte</span></header>
+<h1>Wie weit reicht ein Wolkentrend?</h1>
+<p>Eine Prognose beginnt beim letzten Satellitenscan. Wie viel Zeit bleibt, wenn das Bild eintrifft?</p>
+<article>
+<div>
+<fieldset>
+<legend>Minuten ab Scanbeginn</legend>
+<div id="leads"><label><input type="radio" name="lead" value="0"><span>10</span></label><label><input type="radio" name="lead" value="1"><span>20</span></label><label><input type="radio" name="lead" value="2" checked><span>30</span></label><label><input type="radio" name="lead" value="3"><span>40</span></label><label><input type="radio" name="lead" value="4"><span>50</span></label><label><input type="radio" name="lead" value="5"><span>60</span></label></div>
+</fieldset>
+<label for="age">Alter des Bildes <output id="ageLabel" for="age"></output></label>
+<input id="age" type="range" min="0" max="90" value="23">
+</div>
+<aside aria-live="polite"><span>Verbleibender Vorlauf</span><b id="net"></b><p id="timing"></p></aside>
+</article>
+<div class="results" aria-live="polite">
+<section><h2>Bewölkung richtig eingeordnet</h2>
+<div class="key">Mit Wolkenbewegung <b id="moveText"></b></div>
+<div class="bar"><div id="move"></div></div>
+<div class="key">Bild unverändert <b id="baseText"></b></div>
+<div class="bar"><div id="base"></div></div>
+<p id="coverage"></p></section>
+<section><h2>Neu vorhergesagte Aufklarungen</h2>
+<div id="open"></div>
+<div class="bar"><div id="clear"></div></div>
+<p id="openText"></p></section>
+</div>
+<footer>Rücktest einer Winternacht mit Laufwetter-Bildern aus DWD CTHin und EUMETSAT Meteosat FCI.
+Geprüft wurde die Bewölkung im 10-km-Umkreis. Orte und Zeitpunkte überlappen sich.
+Das Bildalter verändert nur den nutzbaren Vorlauf. Die Trefferquoten beziehen sich immer auf die gewählte Zeit ab Scanbeginn.</footer>
+</main>
+<script>
+  // tools/cloud-motion.py --tiles: minutes, origins, offered, accepted, baseline_accepted,
+  // motion_accepted, new_clear_offered, new_clear, confirmed_clear.
+  const results = [
+    [10, 5129, 1873, 1787, 1556, 1658, 51, 45, 27],
+    [20, 4954, 1760, 1670, 1334, 1439, 86, 77, 37],
+    [30, 4779, 1690, 1588, 1174, 1296, 118, 107, 46],
+    [40, 4607, 1632, 1537, 1069, 1200, 135, 125, 55],
+    [50, 4437, 1561, 1462, 982, 1084, 146, 138, 56],
+    [60, 4266, 1502, 1416, 933, 1027, 155, 148, 63]
+  ];
+  const el = id => document.getElementById(id);
+  const number = value => value.toLocaleString('de-DE');
+  const percent = value => (value*100).toLocaleString('de-DE',{minimumFractionDigits:1, maximumFractionDigits:1})+' %';
+  function render() {
+    const [lead, origins, offered, checked, fixed, moved, openings, verifiable, confirmed] =
+      results[document.querySelector('input:checked').value];
+    const age = Number(el('age').value);
+    const net = lead-age;
+    el('ageLabel').textContent = age + ' Min.';
+    el('net').textContent = net>0 ? net+' Min.' : net===0 ? 'Jetzt' : 'Abgelaufen';
+    el('net').parentElement.classList.toggle('expired', net<=0);
+    el('timing').textContent = net<0 ? 'Die Zielzeit liegt bereits '+(-net)+' Minuten zurück.' :
+      net===0 ? 'Die Zielzeit ist bereits erreicht.' : 'Von '+lead+' Minuten sind beim Abruf bereits '+age+' vergangen.';
+    for(const [key,hits] of [['move',moved],['base',fixed]]) {
+      el(key).style.width = 100*hits/checked+'%';
+      el(key+'Text').textContent = percent(hits/checked);
+    }
+    el('coverage').textContent = 'Eine Schätzung war in '+percent(offered/origins)+' der Fälle möglich. Beide Verfahren wurden an denselben '+number(checked)+' auswertbaren Fällen geprüft.';
+    el('open').textContent = confirmed+' von '+verifiable+' bestätigt';
+    el('clear').style.width = 100*confirmed/verifiable+'%';
+    el('openText').textContent = 'Bei '+percent(confirmed/verifiable)+' der überprüfbaren Aufklarungen war der Umkreis später weitgehend frei. Bei '+(openings-verifiable)+' weiteren Vorhersagen blieb das spätere Bild uneindeutig.';
+  }
+  document.querySelector('article').addEventListener('input',render);
+  render();
+</script>
+</body>
+</html>

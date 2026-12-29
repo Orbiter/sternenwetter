@@ -3,15 +3,13 @@
 globalThis.ObservationOverlay = (() => {
   const H = NightTime.H,
     $ = (id) => document.getElementById(id);
-  function create(model, map, report) {
-    let area,
-      task,
-      last,
-      key,
-      result,
-      mode = 'quality';
+  function create(model, map, report, initialMode) {
+    let area, task, last, key, result, mode;
     const layers = [...document.querySelectorAll('#obsMapBox [data-layer]')];
-    const status = (text) => ($('obsHeatStatus').textContent = text);
+    function status(text) {
+      const el = $('obsHeatStatus');
+      if (el.textContent !== text) el.textContent = text;
+    }
     function legend(kind) {
       const el = $('obsLegend');
       el.hidden = !kind;
@@ -21,12 +19,21 @@ globalThis.ObservationOverlay = (() => {
       $('obsGood').textContent = kind === 'light' ? 'Dunkel' : 'Gut';
     }
     function select(next) {
+      if (mode === 'clouds') map.clouds(null);
       mode = next;
+      $('obsCloudCredits').hidden = mode !== 'clouds';
+      if (mode === 'clouds') {
+        task?.abort();
+        key = result = null;
+        map.heat(null);
+        legend(null);
+        status('Wolkenbild wird geladen …');
+      }
       for (const b of layers) b.setAttribute('aria-pressed', String(b.dataset.layer === mode));
       if (last) update(...last);
     }
     for (const b of layers) b.onclick = () => select(b.dataset.layer);
-    select(mode);
+    select(initialMode);
     async function forecasts(data, at, signal) {
       const t = Math.floor(at / H) * H,
         f = model.forecast,
@@ -93,6 +100,12 @@ globalThis.ObservationOverlay = (() => {
     }
     function update(view, q, center, tiles) {
       last = [view, q, center, tiles];
+      // Satellite scans follow the viewport and wall clock, independently of the plan.
+      if (mode === 'clouds') {
+        $('obsSearch').disabled = !tiles;
+        map.clouds(status);
+        return;
+      }
       const next = JSON.stringify([
         mode,
         view.radius,
@@ -155,6 +168,10 @@ globalThis.ObservationOverlay = (() => {
     }
     return {
       update,
+      showingClouds: () => mode === 'clouds',
+      refreshClouds() {
+        if (mode === 'clouds') select(mode);
+      },
       async quality() {
         if (mode !== 'quality') select('quality');
         const current = task;

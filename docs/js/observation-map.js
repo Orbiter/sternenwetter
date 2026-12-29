@@ -72,9 +72,12 @@ globalThis.ObservationMap = (() => {
     return (
       '<div class="obsLink"><button data-observe="' +
       i +
-      '">' +
+      '" aria-controls="obsPanel">' +
       icon('map', 17) +
       (r.e.kind === 'satellite' ? ' Flugbahn ansehen</button>' : ' Beobachtungskarte</button>') +
+      (A.imminent(r, model.now)
+        ? `<button data-observe="${i}" data-clouds aria-controls="obsPanel" title="Aktuelle Satellitenbilder für diesen Beobachtungsort ansehen">${icon('cloud', 17)} Wolkenlage prüfen</button>`
+        : '') +
       (hint ? '<small>' + hint + '</small>' : '') +
       (spans ? '<small>Freie Abschnitte · ' + spans + '</small>' : '') +
       '</div>'
@@ -145,11 +148,14 @@ globalThis.ObservationMap = (() => {
     $('obsPanel').hidden = true;
     $('openObservation').setAttribute('aria-expanded', 'false');
     if (scroll) {
-      const trigger =
+      const triggers =
         event &&
-        [...document.querySelectorAll('[data-observe]')].find(
+        [...document.querySelectorAll('[data-observe]')].filter(
           (el) => el.dataset.id === event.e.id && el.dataset.pass === String(event.passStart),
         );
+      const trigger =
+        triggers?.find((el) => el.hasAttribute('data-clouds') === source.hasAttribute('data-clouds')) ||
+        triggers?.[0];
       const link = source?.isConnected
         ? source
         : trigger || (event ? $('eventResults') : $('openObservation'));
@@ -238,7 +244,8 @@ globalThis.ObservationMap = (() => {
       (p) => compare({ ...p, title: 'Punkt ' + num(p.lat, 3) + '° / ' + num(p.lon, 3) + '°' }, view.layers),
       choose,
     );
-    overlay = ObservationOverlay.create(model, geo, report);
+    const clouds = previous ? previous.clouds : source.hasAttribute('data-clouds');
+    overlay = ObservationOverlay.create(model, geo, report, clouds ? 'clouds' : 'quality');
     set('obsPrefsStatus', 'Änderungen gelten sofort für diesen Tab.');
     $('obsTarget').hidden = !!r;
     $('obsTarget').value = e.target;
@@ -762,6 +769,7 @@ globalThis.ObservationMap = (() => {
     adoptPlace = adopt;
     model.reserve = 2;
     $('openObservation').onclick = () => open();
+    $('openClouds').onclick = () => open(null, null, false, false, $('openClouds'));
     $('editSite').onclick = () => open(null, null, false, false, $('editSite'));
     $('obsReturn').onclick = $('obsBack').onclick = () => close();
     $('obsConditions').onclick = (ev) => {
@@ -773,6 +781,7 @@ globalThis.ObservationMap = (() => {
     };
     $('obsLoad').onclick = () => {
       reports.clear();
+      overlay.refreshClouds();
       load();
     };
     $('obsSearch').onclick = () => find();
@@ -823,6 +832,7 @@ globalThis.ObservationMap = (() => {
       const p = entries[selected].c.place;
       const at = view.times[index];
       const before = view;
+      before.clouds = overlay.showingClouds();
       grid = entries[selected].tiles;
       loadedKey = P.key(p);
       adoptPlace(p, at);

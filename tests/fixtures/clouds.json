@@ -1,0 +1,50 @@
+{
+  "grid": {
+    "crs": "EPSG:3857",
+    "bbox": [0, 5324800, 2457600, 7782400],
+    "pixelSize": 800,
+    "width": 3072,
+    "height": 3072,
+    "tileSize": 512,
+    "columns": 6,
+    "rows": 6,
+    "origin": "top-left"
+  },
+  "intervalMinutes": 10,
+  "latest": "2026-12-27T18:00:00Z",
+  "frames": [
+    {
+      "time": "2026-12-27T17:00:00Z",
+      "tileUrl": "/clouds/2026-12-27/1700Z/{x}/{y}.png",
+      "missingTiles": []
+    },
+    {
+      "time": "2026-12-27T17:10:00Z",
+      "tileUrl": "/clouds/2026-12-27/1710Z/{x}/{y}.png",
+      "missingTiles": []
+    },
+    {
+      "time": "2026-12-27T17:20:00Z",
+      "tileUrl": "/clouds/2026-12-27/1720Z/{x}/{y}.png",
+      "missingTiles": []
+    },
+    {
+      "time": "2026-12-27T17:40:00Z",
+      "tileUrl": "/clouds/2026-12-27/1740Z/{x}/{y}.png",
+      "missingTiles": []
+    },
+    {
+      "time": "2026-12-27T17:50:00Z",
+      "tileUrl": "/clouds/2026-12-27/1750Z/{x}/{y}.png",
+      "missingTiles": [],
+      "sources": ["DWD CTHin", "mtg_fd:ir105_hrfi"]
+    },
+    {
+      "time": "2026-12-27T18:00:00Z",
+      "tileUrl": "/clouds/2026-12-27/1800Z/{x}/{y}.png",
+      "missingTiles": [[3, 2]],
+      "sources": ["DWD CTHin", "mtg_fd:ir105_hrfi"]
+    }
+  ],
+  "gaps": ["2026-12-27T17:30:00Z"]
+}

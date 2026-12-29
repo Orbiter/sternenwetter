@@ -107,15 +107,10 @@ globalThis.ObservationMap = (() => {
       ) {
         entries[0] = makeEntry(model.place);
         for (const entry of entries.slice(1)) {
-          if (
-            entry.c.station.url === model.station.url &&
-            entry.c.status !== 'far' &&
-            model.status !== 'far'
-          ) {
-            entry.c.forecast = model.forecast;
-            entry.c.status = model.status;
-          }
           entry.c.now = model.now;
+          if (c.forecast !== model.forecast ||
+              (entry.c.status === 'fresh' && !Laufwetter.fresh(entry.c.forecast, model.now)))
+            loadWeather(entry);
           recalc(entry);
         }
         render();
@@ -124,15 +119,17 @@ globalThis.ObservationMap = (() => {
   }
   // The inline night view follows a deliberate change in the main sky dial.
   // Calendar plans and independent comparison targets keep their own time.
+  const nightTarget = () => model.body === 'ISS' ? 'Stars' : model.body;
   function follow() {
     if (!view || view.row || view.independent) return;
-    if (view.body === model.body && view.mid === model.mid) return;
-    view.body = model.body;
+    const body = nightTarget();
+    if (view.body === body && view.mid === model.mid) return;
+    view.body = body;
     view.mid = model.mid;
-    view.e = { target: model.body, kind: 'night' };
-    view.title = German.name[model.body];
+    view.e = { target: body, kind: 'night' };
+    view.title = German.name[body];
     view.anchor = model.mid;
-    $('obsTarget').value = model.body;
+    $('obsTarget').value = body;
     view.times = A.timeline(view, entries[0].c);
     index = view.times.indexOf(view.anchor);
     recheck();
@@ -204,7 +201,7 @@ globalThis.ObservationMap = (() => {
     if (r && !EventRuntime.eligible(r.e, Date.now(), when ?? r.at)) return;
     if (view) close(false);
     version++;
-    const e = previous?.e || r?.e || { target: model.body, kind: 'night' };
+    const e = previous?.e || r?.e || { target: nightTarget(), kind: 'night' };
     const anchor = when ?? r?.at ?? model.mid;
     view = {
       e,
@@ -215,7 +212,7 @@ globalThis.ObservationMap = (() => {
       clearOnly,
       reserve: model.reserve,
       base: model.place,
-      body: model.body,
+      body: nightTarget(),
       mid: model.mid,
       independent: previous?.independent,
       source,
@@ -396,16 +393,20 @@ globalThis.ObservationMap = (() => {
   }
   function loadWeather(entry) {
     const c = entry.c;
-    if (c.status !== 'loading' || (c.station.url === model.station.url && model.status !== 'far')) return;
     if (view.anchor >= model.now + 14 * 24 * T.H) {
       c.status = 'outside';
       recalc(entry);
       return;
     }
-    report(c.station).then((f) => {
-      if (!view || !entries.includes(entry)) return;
+    const request = entry.request = Laufwetter.forecastFor(
+      c.place, c.station, model.list, AbortSignal.timeout(12000), model.archive, report,
+    ).catch(() => null);
+    request.then((f) => {
+      if (!view || !entries.includes(entry) || entry.request !== request) return;
       c.forecast = f;
-      c.status = !f ? 'offline' : Laufwetter.fresh(f, model.now) ? 'fresh' : 'stale';
+      c.status = !f ? (Places.distance(c.place, c.station) > Laufwetter.config.radiusKm ? 'far' : 'offline')
+        : Laufwetter.fresh(f, model.now) ? 'fresh' : 'stale';
+      if (f && !c.place.park) c.zone = f.timezone;
       recalc(entry);
       render();
     });
@@ -742,7 +743,8 @@ globalThis.ObservationMap = (() => {
       'Mond ' + deg(q.moon.alt) + ' (' + num(q.moon.fraction * 100, 0) + ' % beleuchtet)',
       c.status === 'far'
         ? 'Keine nahe Station'
-        : 'Wetterstation ' + c.station.title + ' · ' + num(Places.distance(p, c.station)) + ' km',
+        : c.forecast?.sources ? German.forecastSources(c.forecast)
+          : 'Wetterstation ' + c.station.title + ' · ' + num(Places.distance(p, c.station)) + ' km',
       c.status === 'fresh' && Number.isFinite(c.forecast?.issue)
         ? 'Stand ' +
           T.fmt(c.forecast.issue, c.zone, {
@@ -781,7 +783,8 @@ globalThis.ObservationMap = (() => {
     refreshApp = refresh;
     adoptPlace = adopt;
     model.reserve = 2;
-    $('openObservation').onclick = () => open();
+    $('openObservation').onclick = () => model.slot.pass
+      ? EventCalendar.observeRow(model.slot.pass.row, $('openObservation')) : open();
     $('openClouds').onclick = () => open(null, null, false, false, $('openClouds'));
     $('editSite').onclick = () => open(null, null, false, false, $('editSite'));
     $('obsReturn').onclick = $('obsBack').onclick = () => close();
@@ -806,7 +809,7 @@ globalThis.ObservationMap = (() => {
     };
     $('obsTarget').onchange = () => {
       const name = $('obsTarget').value;
-      view.independent = name !== model.body;
+      view.independent = name !== nightTarget();
       view.e = {
         kind: ['M44', 'Pleiades', 'Antares', 'Aldebaran', 'Regulus', 'Spica'].includes(name)
           ? 'fixed'

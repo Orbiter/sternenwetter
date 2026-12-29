@@ -58,7 +58,7 @@ globalThis.EventPlan = (() => {
       const timeout = setTimeout(() => controller.abort(), 12000);
       let forecast, snapshot;
       try {
-        forecast = await W.station(station, signal);
+        forecast = await W.forecastFor(model.place, station, stations, signal);
       } catch {
         // The bundled local data may still be current when the station is unreachable.
       } finally {
@@ -100,8 +100,9 @@ globalThis.EventPlan = (() => {
         const { label } = EventCalendar.description(row, model.zone);
         const date = T.fmt(row.at, model.zone, { day: 'numeric', month: 'long', year: 'numeric' });
         const heading = row.blocked ? 'Nicht empfohlen' : row.recommended ? 'Beobachtungszeit' : 'Planungszeit';
+        const points = model.forecast?.sources ? ' · ' + German.forecastSources(model.forecast) : '';
         const source = row.weather?.t != null
-          ? `<p class="note">Wetterdaten von <a href="https://laufwetter.de/" rel="noreferrer">laufwetter.de</a> · DWD MOSMIX</p>`
+          ? `<p class="note">Wetterdaten von <a href="https://laufwetter.de/" rel="noreferrer">laufwetter.de</a> · DWD MOSMIX${EventView.esc(points)}</p>`
           : '';
         const clock = T.label(Math.round(row.at / 60000) * 60000, model.zone);
         result.innerHTML = `<div class="planTime">${heading} · ${date} · ${clock} Uhr</div>

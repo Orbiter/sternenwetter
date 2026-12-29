@@ -533,6 +533,29 @@ test('hourly ratings and exported intervals follow the chosen weather, respectin
 });
 
 require('../docs/js/iss');
+test('ISS windows mark overlapping weather hours, keep gaps and distinguish repeated local hours', () => {
+  const H = NightTime.H, t = Date.parse('2027-10-31T00:00:00Z');
+  const slots = () => [t, t + H, t + 2 * H].map((t) => ({ t }));
+  const point = (at) => ({ at, alt: 20, az: 135 });
+  const start = t + H - 10000, end = t + H + 30000;
+  const row = {
+    peak: { ...point(start), start, end }, track: [point(start), point(end)],
+    weatherHours: new Map([[t, { reason: 'good' }], [t + H, { reason: 'marginal' }]]),
+  };
+  const night = ISS.night(slots(), [row]);
+  assert.equal(night.firstPass.t, t);
+  assert.deepEqual(night.slots.map((s) => s.reason), ['good', 'marginal', undefined]);
+  assert.equal(night.slots[1].pass.row, row);
+  assert.equal(night.slots[2].pass, undefined);
+  row.peak.end = t + H;
+  assert.equal(ISS.night(slots(), [row]).slots[1].pass, undefined);
+  const segment = (at) => ({ start: at, end: at, peak: point(at), first: point(at), last: point(at) });
+  row.segments = [segment(start), segment(end)];
+  const split = ISS.night(slots(), [row]);
+  assert.equal(split.slots[0].pass.end, start);
+  assert.equal(split.slots[1].pass.start, end);
+  assert.equal(ISS.night(slots(), []).firstPass, undefined);
+});
 test('ISS elements yield local illuminated passes with fixed contact times and separate export IDs', () => {
   const orbit = require('./iss.json')[0],
     now = Date.parse('2026-12-27T21:00:00Z'),

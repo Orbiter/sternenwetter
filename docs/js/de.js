@@ -11,6 +11,7 @@ globalThis.German = (() => {
     Mars: 'Mars',
     Jupiter: 'Jupiter',
     Saturn: 'Saturn',
+    ISS: 'ISS',
     Sun: 'Sonne',
   };
   const slug = (b) => name[b].toLowerCase();
@@ -112,7 +113,7 @@ globalThis.German = (() => {
   }
   const display = (s, b, z) =>
     `${T.label(s.t + H / 2, z)} Uhr · ${bearing(b, s)} · ${altitude(b, s)} · ${weatherName(s)}${s.cloud == null ? '' : ' ' + num(s.cloud, ' %', 1)} · Niederschlag ${num(s.rain, ' mm', 2)} · ${reasons[s.reason]}`;
-  const subject = (b) => (b === 'Moon' ? 'Der Mond' : name[b]);
+  const subject = (b) => (b === 'Moon' ? 'Der Mond' : b === 'ISS' ? 'Die ISS' : name[b]);
   const object = (b) => (b === 'Moon' ? 'den Mond' : name[b]);
   const shortReason = (n) =>
     ({
@@ -323,14 +324,34 @@ globalThis.German = (() => {
       ${facts ? `<div class="facts">${facts}</div>` : ''}
       <p>${icon(n.peak ? 'clock' : 'info', 16)}<span>${detail} ${change || ''}</span>${more}</p>`;
   }
+  const exact = (t, z) => T.fmt(t, z, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const passTimes = (s, z) => s.passes.map(({ start, end }) =>
+    exact(start, z) + (end === start ? '' : '–' + exact(end, z))).join(', ') + ' Uhr';
+  const passPosition = (s, z) =>
+    `${dir(s.az)} · ${num(s.alt, '°', 1)} Höhe um ${exact(s.pass.peak.at, z)} Uhr`;
+  function passLabel(s, z) {
+    const time = s.pass ? `ISS · ${passTimes(s, z)} · ${passPosition(s, z)}` : 'Kein passender ISS-Überflug';
+    return `${range(s.t, s.t + H, z)} · ${time} · ${weatherName(s)}`;
+  }
   function strip(m) {
     const rows = m.nights.slice(m.page * 7, m.page * 7 + 7),
       z = m.zone;
+    const iss = m.body === 'ISS';
     const hours = [16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+    if (iss) {
+      for (const n of rows) for (const s of n.slots) {
+        if (!s.pass) continue;
+        const h = T.parts(s.t, z).h;
+        if (h >= 12) while (h < hours[0]) hours.unshift(hours[0] - 1);
+        else while (h > hours.at(-1)) hours.push(hours.at(-1) + 1);
+      }
+    }
     const repeated = rows.some((n) => n.hours.length === 25);
-    if (repeated) hours.splice(11, 0, 2);
+    if (repeated) hours.splice(hours.indexOf(2) + 1, 0, 2);
     const n = m.n;
-    $('nightAdvice').innerHTML = n.peak
+    const minute = T.parts(n.hours[0], z).m;
+    const suffix = minute ? ':' + String(minute).padStart(2, '0') : '';
+    if (!iss) $('nightAdvice').innerHTML = n.peak
       ? `<strong>${name[m.body]} · ${range(n.startTime, n.endTime, z)} · ${reasons[n.quality]}</strong> <span>Beste Zeit ${stamp(n.peak.t + H / 2, z)} Uhr</span>`
       : `<strong>${name[m.body]} · ${reasons[n.reason]}</strong> <span>${n.geometry ? 'Nur astronomisch · ' + n.windows.map((w) => range(w.start, w.end, z)).join(', ') : n.reason === 'low' ? 'Mindestens 10° Höhe nötig' : n.reason === 'phase' ? 'Mindestens 2 % beleuchtete Fläche nötig' : n.reason === 'light' ? 'Sonne noch zu hoch' : ''}</span>`;
     const cells = rows
@@ -346,14 +367,17 @@ globalThis.German = (() => {
         const label =
           i === 0 && !m.page ? 'Heute' : T.fmt(n.start, z, { weekday: 'short' }).replace('.', '');
         const day = date(n.start, z);
-        const rowAdvice = n.peak
+        const first = n.firstPass?.pass.start;
+        const rowAdvice = iss
+          ? (first ? T.fmt(first, z, { weekday: 'short' }) + ' ' + T.label(first, z) : '–')
+          : n.peak
           ? (date(n.startTime, z) === day
               ? ''
               : T.fmt(n.startTime, z, { weekday: 'short' }).replace('.', '') + ' ') +
             range(n.startTime, n.endTime, z)
           : shortReason(n);
         return (
-          `<div class="row ${n === m.n ? 'active' : ''}"><button class="day" data-time="${(n.peak || n.geometry || n.example)?.t ?? slots[5].t}"><span>${label} <small>${day}</small></span><small class="rowAdvice ${n.quality || ''}">${rowAdvice}</small></button>` +
+          `<div class="row ${n === m.n ? 'active' : ''}"><button class="day" data-time="${(n.firstPass || n.peak || n.geometry || n.example)?.t ?? slots[5].t}"><span>${label} <small>${day}</small></span><small class="rowAdvice ${n.quality || ''}">${rowAdvice}</small></button>` +
           slots
             .map((s, k) => {
               if (!s) return '<span></span>';
@@ -370,12 +394,13 @@ globalThis.German = (() => {
                       : s.sun > -18
                         ? 'astro'
                         : 'dark';
-              const path =
-                a > 0
+              const path = iss
+                ? (s.pass ? `<span class="issMarker">${icon('iss', 18)}</span>` : '')
+                : a > 0
                   ? `<svg class="track" viewBox="0 0 30 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${35 - 31 * (prev ? (Math.max(0, level(prev)) + a) / 2 : a)} L15 ${35 - 31 * a} 30 ${35 - 31 * (next ? (Math.max(0, level(next)) + a) / 2 : a)}"/></svg><i style="top:${3 + (35 - 31 * a) * 0.6}px"></i>`
                   : '';
-              const desc = date(s.t, z) + ' ' + display(s, m.body, z);
-              return `<button data-time="${s.t}" title="${desc}" aria-label="${desc}" class="cell ${shade} ${s.cloud == null || s.rain == null ? 'unknown' : ''} ${n.peak && s.t >= n.startTime && s.t < n.endTime ? 'bestRun' : ''} ${s.t + H <= m.now ? 'past' : ''} ${s.t >= m.now ? s.reason : ''}" style="--cloud:${(s.cloud ?? 0) / 310}">
+              const desc = date(s.t, z) + ' ' + (iss ? passLabel(s, z) : display(s, m.body, z));
+              return `<button data-time="${s.t}" title="${desc}" aria-label="${desc}" class="cell ${shade} ${s.cloud == null || s.rain == null ? 'unknown' : ''} ${n.peak && s.t >= n.startTime && s.t < n.endTime ? 'bestRun' : ''} ${s.t + H <= m.now ? 'past' : ''} ${s.t >= m.now || s.pass ? s.reason || '' : ''}" style="--cloud:${(s.cloud ?? 0) / 310}">
           ${path}${weatherSymbol(s)}</button>`;
             })
             .join('') +
@@ -384,11 +409,11 @@ globalThis.German = (() => {
       })
       .join('');
     $('strip').innerHTML =
-      `<div class="grid" style="--cols:${hours.length}"><div class="row ticks"><small class="day">Beste Zeit</small>` +
+      `<div class="grid" style="--cols:${hours.length}${minute ? ';min-width:' + (94 + hours.length * 43) + 'px' : ''}"><div class="row ticks"><small class="day">${iss ? 'ISS ab' : 'Beste Zeit'}</small>` +
       hours
         .map(
           (h, i) =>
-            `<small>${String(h).padStart(2, '0')}${repeated && h === 2 ? (i === 10 ? '⁺²' : '⁺¹') : ''}</small>`,
+            `<small>${String(h).padStart(2, '0')}${suffix}${repeated && h === 2 ? (i === hours.indexOf(2) ? '⁺²' : '⁺¹') : ''}</small>`,
         )
         .join('') +
       '</div>' +
@@ -401,14 +426,23 @@ globalThis.German = (() => {
         ['clear', 'partial', 'cloudy', 'overcast']
           .map((k) => `<span>${weatherIcon(k)}${skyLabels[k]}</span>`)
           .join('') + `<span>${weatherIcon('overcast', 1)}Niederschlag</span>`;
-    $('lineLabel').textContent = m.body === 'Stars' ? 'Dunkelheit' : name[m.body] + 'höhe';
+    $('lineLabel').previousElementSibling.hidden = iss;
+    $('lineLabel').innerHTML = iss ? icon('iss', 17) + ' ISS-Überflug' : m.body === 'Stars' ? 'Dunkelheit' : name[m.body] + 'höhe';
     $('earlier').disabled = m.page === 0;
     $('later').disabled = m.nights.length <= 7 || m.page === 1;
+  }
+  function forecastSources(f) {
+    const label = f.source === 'regional' ? 'Regionale Ersatzprognose'
+      : f.sources.length > 1 ? 'Gewichtete Vorhersage' : 'Vorhersagepunkt';
+    return label + ' · ' + f.sources.map((s) =>
+      `${s.name} (${s.id}, ${num(s.distance, ' km', 1)}, ${num(s.weight * 100, ' %', 1)})`).join(' · ');
   }
   function source(m) {
     const { forecast: f, station: p, zone: z } = m;
     const link = 'https://laufwetter.de/ort/' + encodeURIComponent(p.url.slice(0, -5)) + '/';
-    const station = `<a href="${link}">${esc(f?.name || p.name || p.title)}</a> · ${num(m.distance, ' km', 1)} · ${esc(z)}`;
+    const station = f?.sources
+      ? `${esc(forecastSources(f))} · ${esc(z)}`
+      : `<a href="${link}">${esc(f?.name || p.name || p.title)}</a> · ${num(m.distance, ' km', 1)} · ${esc(z)}`;
     const issue = forecastStamp(f, z);
     const state =
       m.status === 'fresh'
@@ -419,16 +453,17 @@ globalThis.German = (() => {
             import: 'Importierte Prognose',
           }[m.weatherSource]
         : reasons[m.status];
-    const retry = m.load !== 'loading' && (m.load !== 'loaded' || m.status === 'stale');
-    $('weatherImport').hidden = !retry || m.status === 'far';
+    const retry = m.load !== 'loading' && (m.load !== 'loaded' || m.status === 'stale' ||
+      m.status === 'far' || f?.source === 'regional');
+    $('weatherImport').hidden = !retry;
     const expires =
       m.status === 'fresh' ? ' · Wetterwertung bis ' + stamp(Laufwetter.expires(f), z) + ' Uhr' : '';
     $('forecastLink').href = Laufwetter.resolve(p.url);
-    const issueStatus = m.load === 'offline' && f ? ' · Live-Abruf fehlgeschlagen' : '';
+    const issueStatus = m.load === 'offline' && f && m.weatherSource !== 'import' ? ' · Live-Abruf fehlgeschlagen' : '';
     $('status').innerHTML =
       `${state}${issue ? ' · ' + issue : ''}${expires} · ${station}${issueStatus} ${retry ? '<button class="link" id="retry">Erneut laden</button>' : ''}`;
     $('station').innerHTML =
-      `Station ${station}. ${issue} ${f ? ' · Abgerufen am ' + stamp(f.retrieved, z) + ' · Daten bis ' + stamp(f.end, z) : ''}
+      `${f?.sources ? '' : 'Station '}${station}. ${issue} ${f ? ' · Abgerufen am ' + stamp(f.retrieved, z) + ' · Daten bis ' + stamp(f.end, z) : ''}
       <br>Standort ${num(m.place.lat, '°', 4)}, ${num(m.place.lon, '°', 4)}, ${num(m.place.elevation, ' m')}. 
       Bei mehr als ${Laufwetter.config.radiusKm} km Entfernung oder bei einer mehr als ${Laufwetter.config.issueHours} Stunden alten Ausgabe entfällt die Wetterwertung. Ohne Ausgabezeit gilt der Abruf für ${Laufwetter.config.retrievalHours} Stunden.`;
   }
@@ -460,10 +495,10 @@ globalThis.German = (() => {
       (m.manual ? 'Dein Standort' : m.place.title) +
       ' · Du blickst nach oben. Die Mitte liegt direkt über dir.';
     $('location').setAttribute('aria-label', m.place.title + ' · Ort ändern');
-    if (!$('targets').children.length)
-      $('targets').innerHTML = m.targets
+    if (!$('targets').querySelector('[data-body="Stars"]'))
+      $('targets').insertAdjacentHTML('afterbegin', m.targets
         .map((b) => `<button data-body="${b}">${planet(b)}${name[b]}</button>`)
-        .join('');
+        .join(''));
     for (const btn of $('targets').children) btn.setAttribute('aria-pressed', btn.dataset.body === m.body);
     const target = $('targets').querySelector('[aria-pressed=true]');
     $('targets').scrollLeft = target.offsetLeft - $('targets').clientWidth / 2 + target.clientWidth / 2;
@@ -483,7 +518,7 @@ globalThis.German = (() => {
         document.title = title + ' · Sternenwetter';
       }
     }
-    if (!intro || intro.hidden) answer(m);
+    if ((!intro || intro.hidden) && m.body !== 'ISS') answer(m);
     strip(m);
     source(m);
     cards(m);
@@ -518,6 +553,38 @@ globalThis.German = (() => {
     if (x < label || x + active.offsetWidth > width)
       strip.scrollLeft = active.offsetLeft - (width + label - active.offsetWidth) / 2;
   }
+  function issHour(m) {
+    const { slot: s, zone: z, iss, n } = m;
+    const pass = s.pass;
+    const when = pass ? date(pass.start, z) + ' · ' + passTimes(s, z) : '';
+    const position = pass ? passPosition(s, z) : '';
+    const empty = iss?.rows.length ? 'Kein passender Überflug in dieser Stunde.'
+      : iss?.message || 'ISS-Überflüge werden berechnet …';
+    const quality = pass?.row.blocked ? 'Wetter ungünstig'
+      : reasons[s.reason] || 'Keine aktuelle Wetterprognose';
+    const label = pass ? 'ISS · ' + when : esc(empty);
+    const next = !pass && (n.firstPass || m.nights.find((night) => night.firstPass)?.firstPass);
+    const jump = next ? `<button class="link" data-time="${next.t}">Zum Überflug am ${stamp(next.pass.start, z)} Uhr</button>` : '';
+    const retry = iss?.retry ? '<button class="link" id="retryPass">Erneut versuchen</button>' : '';
+    $('nightAdvice').innerHTML = `<strong>${label}</strong>${jump}${retry}<button class="link" data-anchor="special">Überflüge &amp; Filter →</button>`;
+    if (iss?.retry) $('retryPass').onclick = () => $(iss.retry).click();
+    $('date').textContent = m.place.title + ' · ISS · Ortszeit';
+    $('answer').innerHTML = `<div class="outlook">${pass ? when : esc(empty)}</div>
+      <p>${icon('iss', 17)}<span>${pass ? position + ' · ' + quality : ''}</span><button class="link" data-anchor="nights">Nachtübersicht →</button></p>`;
+    $('calendar').disabled = !pass || pass.row.blocked || pass.end < m.now;
+    $('calendar').title = $('calendar').disabled ? 'Kein passender Überflug zum Speichern' : 'ISS-Überflug speichern';
+    if (pass) {
+      $('clock').innerHTML = `${date(pass.start, z)} <span class="passTime">${passTimes(s, z)}</span>`;
+      $('slider').setAttribute('aria-valuetext', when);
+    }
+    $('bearing').innerHTML = pass
+      ? `<i style="transform:rotate(${-s.az}deg)">${icon('arrow', 17)}</i><span>${position}</span>`
+      : 'ISS · Kein Überflug ausgewählt';
+    $('sky').setAttribute('aria-label', pass ? label + ' · ' + position : empty);
+    $('selected').innerHTML = `<div>${pass ? position + ' · ' + quality : date(s.t, z) + ' · ' + range(s.t, s.t + H, z)}</div>
+      <div>${pass ? range(s.t, s.t + H, z) + ' · ' : ''}${weatherSymbol(s)} ${weatherName(s)}${s.cloud == null ? '' : ' · ' + cloud(s)} ${icon('drop', 15)} ${s.rain == null ? 'Niederschlag unbekannt' : num(s.rain, ' mm', 2)}</div>`;
+    $('explain').innerHTML = `<p>${label} ${position}</p><p>Das ISS-Symbol markiert die Stunden mit einem passenden Überflug. Die Zeitangaben gelten für deinen Ort und die gewählten Filter. Wolken und Niederschlag beziehen sich auf die ganze Stunde.</p>`;
+  }
   function hour(m, scroll) {
     const { slot: s, body: b, zone: z, mid, n } = m;
     const moon = m.e.detail('Moon', mid);
@@ -525,20 +592,12 @@ globalThis.German = (() => {
     if (intro && !intro.hidden) {
       const position = m.objectPage && b !== 'Stars';
       if (position) positionAnswer(m, moon);
-      else nightAnswer(m);
+      else if (b !== 'ISS') nightAnswer(m);
       // Lock the displayed hour even if a forecast arrives on the way to the map.
       const map = $('nightLinks').querySelector('a[href="#map"]');
       map.dataset.time = s.t;
       map.textContent = position && s.alt >= 0 ? 'Auf der Karte zeigen' : 'Himmelskarte';
     }
-    const time = T.label(mid, z) + ' Uhr';
-    $('calendar').disabled =
-      s.t < m.now || ['rain', 'cloud', 'poor', 'low', 'light', 'phase', 'obstacle'].includes(s.reason);
-    $('calendar').title = $('calendar').disabled
-      ? 'Keine geeignete volle Stunde'
-      : n.peak?.t === m.t
-        ? 'Empfohlenes Fenster speichern'
-        : 'Ausgewählte Stunde speichern';
     $('slider').value = n.hours.indexOf(m.t);
     $('slider').setAttribute('aria-valuetext', stamp(mid, z));
     $('clock').textContent = stamp(mid, z) + ' Uhr';
@@ -549,6 +608,20 @@ globalThis.German = (() => {
       active.setAttribute('aria-current', 'time');
       if (scroll) revealHour();
     }
+    if (b === 'ISS') issHour(m);
+    else regularHour(m, moon);
+    $('printSource').textContent = 'Sternenwetter · ' + z + ' · Wetterdaten von laufwetter.de · DWD MOSMIX';
+    bodyTable(m, moon);
+  }
+  function regularHour(m, moon) {
+    const { slot: s, body: b, zone: z, mid, n } = m;
+    $('calendar').disabled =
+      s.t < m.now || ['rain', 'cloud', 'poor', 'low', 'light', 'phase', 'obstacle'].includes(s.reason);
+    $('calendar').title = $('calendar').disabled
+      ? 'Keine geeignete volle Stunde'
+      : n.peak?.t === m.t
+        ? 'Empfohlenes Fenster speichern'
+        : 'Ausgewählte Stunde speichern';
     const next = s.alt < 0 ? m.e.nextRise(b, mid) : null;
     const rise =
       s.alt < 0 ? (next ? 'Aufgang ' + stamp(next, z) : 'Kein Aufgang in 7 Tagen') : altitude(b, s);
@@ -564,7 +637,6 @@ globalThis.German = (() => {
     $('selected').innerHTML =
       `<div><strong>${date(s.t, z)} · ${range(s.t, s.t + H, z)}</strong> · ${s.t < m.now ? 'Bereits begonnen' : reasons[s.reason]} <span>· ${phase(moon.phase)} (${num(moon.fraction * 100, ' %')})</span></div>
       <div>${weatherSymbol(s)} ${weatherName(s)}${s.cloud == null ? '' : ' · ' + num(s.cloud, ' %', 1)} ${icon('drop', 15)} ${s.rain == null ? 'Niederschlag unbekannt' : num(s.rain, ' mm', 2)}</div>`;
-    $('printSource').textContent = 'Sternenwetter · ' + z + ' · Wetterdaten von laufwetter.de · DWD MOSMIX';
     const windows = n.windows.map((w) => range(w.start, w.end, z)).join(', ');
     const reason =
       s.t < m.now ? (s.t + H > m.now ? 'Laufende Stunde' : 'Vergangene Stunde') : reasons[s.reason];
@@ -575,6 +647,9 @@ globalThis.German = (() => {
       ${s.cloud == null || s.rain == null ? 'Für diese Stunde fehlt eine nutzbare Wetterprognose.' : 'Prognose für ' + range(s.t, s.t + H, z) + ' · ' + cloud(s) + ' Bewölkung, ' + num(s.rain, ' mm', 2) + ' Niederschlag. ' + (s.temperature != null ? num(s.temperature, ' °C', 1) + ' ' : '') + (s.wind != null ? 'Wind ' + num(s.wind, ' km/h', 1) : '')}</p>
       <p>Astronomisch sichtbar · ${windows || 'Keine passende volle Stunde mehr.'}
       <br>${n.peak ? 'Empfehlung · ' + range(n.startTime, n.endTime, z) + ' · ' + reasons[n.quality] + ' · Ø ' + num(n.mean) + ' Punkte' : outlook(n, b, z).lead}</p>`;
+  }
+  function bodyTable(m, moon) {
+    const { mid, zone: z, n } = m;
     $('bodyTable').innerHTML =
       `<p>${phase(moon.phase)} · Phasenwinkel im Zyklus ${deg(moon.phase)} · ${num(moon.fraction * 100, ' %')} beleuchtet</p>
       <div class="scroll"><table><caption>${stamp(mid, z)} Uhr · ${esc(z)}</caption><thead><tr><th>Objekt</th><th>Höhe</th><th>Azimut</th><th>Lichtanteil</th><th>mag</th><th>Aufgang</th><th>Untergang</th></tr></thead><tbody>` +
@@ -597,9 +672,12 @@ globalThis.German = (() => {
       const b = i === 0 ? 'Moon' : m.body;
       return { ...m.e.detail(b, m.mid), name: name[b], color: color.slice(0, 7) };
     });
+    const tracks = [...m.tracks];
+    for (const { track } of m.slot.passes || [])
+      tracks.push({ path: track, flight: true, zone: m.zone, color: '#ffd084' });
     SkyChart.draw($('sky'), {
       objects,
-      tracks: m.tracks,
+      tracks,
       stars: m.e.stars(m.mid),
       labels: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'],
     });
@@ -613,6 +691,8 @@ globalThis.German = (() => {
   }
   function mapHelp(m) {
     const { slot, body, mid, zone } = m;
+    if (body === 'ISS' && !slot.pass)
+      return dialog('ISS auf der Himmelskarte', '<p>Wähle in der Nachtübersicht eine Stunde mit ISS-Symbol. Die Karte zeigt die Flugbahn mit Zeitmarken und einem Pfeil in Flugrichtung.</p>');
     const stars = body === 'Stars';
     const below = !stars && slot.alt < 0;
     const alt = stars ? 90 : slot.alt;
@@ -671,6 +751,13 @@ globalThis.German = (() => {
   }
   function table(m) {
     const z = m.zone;
+    if (m.body === 'ISS') {
+      const rows = m.n.slots.filter((s) => s.pass).map((s) =>
+        `<tr><td><button class="link" data-time="${s.t}">${date(s.t, z)} · ${passTimes(s, z)}</button></td><td>${passPosition(s, z)}</td><td>${range(s.t, s.t + H, z)}</td><td>${cloud(s)}</td><td>${num(s.rain, ' mm', 2)}</td></tr>`);
+      return dialog('ISS · Nacht vom ' + date(m.n.start, z), rows.length
+        ? `<div class="scroll"><table><thead><tr><th>Überflug</th><th>Blickrichtung</th><th>Wetterstunde</th><th>Wolken</th><th>Regen</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+        : '<p>Keine passenden Überflüge für diese Nacht.</p>', true);
+    }
     dialog(
       'Stundentabelle · ' + date(m.n.start, z),
       `<p>${name[m.body]} · ${esc(z)} · Position zur Stundenmitte</p><div class="scroll"><table><thead><tr><th>Ortszeit</th><th>Sonne</th><th>Richtung</th><th>Höhe</th><th>Wolken</th><th>Regen</th><th>Wertung</th><th>Nächster Aufgang</th></tr></thead><tbody>` +
@@ -737,7 +824,7 @@ globalThis.German = (() => {
       <label>Breite (°)<input id="lat" type="number" step="any" min="-90" max="90" required></label>
       <label>Länge (°)<input id="lon" type="number" step="any" min="-180" max="180" required></label>
       <label>Höhe (m)<input id="height" type="number" step="any" min="-500" max="9000" value="0"></label>
-      <button>Übernehmen</button></form></details><small>Koordinaten bleiben im Browser. Wir verwenden die nächste Station und deren Zeitzone, über 50 km Entfernung UTC ohne Wetterwertung.</small>`;
+      <button>Übernehmen</button></form></details><small>Koordinaten bleiben im Browser. Wir gewichten bis zu drei Vorhersagepunkte nach Entfernung. Die Zeitzone kommt vom nächsten Punkt. Ohne Punkt im Umkreis von 50 km gilt UTC ohne Wetterwertung.</small>`;
     // Both entry points use the same search, favourites and coordinate fields.
     if (inline) {
       $('modal').replaceChildren();
@@ -778,9 +865,9 @@ globalThis.German = (() => {
       }
     };
   }
-  function share(link, manual) {
-    copyDialog('Himmel teilen', manual
-      ? 'Der Link verwendet den Ort der Wetterstation. Deine Koordinaten bleiben privat.'
+  function share(link, publicStation) {
+    copyDialog('Himmel teilen', publicStation
+      ? `Der Link zeigt den nächstgelegenen öffentlichen Ort im Verzeichnis (${publicStation.title}). Deine Koordinaten bleiben privat.`
       : 'Der Link enthält Ort, Beobachtungsziel und Stunde.', link);
   }
   function calendarDialog({ heading = 'Im Kalender speichern', items, zone, onDownload, validate }) {
@@ -905,6 +992,7 @@ globalThis.German = (() => {
     name,
     weatherName,
     weatherSymbol,
+    forecastSources,
     tips,
     slug,
     overview,
@@ -925,7 +1013,7 @@ globalThis.German = (() => {
     shareEvent,
     importError: () => {
       $('importError').textContent =
-        'Bitte wähle eine aktuelle Laufwetter-Datei für diese Station mit Ausgabezeit.';
+        'Bitte wähle eine aktuelle Laufwetter-Datei für diese Station mit Ausgabezeit oder index.json und points.bin aus demselben aktuellen Vorhersagelauf.';
     },
     manual: 'Eigener Standort',
     event: (m) =>

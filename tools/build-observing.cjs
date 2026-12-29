@@ -31,7 +31,7 @@ function placeGuide(city, twilight, parksGuideURL) {
     return `<h2>${title}</h2>
     <p class="parkTag">${icon('meteor', 18)}<span>${status}</span></p>
     <p>${city.note}</p>
-    <p>Wir berechnen Himmelspositionen, Dämmerung und Beobachtungskarte direkt für ${degrees(city.lat)} Nord, ${degrees(city.lon)} Ost und ${city.elevation} m Höhe (${zone}). Die Wetterprognose liefert die nächstgelegene Laufwetter-Station <strong>${station.title}</strong> (${km} km entfernt).</p>
+    <p>Wir berechnen Himmelspositionen, Dämmerung und Beobachtungskarte direkt für ${degrees(city.lat)} Nord, ${degrees(city.lon)} Ost und ${city.elevation} m Höhe (${zone}). Für die Wetterprognose gewichten wir bis zu drei nahe MOSMIX-Punkte. Bei fehlenden Punktdaten ist <strong>${station.title}</strong> die nächste regionale Ersatzstation (${km} km entfernt).</p>
     ${table}
     <p><a href="../${parksGuideURL}#guide">Was ist ein Sternenpark?</a> · <a href="${city.source}" rel="noreferrer" target="_blank">Offizielle Informationen ↗</a></p>`;
   }

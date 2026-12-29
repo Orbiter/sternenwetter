@@ -255,7 +255,7 @@ async function openSharedEvent(browser, site, url) {
     await page.fill('#lat', '10.1234');
     await page.fill('#lon', '12.4321');
     await click('#coordinates button');
-    assert.match(await read('#status'), /zu weit/);
+    await wait('#status:has-text("zu weit")');
     await click('#share');
     assert.ok(!(await page.inputValue('#url')).includes('10.1234'));
     await click('#close');
@@ -344,7 +344,7 @@ async function openSharedEvent(browser, site, url) {
     assert.ok(
       requests
         .filter((url) => url.startsWith('https://laufwetter.de/'))
-        .every((url) => /^https:\/\/laufwetter\.de\/api\/[\w(),.-]+\.json$/.test(url)),
+        .every((url) => /^https:\/\/laufwetter\.de\/api\/(?:[\w(),.-]+\.json|points\/(?:index\.json|points\.bin))$/.test(url)),
     );
     await page.unroute('**/weather/*.js*');
     await page.context().setOffline(true);

@@ -260,11 +260,11 @@ globalThis.ObservationHeat = (() => {
       provisional = 0,
       tick = performance.now();
     for (const cell of data.cells) {
-      const w = weather.get(cell.station?.url);
+      const w = weather.at ? weather.at(cell.p) : weather.get(cell.station?.url);
       let score,
         planned = false;
       if (estimate) {
-        const result = estimate(cell, data.tiles, cell.station?.timezone || 'UTC');
+        const result = estimate(cell, data.tiles, w?.timezone || cell.station?.timezone || 'UTC');
         score = value(result, w, view.clearOnly);
         planned = !w;
       } else if (Number.isFinite(cell.sky)) score = darkness(cell.sky);

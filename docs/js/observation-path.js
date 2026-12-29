@@ -19,8 +19,10 @@ globalThis.ObservationPath = (() => {
     const station = same ? m.station : Places.nearest(place, m.list);
     const far = Places.distance(station, place) > Laufwetter.config.radiusKm;
     const zone = same ? m.zone : far ? 'UTC' : station.timezone;
-    const common = station.url === m.station.url;
-    const forecast = common ? m.forecast : Laufwetter.cached(station);
+    // A named report may be used provisionally. A weighted one is specific
+    // to the exact observing position, even for sites near the same town.
+    const common = same || (station.url === m.station.url && !m.forecast?.sources);
+    const forecast = common ? m.forecast : far ? null : Laufwetter.cached(station);
     return {
       place,
       station,
@@ -29,13 +31,7 @@ globalThis.ObservationPath = (() => {
       site,
       now: m.now,
       e: same ? m.e : Ephemeris.create(place),
-      status: far
-        ? 'far'
-        : common && m.status !== 'far'
-          ? m.status
-          : Laufwetter.fresh(forecast, m.now)
-            ? 'fresh'
-            : 'loading',
+      status: same ? m.status : Laufwetter.fresh(forecast, m.now) ? 'fresh' : 'loading',
     };
   }
   // Compare nearby sites on the same UTC arc, with room for a shifted rise/set.

@@ -1,5 +1,5 @@
 // Reviewed German dark-sky parks, islands, communities and regional initiatives.
-// Weather forecasts are resolved dynamically via the nearest Laufwetter station within 50 km.
+// The nearest named station provides a regional fallback for the point forecast.
 globalThis.Sternenparks = (() => {
   const list = [
     {

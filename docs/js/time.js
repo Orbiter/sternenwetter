@@ -36,12 +36,13 @@ globalThis.NightTime = (() => {
     fmt(t, z, { hour: 'numeric', timeZoneName: 'shortOffset' }).split(' ').at(-1).replace('GMT', 'UTC');
   function label(t, z, short = false) {
     const s = clock(t, z);
-    return (short ? s.slice(0, 2) : s) + (ambiguous(t, z) ? ' ' + offset(t, z) : '');
+    return (short && s.endsWith(':00') ? s.slice(0, 2) : s) + (ambiguous(t, z) ? ' ' + offset(t, z) : '');
   }
   function night(start, z) {
     const end = noon(start, z, 1),
       hours = [];
-    for (let t = start; t < end; t += H) hours.push(t);
+    // MOSMIX steps are full UTC hours, including in half- and quarter-hour zones.
+    for (let t = Math.ceil(start / H) * H; t < end; t += H) hours.push(t);
     return { start, end, hours };
   }
   return { H, fmt, parts, noon, night, clock, label, offset };

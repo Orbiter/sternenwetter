@@ -430,6 +430,7 @@ canvas {
   gap: 8px;
   font-size: 15px;
   font-weight: 580;
+  text-wrap: balance;
 }
 .scrub {
   gap: 20px;
@@ -441,6 +442,10 @@ canvas {
 #clock {
   font-weight: 650;
   color: var(--gold);
+}
+#clock .passTime {
+  display: inline-block;
+  font-size: clamp(13px, 3.8vw, 16px);
 }
 #slider {
   width: 100%;
@@ -1292,7 +1297,7 @@ input:not([type='checkbox'], [type='range']),
 @media (max-width: 760px) {
   #targets {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(8, 1fr);
     margin: 0;
     padding: 8px 0 14px;
     gap: 2px;
@@ -1789,6 +1794,18 @@ input:not([type='checkbox'], [type='range']),
   top: 3px;
   left: -1.5px;
   height: 24px;
+}
+.issMarker {
+  position: absolute;
+  inset: 4px 0 auto;
+  color: var(--gold);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+#lineLabel svg,
+#targets [data-icon='iss'] {
+  color: var(--gold);
 }
 .weatherIcon {
   flex: none;
@@ -2353,8 +2370,8 @@ input:not([type='checkbox'], [type='range']),
     gap: 5px;
   }
   #targets button {
-    padding: 8px;
-    gap: 6px;
+    padding: 8px 3px;
+    gap: 5px;
     font-size: 14px;
   }
 }
@@ -3437,6 +3454,7 @@ dialog td button {
   gap: 0 20px;
 }
 #issIntro nav a:not([hidden]),
+#issIntro nav button,
 #issPlan #issRetry {
   display: inline-flex;
   align-items: center;
@@ -3462,6 +3480,7 @@ dialog td button {
     display: inline;
   }
   body[data-calendar="iss"] :is(header button, .calendarLink, .hero, #mobileNav, #guide a[href="#map"]),
+  #issIntro nav button,
   body[data-calendar="iss"] main > .wrap > :not(#special, #guide, footer),
   body[data-calendar="iss"] #special > :not(#issIntro) {
     display: none;
@@ -3475,7 +3494,7 @@ dialog td button {
 }
 @media screen and (max-width: 1000px) {
   #eventTargets {
-    grid-template-columns: 0.65fr 1fr 1.4fr 1.35fr 0.75fr;
+    grid-template-columns: 1fr 1fr 1.4fr 1.35fr 0.75fr;
   }
   #eventTargets button {
     font-size: 13px;
@@ -3495,7 +3514,7 @@ dialog td button {
     padding: 4px 0;
   }
   #eventTargets {
-    grid-template-columns: minmax(38px, 0.7fr) 1.05fr 1.8fr 1.65fr minmax(40px, 0.75fr);
+    grid-template-columns: 1.1fr 1.05fr 1.8fr 1.65fr minmax(40px, 0.75fr);
     gap: 3px;
     padding-bottom: 12px;
   }
@@ -3520,9 +3539,13 @@ dialog td button {
     min-height: 44px;
   }
 }
-@media screen and (max-width: 365px) {
+@media screen and (max-width: 440px) {
+  #targets .Saturn {
+    width: min(4.7vw, 20px);
+    height: min(4.7vw, 20px);
+  }
   #eventTargets {
-    grid-template-columns: 38px 1fr 1fr 1.65fr 41px;
+    grid-template-columns: 1.1fr 1fr 1fr 1.65fr 41px;
   }
   #eventTargets [data-category='meteor,trail'] span:not(.shortName) {
     display: none;
@@ -4682,35 +4705,6 @@ dialog td button {
 }
 
 /* Satellite catalog and the local pass search share the calendar sidebar. */
-#eventTargets {
-  grid-template-columns: 0.65fr 1fr 1fr 1.4fr 1.35fr 0.75fr;
-}
-@media screen and (max-width: 1000px) {
-  #eventTargets button {
-    flex-direction: column;
-    gap: 3px;
-  }
-}
-@media screen and (max-width: 760px) {
-  #eventTargets {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  #eventTargets button {
-    flex-direction: row;
-    min-height: 44px;
-  }
-  #eventTargets [data-category='meteor,trail'] span:not(.shortName) {
-    display: none;
-  }
-  #eventTargets .shortName {
-    display: inline;
-  }
-}
-@media screen and (max-width: 420px) {
-  #eventTargets button {
-    flex-direction: column;
-  }
-}
 .satMode :is(#eventSearch, #eventYear, #eventMonth, #eventPicks, .liveInfo, #liveSettings),
 .satCatalog
   :is(

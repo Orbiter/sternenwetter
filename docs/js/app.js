@@ -27,7 +27,7 @@
     location.replace(placePath(wanted, query, location.hash));
     return;
   }
-  const requested = query.get('ziel') || body;
+  const requested = query.get('ziel') || (issPage ? 'iss' : body);
   const city = (id, list) => Sternenparks.resolve(id, list);
   const m = {
     root,
@@ -36,7 +36,8 @@
     objectPage: !place && body ? targets.find((b) => V.slug(b) === body) : null,
     issPage,
     sharedEvent,
-    body: targets.find((b) => V.slug(b) === requested) || 'Jupiter',
+    body: requested === 'iss' ? 'ISS' : targets.find((b) => V.slug(b) === requested) || 'Jupiter',
+    onISS,
     fav: P.read('favorites', []),
     page: 0,
     night: 0,
@@ -46,11 +47,16 @@
   let controller,
     revision = 0,
     automatic = true,
-    requestedTime = sharedEvent ? Math.floor(sharedEvent.at / H) * H : Number(query.get('zeit')),
+    // The ISS link identifies an orbit. Its midpoint can be in a different
+    // hour from the visible part, which is selected once the pass resolves.
+    requestedTime = sharedEvent
+      ? sharedEvent.type === 'iss' ? 0 : Math.floor(sharedEvent.at / H) * H
+      : Number(query.get('zeit')),
     initial = true;
   const lookup = (t, b = m.body) => {
-    const sky = m.e.sample(b, t + H / 2);
+    const sky = m.e.sample(b === 'ISS' ? 'Stars' : b, t + H / 2);
     const weather = m.status === 'fresh' ? W.slot(m.forecast, t) : {};
+    if (b === 'ISS') return { t, ...sky, ...weather };
     const rating = Ranking.evaluate(b, sky, weather, m.status);
     if (rating.g != null && Observation.check({ target: b }, sky, m.site, m.reserve).status === 'hidden')
       return { t, ...sky, ...weather, reason: 'obstacle' };
@@ -58,22 +64,32 @@
   };
   function plan(n, b = m.body) {
     const slots = n.hours.map((t) => lookup(t, b));
+    if (b === 'ISS') return ISS.night(slots, m.iss?.rows || []);
     const choice = Ranking.choose(slots, m.now);
     const { start: startTime, end: endTime, ...rest } = choice;
     return { slots, startTime, endTime, ...rest };
   }
   function update() {
     m.now = Date.now();
+    if (m.archive && !W.fresh(m.archive, m.now)) m.archive = null;
     const f = m.forecast;
-    m.distance = P.distance(m.place, f || m.station);
+    m.distance = f?.sources?.[0].distance ?? P.distance(m.place, f || m.station);
     m.status =
-      m.distance > W.config.radiusKm ? 'far' : f ? (W.fresh(f, m.now) ? 'fresh' : 'stale') : m.load;
+      m.distance > W.config.radiusKm ? (m.load === 'loading' ? 'loading' : 'far')
+        : f ? (W.fresh(f, m.now) ? 'fresh' : 'stale') : m.load;
     ObservationMap.sync();
+    planNights();
+    EventCalendar.update(m);
+  }
+  function planNights() {
     const prev = T.noon(m.now, m.zone, -1),
       today = T.noon(m.now, m.zone);
     const nextFull = Math.ceil(m.now / H) * H;
     // Near dawn the old night can be dark now but have no complete dark hour left.
-    const first = nextFull < today && m.e.position('Sun', nextFull + H / 2).geometric <= -6 ? prev : today;
+    const passes = m.body === 'ISS' ? m.iss?.rows : null;
+    const dawnPass = passes?.some((r) => r.peak.start < today);
+    const darkHour = nextFull < today && m.e.position('Sun', nextFull + H / 2).geometric <= -6;
+    const first = dawnPass || darkHour ? prev : today;
     if (initial && !requested) {
       // Prefer a bright planet, then the Moon or a general dark-sky hour.
       const tonight = T.night(first, m.zone);
@@ -87,9 +103,10 @@
       initial && requestedTime >= first && requestedTime < first + 12 * 24 * H ? requestedTime : 0;
     const last = Math.max(
       T.noon(first, m.zone, 6),
+      ...(passes || []).map((r) => r.peak.end),
       shared,
       automatic ? 0 : m.t || 0,
-      m.status === 'fresh' ? f.end - 1 : 0,
+      m.status === 'fresh' ? m.forecast.end - 1 : 0,
     );
     m.nights = [];
     for (let start = first; start <= last && m.nights.length < 14; start = T.noon(start, m.zone, 1)) {
@@ -100,6 +117,8 @@
       0,
       m.nights.findIndex((n) => n.start === old),
     );
+    if (automatic && passes?.length)
+      m.night = Math.max(0, m.nights.findIndex((n) => n.firstPass));
     // A station change can move a pinned hour to a different local night.
     const pinned = initial ? requestedTime : !old && !automatic ? m.t : null;
     if (pinned) {
@@ -117,7 +136,7 @@
     m.night = index;
     m.page = Math.floor(index / 7);
     const n = (m.n = m.nights[index]);
-    let suggested = n.peak || n.geometry || n.example;
+    let suggested = n.firstPass || n.peak || n.geometry || n.example;
     if (m.objectPage === 'Jupiter' && m.body === m.objectPage) {
       // Only Jupiter asks about this evening. Other pages can recommend
       // the morning just as readily, especially for Mercury and Venus.
@@ -133,7 +152,7 @@
       m.targets.find((b) => b !== m.body && m.plans[b].peak) ||
       (!n.geometry && m.targets.find((b) => b !== m.body && m.plans[b].geometry));
     m.tracks = [...new Set(['Moon', m.body])]
-      .filter((b) => b !== 'Stars')
+      .filter((b) => b !== 'Stars' && b !== 'ISS')
       .map((b) => ({
         color: b === 'Moon' ? '#dce5ff99' : '#ffd084',
         path: Array.from({ length: n.hours.length * 2 + 1 }, (_, i) =>
@@ -142,21 +161,31 @@
       }));
     const restoreFocus = $('strip').contains(document.activeElement);
     V.overview(m);
-    EventCalendar.update(m);
     sync(true);
     if (restoreFocus) $('strip').querySelector('[aria-current]')?.focus({ preventScroll: true });
   }
   function sync(scroll) {
     m.slot = m.n.slots.find((s) => s.t === m.t);
-    m.mid = m.t + H / 2;
+    m.mid = m.slot.pass?.peak.at ?? m.t + H / 2;
     ObservationMap.follow();
     V.hour(m, scroll);
     V.chart(m);
   }
-  function chooseBody(b) {
+  // The event calendar owns the orbit, shared link and visibility filters.
+  // Receiving new data must not steal focus back after a switch to a planet.
+  function onISS(state) {
+    const entering = state && !m.iss;
+    m.iss = state;
+    if (entering && m.body !== 'ISS') setBody('ISS');
+    if (m.body !== 'ISS') return;
+    if (!state) setBody(m.beforeISS || m.objectPage || 'Jupiter');
+    planNights();
+  }
+  function setBody(b) {
+    if (b === 'ISS' && m.body !== 'ISS') m.beforeISS = m.body;
+    if (b === 'ISS') m.iss ??= { rows: [] };
+    if (!m.objectPage || b === 'ISS' || m.body === 'ISS') automatic = true;
     m.body = b;
-    if (!m.objectPage) automatic = true;
-    update();
   }
   function move(t) {
     const i = m.nights.findIndex((n) => n.hours.includes(t));
@@ -192,6 +221,7 @@
     m.place = manual || p;
     m.zone = m.place.timezone;
     m.e = Ephemeris.create(m.place);
+    if (m.iss || m.body === 'ISS') m.iss = { rows: [] };
     m.nights = null;
     m.night = 0;
     m.manual = !!manual;
@@ -203,12 +233,23 @@
       $('nightLinks')?.remove();
     }
     if (!m.objectPage) automatic = true;
-    m.forecast = W.cached(station);
+    m.forecast = P.distance(m.place, station) <= W.config.radiusKm ? W.cached(station) : null;
     m.weatherSource = 'cache';
     m.load = 'loading';
     if (!manual && !initial) P.save('city', P.id(p));
     update();
     if (!waitForIndex) refresh();
+  }
+  function applyStation(f) {
+    if (!f || m.place.park) return;
+    // The local time of a private location follows its nearest forecast
+    // point. Never replace the observing position or a user-supplied height.
+    if (m.manual && !f.sources) return;
+    const elevation = m.manual ? m.place.elevation : f.elevation;
+    if (m.zone === f.timezone && m.place.elevation === elevation) return;
+    m.place = { ...m.place, timezone: f.timezone, elevation };
+    m.zone = f.timezone;
+    m.e = Ephemeris.create(m.place);
   }
   async function refresh() {
     controller?.abort();
@@ -217,22 +258,18 @@
     const current = controller;
     const timer = setTimeout(() => current.abort(), 12000);
     try {
-      const response = await W.station(m.station, controller.signal);
+      const response = await W.forecastFor(m.place, m.station, m.list, current.signal, m.archive);
       if (token !== revision) return;
-      const local = W.fresh(response, Date.now())
+      const local = W.fresh(response, Date.now()) || P.distance(m.place, m.station) > W.config.radiusKm
         ? null
         : await W.snapshot(m.station, root, current.signal);
       if (token !== revision) return;
       const f = W.newest(Date.now(), response, m.forecast, local) ?? response;
       m.forecast = f;
-      if (f === response) m.weatherSource = 'direct';
+      if (f === response) m.weatherSource = m.archive && f?.source === 'points' ? 'import' : 'direct';
       else if (f === local) m.weatherSource = 'snapshot';
       m.load = 'loaded';
-      if (!m.manual && !m.place.park && (m.zone !== f.timezone || m.place.elevation !== f.elevation)) {
-        m.place = { ...m.place, timezone: f.timezone, elevation: f.elevation };
-        m.zone = f.timezone;
-        m.e = Ephemeris.create(m.place);
-      }
+      applyStation(f);
     } catch (e) {
       if (token !== revision) return;
       clearTimeout(timer);
@@ -285,6 +322,7 @@
     }
   }
   function share() {
+    if (m.slot.pass) return EventCalendar.shareRow(m.slot.pass.row);
     // Never expose a local filesystem path in a copied link.
     const base =
       location.protocol === 'file:' ? document.querySelector('link[rel=canonical]').href : location.href;
@@ -297,9 +335,13 @@
     url.searchParams.set('ort', id);
     url.searchParams.set('ziel', target);
     url.searchParams.set('zeit', m.t);
-    V.share(url.href, m.manual);
+    V.share(url.href, m.manual ? m.station : null);
   }
   function calendar(reminderMinutes = 15) {
+    if (m.body === 'ISS') {
+      if (m.slot.pass) EventCalendar.exportRow(m.slot.pass.row);
+      return;
+    }
     const iso = (t) => new Date(t).toISOString().replace(/[-:]|\.000/g, '');
     const chosen = m.t === m.n.peak?.t;
     const start = chosen ? m.n.startTime : m.t;
@@ -309,7 +351,7 @@
       .replace(/[\r\n]/g, ' ')
       .replace(/([,;\\])/g, '\\$1');
     const minutes = Number.isFinite(reminderMinutes) && reminderMinutes > 0 ? Math.round(reminderMinutes) : 0;
-    const near = !m.manual || m.distance <= W.config.radiusKm;
+    const near = !m.manual || P.distance(m.place, m.station) <= W.config.radiusKm;
     const safePlace = !m.manual ? m.place.title : near ? m.station.title : V.manual;
     const safeTitle = V.event({ ...m, place: { ...m.place, title: safePlace } });
     const onDownload = () => {
@@ -396,7 +438,8 @@
     const d = el.dataset;
     if (d.body) {
       const jump = el.closest('#cards');
-      chooseBody(d.body);
+      setBody(d.body);
+      update();
       if (jump) $('targets').scrollIntoView({ block: 'start' });
     }
     if (d.time) {
@@ -484,6 +527,7 @@
         V.table(m);
         break;
       case 'retry':
+        m.archive = null;
         m.load = 'loading';
         update();
         refresh();
@@ -498,23 +542,26 @@
     }
   });
   $('weatherFile').addEventListener('change', async (ev) => {
-    const file = ev.target.files[0],
+    const files = [...ev.target.files],
       token = revision;
-    if (!file) return;
+    if (!files.length) return;
     try {
-      const data = JSON.parse(await file.text());
+      const points = files.length > 1 || files[0].name === 'points.bin';
+      const data = points ? await W.importPoints(m.place, files) : JSON.parse(await files[0].text());
       if (token !== revision) return;
-      const f = W.importStation(m.station, data);
+      const f = points ? data.forecast : W.importStation(m.station, data);
       controller?.abort();
       revision++;
+      m.archive = points ? data.archive : null;
       m.forecast = f;
+      applyStation(f);
       m.weatherSource = 'import';
       m.load = 'offline';
       $('importError').textContent = '';
       $('weatherImport').open = false;
       update();
     } catch {
-      V.importError();
+      if (token === revision) V.importError();
     } finally {
       ev.target.value = '';
     }
@@ -640,7 +687,7 @@
     update();
     if (
       m.load !== 'loading' &&
-      Date.now() - (m.forecast?.retrieved || 0) > H &&
+      (m.status === 'stale' || Date.now() - (m.forecast?.retrieved || 0) > H) &&
       Date.now() - lastCheck > H
     ) {
       lastCheck = Date.now();

@@ -84,6 +84,8 @@ const launch = { id: 'iride', net: '2026-12-28T09:44:25Z', net_precision: { abbr
     assert.equal(await p.locator('#eventRows article').count(), 0);
     assert.ok(await p.isHidden('#issPassLink'));
     assert.equal(await p.textContent('#issPosition'), '');
+    assert.equal(await p.locator('#strip .issMarker').count(), 0);
+    assert.ok(await p.isDisabled('#calendar'));
   }
   try {
     const p = await visit('orte/berlin.html?unused=secret#special');
@@ -193,6 +195,7 @@ const launch = { id: 'iride', net: '2026-12-28T09:44:25Z', net_precision: { abbr
     assert.equal(await unavailable.innerText('#eventTown'), 'Hamburg');
     // Both stations see the same start in this orbit, with different ends and heights.
     assert.match(await unavailable.innerText('#issStatus'), /05:08:20–05:08:50/);
+    assert.match(await unavailable.innerText('#nightAdvice'), /05:08:20–05:08:50/);
     assert.match(await unavailable.innerText('#issPosition'), /13,8°/);
     await unavailable.close();
     const dark = await visit('objekte/iss.html?ort=hamburg', '2026-12-29T10:00:00Z');
@@ -226,6 +229,10 @@ const launch = { id: 'iride', net: '2026-12-28T09:44:25Z', net_precision: { abbr
     await checkIntro(visible);
     assert.match(await visible.innerText('#issFilters'), /05:00–05:30 Uhr.*Ab 15°.*Südost/);
     assert.match(await visible.innerText('#issStatus'), /05:08:17–05:08:49/);
+    await visible.click('#issIntro [data-anchor=nights]');
+    assert.equal(visible.url(), new URL(filtered, base).href);
+    assert.equal(await visible.locator('#strip .issMarker').count(), 1);
+    assert.match(await visible.innerText('#nightAdvice'), /05:08:17–05:08:49/);
     await visible.click('#issPassLink');
     assert.equal(visible.url(), new URL(filtered, base).href);
     assert.equal(await visible.locator('#eventRows [data-clouds]').count(), 0);

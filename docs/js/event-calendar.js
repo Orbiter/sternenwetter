@@ -728,6 +728,15 @@ globalThis.EventCalendar = (() => {
     return true;
   }
   const exportRows = (list) => download(list, model.zone, model.place.title);
+  function exportRow(row) {
+    const near = !model.manual || Places.distance(model.place, model.station) <= Laufwetter.config.radiusKm;
+    const place = !model.manual ? model.place.title : near ? model.station.title : German.manual;
+    const loc = model.place.park ? model.place.title : near ? model.station.title : '';
+    openExport(row, model.zone, place, null, loc);
+  }
+  function observeRow(row, source) {
+    ObservationMap.open(row, limits, onlyFree, weatherView.clearOnly, source);
+  }
   function openExport(row, zone, place, validate, location = place) {
     const items = exportEntries([row], zone, place, Date.now()).map((item) => ({ ...item, location }));
     if (!items.length) return false;
@@ -929,31 +938,9 @@ globalThis.EventCalendar = (() => {
         });
     }
     const e = orbit && ISS.currentEpoch(Date.parse(orbit.at), model.now) ? orbit : null;
-    const passes =
-      e && (wanted || !$('category').value)
-        ? derive({ events: [e] }, model.place, model.e, model.now, model, limits, weatherView.clearOnly)
-        : [];
-    if (wanted && !model.issPage) {
-      $('issRetry').hidden = !!e || orbitLoading;
-      let text;
-      if (orbitLoading) text = 'Bahndaten der ISS werden geladen …';
-      else if (!e)
-        text =
-          'Keine aktuellen ISS-Bahndaten von CelesTrak verfügbar. Überflüge lassen sich gerade nicht berechnen.';
-      else {
-        const { finish, passes: visible } = ISS.local(e, model.place, model.e, model.now);
-        const end = fmt(finish, model.zone).replace(' · ', ' um ');
-        text = !visible.length
-          ? 'Bis ' +
-            end +
-            ' ist hier kein beleuchteter Überflug ab 10° Höhe bei ausreichend dunklem Himmel zu sehen.'
-          : !passes.length
-            ? 'Kein Überflug passt zu Uhrzeit, Höhe und Blickrichtung. Prüfe die Filter.'
-            : 'Beleuchtete Überflüge ab 10° Höhe · berechnet bis ' + end + '.';
-      }
-      $('issStatus').textContent = text;
-    }
-    return passes;
+    return e && (wanted || !$('category').value)
+      ? derive({ events: [e] }, model.place, model.e, model.now, model, limits, weatherView.clearOnly)
+      : [];
   }
 
   function issFilters(weather) {
@@ -972,26 +959,21 @@ globalThis.EventCalendar = (() => {
 
   // Use the final list after date, sight and weather filters. A shared link has
   // its own orbit check and must never borrow a pass from the general search.
-  function issAnswer(view, retry) {
+  function issAnswer(view, retry, sharedReason) {
     const z = model.zone;
     const flight = sharedFlight?.place === model.place ? sharedFlight.e : null;
     const data = shared ? flight : orbit;
     const loading = shared ? sharedFlight?.loading : orbitLoading;
     const e = data && ISS.currentEpoch(Date.parse(data.at), model.now) ? data : null;
     const local = e && !shared ? ISS.local(e, model.place, model.e, model.now) : null;
-    const row = filtered.find((r) => r.peak && (r.e.kind === 'iss' || r.e.norad === '25544'));
-    const place = model.manual ? 'Eigener Standort' : model.place.title;
-    $('issPlace').textContent = place + ' · Ortszeit';
-    $('issFilters').textContent = issFilters(view.filterLabel);
-    const stamp = (at) => T.fmt(at, z, { dateStyle: 'medium', timeStyle: 'short' }) + ' Uhr';
-    $('issEpoch').textContent = e
-      ? 'Bahndaten (CelesTrak) vom ' + stamp(Date.parse(e.at)) + ' · Vorhersage bis ' + stamp(local?.finish ?? e.finish)
-      : '';
-    $('issInfo').hidden = false;
-    $('issRetry').hidden = shared ? !retry : !!e || loading;
-    $('issPassLink').hidden = !row;
+    const rows = filtered.filter((r) => r.peak && EventLinks.classify(r) === 'iss');
+    const row = rows[0];
+    const canRetry = shared ? retry : !e && !loading;
     let text = '', position = '';
-    if (row) {
+    if (row && !model.issPage) {
+      const end = fmt(row.finish, z).replace(' · ', ' um ');
+      text = 'Beleuchtete Überflüge ab 10° Höhe · berechnet bis ' + end + '.';
+    } else if (row) {
       const v = row.peak;
       const date = T.fmt(v.start, z, { weekday: 'short', day: 'numeric', month: 'short' });
       const range = exact(v.start, z) + (v.start === v.end ? '' : '–' + exact(v.end, z));
@@ -1007,7 +989,23 @@ globalThis.EventCalendar = (() => {
         text = 'Im berechneten Zeitraum ist hier kein beleuchteter Überflug ab 10° bei ausreichend dunklem Himmel zu sehen.';
       else text = 'Kein Überflug passt zu deinen Filtern. Prüfe Zeit, Blickrichtung, Höhe und Sichtbedingungen.';
     }
+    $('issInfo').hidden = false;
+    $('issRetry').hidden = !canRetry;
     $('issStatus').textContent = text;
+    model.onISS({
+      rows,
+      message: sharedReason || text || 'Der geteilte Überflug ist mit den aktuellen Filtern nicht verfügbar.',
+      retry: canRetry ? 'issRetry' : null,
+    });
+    if (!model.issPage) return;
+    const place = model.manual ? 'Eigener Standort' : model.place.title;
+    $('issPlace').textContent = place + ' · Ortszeit';
+    $('issFilters').textContent = issFilters(view.filterLabel);
+    const stamp = (at) => T.fmt(at, z, { dateStyle: 'medium', timeStyle: 'short' }) + ' Uhr';
+    $('issEpoch').textContent = e
+      ? 'Bahndaten (CelesTrak) vom ' + stamp(Date.parse(e.at)) + ' · Vorhersage bis ' + stamp(local?.finish ?? e.finish)
+      : '';
+    $('issPassLink').hidden = !row;
     $('issPosition').textContent = position;
     $('issPlan').hidden = false;
   }
@@ -1016,7 +1014,7 @@ globalThis.EventCalendar = (() => {
     const more = $('targetMore'),
       other = $('otherTargets');
     const direct = new Set(
-      [...$('eventTargets').querySelectorAll('[data-category]')].map((b) => b.dataset.category),
+      [...$('targetPicker').querySelectorAll('[data-category]')].map((b) => b.dataset.category),
     );
     // Keep the compact picker in sync with the calendar's categories.
     for (const option of $('category').options) {
@@ -1048,6 +1046,7 @@ globalThis.EventCalendar = (() => {
       if (!button || button === more) return;
       if (button.dataset.body) expand(false);
       if (!button.dataset.category) return;
+      if (button.dataset.category === 'iss' && $('category').value === 'iss') return;
       leaveShared();
       expand(false);
       $('eventYear').value = $('eventMonth').value = $('eventSearch').value = '';
@@ -1055,9 +1054,9 @@ globalThis.EventCalendar = (() => {
       $('targetContext').hidden = false;
       $('targetContext').querySelector('strong').textContent = $('category').selectedOptions[0].textContent;
       filterChanged(weatherView.reset(null));
-      const pilot = model.issPage && button.dataset.category === 'iss';
-      $(pilot ? 'changeEventTown' : 'eventResults').focus({ preventScroll: true });
-      $(pilot ? 'special' : 'eventResults').scrollIntoView({ block: 'start' });
+      if (button.dataset.body) return;
+      $('eventResults').focus({ preventScroll: true });
+      $('eventResults').scrollIntoView({ block: 'start' });
     });
   }
   // Keep the filters and target picker interactive before any catalog bytes
@@ -1089,6 +1088,7 @@ globalThis.EventCalendar = (() => {
         $('eventRows').removeAttribute('aria-busy');
         $('eventTotal').textContent = 'Himmelskalender nicht verfügbar';
         retry.hidden = false;
+        if (model.body === 'ISS') model.onISS({ rows: [], message: $('eventTotal').textContent, retry: 'catalogRetry' });
       }
       script.onerror = failed;
       script.onload = () => {
@@ -1103,7 +1103,7 @@ globalThis.EventCalendar = (() => {
     retry.onclick = load;
     $('eventTotal').textContent = 'Himmelskalender';
     const linked = ['ereignis', 'kategorie', 'jahr', 'monat', 'zeit', 'termin'].some((key) => params.has(key));
-    if (!src || shared || linked || direct() || !window.IntersectionObserver) return load();
+    if (!src || shared || linked || model.body === 'ISS' || direct() || !window.IntersectionObserver) return load();
     nearby = new IntersectionObserver((changes) => {
       if (changes.some((entry) => entry.isIntersecting)) load();
     }, { rootMargin: '320px 0px' });
@@ -1160,6 +1160,7 @@ globalThis.EventCalendar = (() => {
     }
     const sat = kinds === 'satellite' && shared?.type !== 'satellit';
     const wantsISS = kinds === 'iss' || (!kinds && /\biss\b|raumstation/.test(query));
+    if (!wantsISS && model.iss) model.onISS(null);
     if (model.issPage) $('issIntro').hidden = !wantsISS;
     if (!sat) satView.leave();
     const space = kinds === 'space';
@@ -1260,7 +1261,7 @@ globalThis.EventCalendar = (() => {
       $('freeSight').disabled = false;
       sharedReason ||= 'Der Horizont ist hier unbekannt. Deaktiviere „Freie Sicht“, um die Passage zu sehen.';
     }
-    if (model.issPage && wantsISS) issAnswer(view, retryFlight);
+    if (wantsISS) issAnswer(view, retryFlight, sharedReason);
     showShared(filtered[0], sharedReason || (matching.length && !filtered.length
       ? 'Die aktuellen Sicht- oder Wetterfilter schließen diesen Treffer aus.' : ''));
     exportable = view.exportRows;
@@ -1456,9 +1457,9 @@ globalThis.EventCalendar = (() => {
         weatherView.reset(shared.weather ? 'weather' : 'all', shared.weather || 'gaps');
         if (shared.id?.startsWith('live-')) $('eventYear').value = new Date(shared.at).getUTCFullYear();
       } else if (params.get('ereignis')) $('eventSearch').value = params.get('ereignis');
-      else if (m.issPage) {
+      else if (m.issPage || m.body === 'ISS') {
         $('category').value = 'iss';
-        if (!location.hash) $('special').scrollIntoView();
+        if (m.issPage && !location.hash) $('special').scrollIntoView();
       } else {
         const { category, year, month } = EventLinks.calendarFilters(params, years);
         $('category').value = category;
@@ -1523,17 +1524,12 @@ globalThis.EventCalendar = (() => {
         const map = ev.target.closest('[data-observe]');
         if (map) {
           const row = filtered[+map.dataset.observe];
-          ObservationMap.open(row, limits, onlyFree, weatherView.clearOnly, map);
+          observeRow(row, map);
         }
         const hour = ev.target.closest('.eventHours button');
         if (hour) EventWeather.inspect(hour);
         const btn = ev.target.closest('[data-eventindex]');
-        if (btn) {
-          const near = !model.manual || model.distance <= Laufwetter.config.radiusKm;
-          const place = !model.manual ? model.place.title : near ? model.station.title : German.manual;
-          const loc = model.place.park ? model.place.title : near ? model.station.title : '';
-          openExport(filtered[+btn.dataset.eventindex], model.zone, place, null, loc);
-        }
+        if (btn) exportRow(filtered[+btn.dataset.eventindex]);
       };
       if (!hasCatalog()) {
         $('liveSettings').inert = true;
@@ -1620,5 +1616,6 @@ globalThis.EventCalendar = (() => {
       !shared && !kinds && status === 'loading' ? 750 : 0,
     );
   }
-  return { update, derive, ics, exportEntries, openExport, titles, description, advice, safety, download };
+  return { update, derive, ics, exportEntries, openExport, exportRow, shareRow, observeRow,
+    titles, description, advice, safety, download };
 })();

@@ -187,7 +187,7 @@ function page(file, title, description, guide, place = '', body = '', town = 'Ha
 <div id="issFilters"></div>
 <div id="issEpoch"></div>
 </div>
-<nav aria-label="ISS beobachten"><a id="issPassLink" href="#eventRows" hidden>Zum Überflug</a><a href="#guide">ISS erkennen</a></nav>
+<nav aria-label="ISS beobachten"><a id="issPassLink" href="#eventRows" hidden>Zum Überflug</a><button type="button" class="link" data-body="ISS" data-anchor="nights">Nachtübersicht</button><a href="#guide">ISS erkennen</a></nav>
 </div>
 ` : '';
   const intro = entry.intro ? entry.intro + '\n' : '';
@@ -265,8 +265,8 @@ page(
   <h3>Woran erkennt man sternenfreundliche Beleuchtung?</h3>
   <p>Gute Außenlampen strahlen ihr Licht ausschließlich gezielt nach unten auf den Weg – niemals nach oben in den Himmel. Sie verwenden warmweißes oder bernsteinfarbenes Licht (möglichst unter 2.700 Kelvin) und werden über Bewegungsmelder oder Zeitschaltuhren nur dann eingeschaltet, wenn sie wirklich gebraucht werden.</p>
   <h3>Sternenparks in Deutschland direkt in Sternenwetter öffnen</h3>
-  <p>In der Ortssuche erkennst du alle Sternenparks am <strong>Sternschnuppen-Symbol</strong> und kannst die Liste direkt auf Sternenparks filtern. Himmelskarte, Dämmerung und Beobachtungskarte rechnen mit den exakten Koordinaten und der Höhe des jeweiligen Gebiets; die Wetterprognose kommt von der nächstgelegenen Laufwetter-Station.</p>
-  <div class="parkTable"><table><thead><tr><th>Gebiet</th><th>Region</th><th>Kategorie</th><th>Höhe</th><th>Wetterstation</th></tr></thead><tbody>${parkRows}</tbody></table></div>
+  <p>In der Ortssuche erkennst du alle Sternenparks am <strong>Sternschnuppen-Symbol</strong> und kannst die Liste direkt auf Sternenparks filtern. Himmelskarte, Dämmerung und Beobachtungskarte rechnen mit den exakten Koordinaten und der Höhe des jeweiligen Gebiets. Die Wetterprognose nutzt bis zu drei nahe MOSMIX-Punkte. Die Tabelle nennt für jeden Park die nächste regionale Ersatzstation.</p>
+  <div class="parkTable"><table><thead><tr><th>Gebiet</th><th>Region</th><th>Kategorie</th><th>Höhe</th><th>Ersatzstation</th></tr></thead><tbody>${parkRows}</tbody></table></div>
   <h3>Tipps für deinen Besuch bei Nacht</h3>
   <p>Plane mindestens 20 bis 30 Minuten ein, damit sich deine Augen an die Dunkelheit gewöhnen. Schalte auf dem Smartphone den <strong>Nachtmodus</strong> (Rotlicht) von Sternenwetter ein und verzichte auf helle weiße Taschenlampen. Prüfe vor der Abfahrt die <a href="../index.html#obsPanel">Beobachtungskarte</a> für lokale Horizontkanten und die Lichtkarte – und respektiere vor Ort Schutzgebiete, Wegegebote und Anwohner.</p>`,
 );

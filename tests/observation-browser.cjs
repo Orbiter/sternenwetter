@@ -18,6 +18,19 @@ const timeseries = Array.from({ length: 240 }, (_, i) => ({
 // Before the observation plan, cloud cover declines from 100% to 4% in one hour.
 timeseries.unshift({ ...timeseries[0], time: new Date(start - 3600000).toISOString(), N: 100 });
 const issueTime = new Date(start - 2 * 3600000).toISOString();
+const berlin = Catalog.find((p) => p.title === 'Berlin');
+const points = [], ranges = new Map();
+let offset = 0;
+for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
+  const { lat, timezone, elevation } = berlin;
+  const lon = berlin.lon + delta;
+  const data = Buffer.from(JSON.stringify({
+    stationId: id, name: 'Prüfpunkt ' + id, lat, lon, timezone, elevation, issueTime, timeseries,
+  }));
+  points.push({ id, lat, lon, elevation, issueTime, offset, length: data.length });
+  ranges.set(`bytes=${offset}-${offset + data.length - 1}`, data);
+  offset += data.length;
+}
 (async () => {
   const browser = await (gecko
     ? firefox.launch({ executablePath: process.env.FIREFOX_PATH })
@@ -68,6 +81,7 @@ const issueTime = new Date(start - 2 * 3600000).toISOString();
       release;
     const pending = new Promise((resolve) => (release = resolve));
     const headers = { 'Access-Control-Allow-Origin': '*' };
+    const pointRequests = [];
     await p.route(/^https:/, async (r) => {
       const url = r.request().url();
       if (fail) return r.abort();
@@ -95,6 +109,15 @@ const issueTime = new Date(start - 2 * 3600000).toISOString();
         });
       }
       if (!url.startsWith('https://laufwetter.de/')) return r.abort();
+      if (url === 'https://laufwetter.de/api/points/index.json')
+        return r.fulfill({ json: points, headers });
+      if (url === 'https://laufwetter.de/api/points/points.bin') {
+        const range = r.request().headers().range;
+        assert.ok(ranges.has(range));
+        assert.equal(r.request().headers().referer, undefined);
+        pointRequests.push(range);
+        return r.fulfill({ status: 206, headers, body: ranges.get(range) });
+      }
       if (url.startsWith('https://laufwetter.de/clouds/')) {
         cloudRequests.push(url);
         assert.equal(r.request().headers().referer, undefined);
@@ -123,6 +146,7 @@ const issueTime = new Date(start - 2 * 3600000).toISOString();
     await p.waitForSelector('#eventRows .possible');
     await ready();
     assert.equal(tiles.length, 0);
+    assert.equal(pointRequests.length, 0);
     assert.equal(await p.locator('script[src*="maplibre"]').count(), 0);
     await tap('#obsShortcut');
     await p.waitForSelector('#obsShortcut[aria-current="location"]');
@@ -130,7 +154,8 @@ const issueTime = new Date(start - 2 * 3600000).toISOString();
     await p.waitForSelector('#obsSearch:enabled');
     assert.ok(tiles.length >= 2);
     assert.equal(await p.inputValue('#obsTarget'), 'Jupiter');
-    assert.match(await text('#obsHeatStatus'), /Station/);
+    assert.match(await text('#obsHeatStatus'), /Wetter von 3 Stationen/);
+    assert.equal(pointRequests.length, 3);
     const scale = () => text('#obsMap .maplibregl-ctrl-scale');
     const beforeZoom = await scale();
     await tap('#obsPlus');
@@ -143,6 +168,9 @@ const issueTime = new Date(start - 2 * 3600000).toISOString();
     await p.waitForSelector('#obsHere:visible');
     await tap('#obsHere');
     assert.match(await text('#obsSite'), /^Punkt/);
+    await p.waitForFunction(() => document.getElementById('obsContext').textContent.includes('Prüfpunkt'));
+    assert.match(await text('#obsContext'), /Gewichtete Vorhersage/);
+    assert.equal(pointRequests.length, 3);
     await tap('#obsCenter');
     assert.equal(await text('#obsSite'), 'Berlin');
     await tap('[data-layer=light]');

@@ -112,6 +112,7 @@ const launch = { id: 'iride', net: '2026-12-28T09:44:25Z', net_precision: { abbr
     assert.match(iss, /objekte\/iss.html#iss\?v=1&ort=berlin&bogen=20261228T0406Z/);
     const visible = await visit(iss + '&uhr=1020-1050&hoehe=15-90&az=3');
     await single(visible, /ISS/);
+    assert.equal(await visible.locator('#eventRows [data-clouds]').count(), 0);
     assert.match(await visible.innerText('#eventRows'), /05:08:17.*05:08:49/s);
     assert.match(await visible.innerText('#azReadout'), /SO/);
     await visible.locator('#azSectors [aria-label="Osten"]').press('Enter');
@@ -130,6 +131,11 @@ const launch = { id: 'iride', net: '2026-12-28T09:44:25Z', net_precision: { abbr
     const late = await visit(iss, '2026-12-28T04:08:55Z');
     await single(late, /ISS/);
     assert.equal(await copy(late, late.locator('#eventRows article')), iss);
+    await late.click('#eventRows [data-clouds]');
+    assert.equal(await late.getAttribute('[data-layer=clouds]', 'aria-pressed'), 'true');
+    assert.match(await late.innerText('#obsObject'), /ISS/);
+    assert.match(await late.innerText('#obsTime'), /05:0[89]:/);
+    assert.equal(await late.innerText('#obsSite'), 'Berlin');
     await late.close();
     const count = requests.length;
     const past = await visit(iss, '2026-12-28T06:00:00Z');

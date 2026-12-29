@@ -110,6 +110,8 @@ const modules = [
   'observation-path',
   'observation-view',
   'observation-heat',
+  'cloud-comparison',
+  'observation-clouds',
   'observation-basemap',
   'observation-overlay',
   'observation-map',

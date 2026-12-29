@@ -5,6 +5,15 @@ globalThis.ObservationPath = (() => {
     H = T.H,
     min = 60000;
   const isPass = (e) => ['starlink', 'iss', 'satellite'].includes(e.kind);
+  // Use the observer's filtered intervals. A pass can have several visible
+  // sections, and its catalogue timestamp may be the orbit epoch.
+  function imminent({ peak, at, segments, phase, weatherWindow }, now) {
+    if (!peak) return false;
+    const soon = ({ start = at, end = at }) =>
+      start <= now + 2 * H && (start === end ? start >= now : end > now);
+    if (segments?.length) return segments.some(soon);
+    return soon(peak.start != null ? peak : (weatherWindow ?? phase ?? peak));
+  }
   function context(place, m, site) {
     const same = SiteProfile.key(place) === SiteProfile.key(m.place);
     const station = same ? m.station : Places.nearest(place, m.list);
@@ -181,5 +190,5 @@ globalThis.ObservationPath = (() => {
     }, null);
     return { series, light, best, good };
   }
-  return { context, timeline, path, isPass };
+  return { context, timeline, path, isPass, imminent };
 })();

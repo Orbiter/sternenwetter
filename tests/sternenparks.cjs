@@ -3,11 +3,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+require('../docs/js/time.js');
 require('../docs/js/places.js');
 require('../docs/js/catalog.js');
+require('../docs/js/laufwetter.js');
 require('../docs/js/sternenparks.js');
 require('../docs/js/observation-filters.js');
 require('../docs/js/event-links.js');
+require('../docs/js/cloud-comparison.js');
+require('../docs/js/observation-clouds.js');
 
 test('all standalone German Sternenparks have valid metadata, unique IDs and a weather station within 50 km', () => {
   const parks = Sternenparks.all();
@@ -100,7 +104,62 @@ test('generated Sternenparks guide and individual park pages exist and are index
     assert.ok(html.includes(p.title), p.id);
     assert.ok(html.includes('Astronomische Dunkelheit'), p.id);
     assert.ok(html.includes('js/sternenparks.js'), p.id);
+    assert.ok(html.includes('js/observation-clouds.js'), p.id);
+    assert.ok(html.includes('id="openClouds"'), p.id);
     assert.ok(guideHtml.includes(`../orte/${p.id}.html`), 'guide missing link to ' + p.id);
     assert.ok(sitemap.includes(`/orte/${p.id}.html</loc>`), 'sitemap missing ' + p.id);
   }
+});
+
+test('all Sternenparks lie inside the Laufwetter cloud grid and evaluate CloudComparison cleanly', () => {
+  const { grid } = require('./fixtures/clouds.json');
+  const at = Date.parse('2026-12-27T17:30:00Z');
+  const now = Date.parse('2026-12-27T17:45:00Z');
+  const h0 = Date.parse('2026-12-27T17:00:00Z');
+  const h1 = Date.parse('2026-12-27T18:00:00Z');
+
+  for (const p of Sternenparks.all()) {
+    const bounds = [
+      [p.lon - 0.35, p.lat - 0.25],
+      [p.lon + 0.35, p.lat + 0.25],
+    ];
+    const area = ObservationClouds.region(grid, bounds);
+    assert.ok(!area.error, `${p.id} cloud grid error: ${area.error}`);
+    assert.ok(area.tiles.length >= 1 && area.tiles.length <= 12, p.id);
+  }
+
+  const fakeForecast = (station, n0, n1) => ({
+    lat: station.lat,
+    lon: station.lon,
+    issue: h0 - 3600000,
+    retrieved: h0,
+    rows: new Map([
+      [h0, { N: n0 }],
+      [h1, { N: n1 }],
+    ]),
+  });
+
+  // Rhön is 0.5 km from Wasserkuppe -> inside 10 km verdict radius
+  const rhoen = Sternenparks.byId('sternenpark_rhoen');
+  const rhoenStation = Sternenparks.stationFor(rhoen, Catalog);
+  const rhoenPred = CloudComparison.forecast(
+    { forecast: fakeForecast(rhoenStation, 10, 10), status: 'fresh', place: rhoen, station: rhoenStation },
+    at,
+    now,
+  );
+  assert.equal(rhoenPred.cloud, 10);
+  assert.equal(CloudComparison.verdict('clear', rhoenPred), 'Ähnliche Bewölkung');
+  assert.equal(CloudComparison.verdict('cloudy', rhoenPred), 'Mehr Wolken als erwartet');
+
+  // Bismarckturm Grimma is ~25.8 km from Leipzig -> valid forecast, transparent distance note for verdict
+  const grimma = Sternenparks.byId('bismarckturm_grimma');
+  const grimmaStation = Sternenparks.stationFor(grimma, Catalog);
+  const grimmaPred = CloudComparison.forecast(
+    { forecast: fakeForecast(grimmaStation, 20, 40), status: 'fresh', place: grimma, station: grimmaStation },
+    at,
+    now,
+  );
+  assert.equal(grimmaPred.cloud, 30);
+  assert.equal(grimmaPred.interpolated, true);
+  assert.equal(CloudComparison.verdict('clear', grimmaPred), 'Station außerhalb des Umkreises');
 });

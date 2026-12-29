@@ -141,6 +141,8 @@ globalThis.ObservationBasemap = (() => {
       markers = [],
       pending,
       canvas,
+      cloudLayer,
+      cloudStatus,
       area,
       latest,
       focusKey;
@@ -205,6 +207,16 @@ globalThis.ObservationBasemap = (() => {
         map.triggerRepaint();
       }
     }
+    function clouds(status) {
+      cloudStatus = status;
+      if (!status) {
+        cloudLayer?.close();
+        cloudLayer = null;
+      } else if (ready) {
+        cloudLayer ??= ObservationClouds.create(map, status, () => latest.entries[latest.selected].c);
+        cloudLayer.update();
+      }
+    }
     function update(entries, selected, q) {
       latest = { entries, selected, q };
       const point = q.s.component || q.point;
@@ -246,6 +258,8 @@ globalThis.ObservationBasemap = (() => {
       onPoint({ lon: lng, lat });
     }
     function reset() {
+      cloudLayer?.close();
+      cloudLayer = null;
       if (map) map.remove();
       map = null;
       ready = false;
@@ -299,6 +313,7 @@ globalThis.ObservationBasemap = (() => {
           if (map !== instance) return;
           ready = true;
           heat(pending);
+          clouds(cloudStatus);
         });
         map.on('moveend', report);
         map.on('click', (ev) => {
@@ -338,6 +353,7 @@ globalThis.ObservationBasemap = (() => {
       focus,
       update,
       heat,
+      clouds,
       fit,
       water(p) {
         if (!ready || !map.getLayer('water')) return false;

@@ -14,6 +14,9 @@ globalThis.icon = (name, size = 20) => {
     down: 'm6 9 6 6 6-6',
     prev: 'm15 6-6 6 6 6',
     next: 'm9 6 6 6-6 6',
+    play: 'M6 4l13 8-13 8z',
+    pause: 'M8 5v14M16 5v14',
+    latest: 'M5 5l10 7-10 7zM19 5v14',
     link: 'M9.5 14a5 5 0 0 0 7 0l3.5-3.5a5 5 0 0 0-7-7l-2 2M14.5 10a5 5 0 0 0-7 0L4 13.5a5 5 0 0 0 7 7l2-2',
     moon: 'M21 13A9 9 0 0 1 11 3a9.3 9.3 0 1 0 10 10Z',
     share:

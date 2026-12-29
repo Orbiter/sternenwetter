@@ -48,6 +48,8 @@
 <script defer src="../js/observation-path.js"></script>
 <script defer src="../js/observation-view.js"></script>
 <script defer src="../js/observation-heat.js"></script>
+<script defer src="../js/cloud-comparison.js"></script>
+<script defer src="../js/observation-clouds.js"></script>
 <script defer src="../js/observation-basemap.js"></script>
 <script defer src="../js/observation-overlay.js"></script>
 <script defer src="../js/observation-map.js"></script>
@@ -107,7 +109,9 @@
 <div class="head"><h2>Nachtübersicht</h2><div class="actions">
 <button class="square" id="earlier" aria-label="Frühere Nächte"><i data-icon="prev"></i></button>
 <button class="square" id="later" aria-label="Weitere Nächte"><i data-icon="next"></i></button>
-</div></div>
+</div>
+<button class="square" id="openClouds" data-clouds aria-controls="obsPanel" title="Aktuelle Satellitenbilder auf der Beobachtungskarte ansehen"><i data-icon="cloud"></i>Wolkenfilm</button>
+</div>
 <div id="nightAdvice" aria-live="polite"></div>
 <div id="selected" aria-live="polite" aria-atomic="true"></div>
 <div class="stripHint"><span>Stunde antippen</span><span>↔ Wischen für weitere Zeiten</span></div>
@@ -176,8 +180,12 @@
 <p>A ist dein Ausgangsort. Tippe auf die Karte, um einen Platz zu prüfen. Der Pfeil am gewählten Punkt zeigt die Blickrichtung. Norden ist oben. Zahlen markieren Vergleichsplätze. Verschiebe die Karte und wähle „Hier prüfen“, um die Kartenmitte zu untersuchen. Das Fadenkreuz führt dich zurück zu A.</p>
 <p>Die Heatmap schätzt die Eignung im gewählten Umkreis. Sie berücksichtigt Ziel, Uhrzeit, Sonnenstand, Geländesicht und die Prognose der nächsten Laufwetter-Station. Für lichtschwache Ziele zählt auch die Himmelshelligkeit. Unter „Licht“ siehst du allein das künstliche Licht am Nachthimmel.</p>
 <p>Blaue und violette Flächen in der Sichtprognose sind Planungswerte ohne Wetter. Wo Daten fehlen, kann die Fläche ganz frei bleiben. Die Stationsprognose gilt für eine Umgebung. Kleinräumige Wolkenlücken sind daraus nicht ablesbar.</p>
+<p>„Wolken“ zeigt zuerst das jüngste vollständige Satellitenbild für den Kartenausschnitt. Helle Flächen markieren Wolken. Starte den Film für bis zu zwei Stunden Verlauf. Mit dem Regler unter der Karte oder den Pfeiltasten hältst du den Film an und wählst eine Aufnahme. „Zum neuesten Bild“ führt zurück.</p>
+<p>Die Uhrzeit unter der Karte nennt den Scanbeginn. Der Film überspringt fehlende Bilder. Ist die jüngste vollständige Aufnahme älter als zwei Stunden, blenden wir den Film aus. Die Aufnahmen sind keine Vorhersage. Beobachtungszeit und Bewertung bleiben beim Abspielen gleich.</p>
+<p>Der Wolkenvergleich gilt für den gewählten Platz zur Aufnahmezeit. Zwischen zwei vollen Stunden schätzen wir die Bewölkung aus den beiden MOSMIX-Werten der Station (≈). Eine spätere Prognose oder fehlende Werte lassen keinen Vergleich zu.</p>
+<p>Der gestrichelte Kreis markiert 10 km um den gewählten Platz. Dort prüfen wir, wo das Satellitenbild Wolken oder freie Flächen zeigt. Die Einordnung ist grob. Kleine Lücken können fehlen und Wolken können im Bild versetzt sein. Liegt die Station außerhalb des Kreises oder gibt es nur die effektive Bewölkung (Neff), zeigen wir beide Angaben ohne Bewertung.</p>
 <p>Das Raster gibt eine erste Orientierung. Am gewählten Punkt prüfen wir genauer, einschließlich deiner Angaben zu Hindernissen. Geländedaten reichen von 250 m bis 40 km. Prüfe Wege, Zutritt, Bäume und Gebäude selbst.</p>
-<p>Beim Öffnen laden wir regionale Kartenausschnitte. Die Anbieter sehen die Region. Laufwetter erhält Stationsnamen. Deine Platzangaben bleiben im Browser.</p>
+<p>Beim Öffnen laden wir regionale Kartenausschnitte. Die Anbieter sehen die Region. Laufwetter erhält Stationsnamen und beim Aufruf von „Wolken“ die Nummern der benötigten Bildkacheln. Deine genauen Koordinaten bleiben im Browser.</p>
 <p>Karte mit <a href="https://maplibre.org/" rel="noreferrer" target="_blank">MapLibre</a> und <a href="https://openfreemap.org/" rel="noreferrer" target="_blank">OpenFreeMap</a>. <a href="https://djlorenz.github.io/astronomy/lp/index.html" rel="noreferrer" target="_blank">David Lorenz · Light Pollution Atlas 2025</a> modelliert das Licht im Zenit. <a href="https://registry.opendata.aws/terrain-tiles/" rel="noreferrer" target="_blank">Mapzen Terrain Tiles</a> liefern Geländehöhen. <a href="../vendor/terrain-credits.txt" target="_blank" rel="noreferrer">Datenquellen und Lizenzen</a></p>
 <small id="obsLoading"></small><button id="obsLoad">Daten aktualisieren</button>
 </details>
@@ -190,6 +198,7 @@
 <div class="obsLayer" role="group" aria-label="Kartenansicht">
 <button data-layer="quality" aria-pressed="true">Sicht</button>
 <button data-layer="light" aria-pressed="false" aria-label="Himmelshelligkeit">Licht</button>
+<button data-layer="clouds" aria-pressed="false" title="Satellitenbild und Wolkenfilm für diesen Kartenausschnitt">Wolken</button>
 <button data-layer="off" aria-pressed="false">Karte</button>
 </div>
 <div class="obsNavigation"><button id="obsPlus" aria-label="Vergrößern">+</button><button id="obsMinus" aria-label="Verkleinern">−</button><button id="obsCenter" aria-label="Zum Ausgangsort" title="Zum Ausgangsort"><i data-icon="locate"></i></button></div>
@@ -198,7 +207,26 @@
 <div class="obsCredits"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></div>
 </div>
 <div id="obsLegend" class="obsLegend"><span id="obsPoor">Ungünstig</span><i></i><span id="obsGood">Gut</span></div>
+<div id="obsCloudPlayer" role="group" aria-label="Wolkenfilm" hidden>
+<button id="obsCloudPlay" aria-label="Wolkenfilm abspielen" title="Wolkenfilm abspielen"><i data-icon="play"></i></button>
+<div id="obsCloudTrack">
+<input type="range" id="obsCloudSlider" aria-label="Aufnahme im Wolkenfilm" min="0" max="12" step="1" value="12">
+<div id="obsCloudGaps" aria-hidden="true"></div>
+<div id="obsCloudTicks" aria-hidden="true"></div>
+</div>
+<button id="obsCloudLatest" aria-label="Zum neuesten Bild" title="Zum neuesten Bild"><i data-icon="latest"></i></button>
+<div id="obsCloudStamp"><time id="obsCloudTime"></time><span id="obsCloudAge"></span></div>
+</div>
 <div id="obsHeatStatus" role="status"></div>
+<button id="obsCloudRetry" hidden>Wolkenbilder erneut laden</button>
+<div id="obsCloudCompare" role="group" aria-label="Wolkenvergleich zur Aufnahmezeit">
+<div class="head"><span id="obsCloudPlace"></span><strong id="obsCloudVerdict"></strong></div>
+<dl>
+<div><dt id="obsCloudStation"></dt><dd id="obsCloudForecast"></dd></div>
+<div><dt>Satellitenbild · 10 km Umkreis</dt><dd id="obsCloudObserved"></dd></div>
+</dl>
+</div>
+<small id="obsCloudCredits" hidden>Satellitenbilder von <a href="https://laufwetter.de/" target="_blank" rel="noreferrer">Laufwetter</a> · DWD CTHin und EUMETSAT Meteosat FCI (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)</small>
 </div>
 <div id="obsReadout">
 <div class="head obsSiteRow"><h3><span id="obsPinSymbol">A</span> <span id="obsSite"></span></h3><b id="obsWeather"></b></div>

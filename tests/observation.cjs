@@ -21,6 +21,8 @@ for (const f of [
   'observation-path',
   'satellite-sources',
   'observation-heat',
+  'cloud-comparison',
+  'observation-clouds',
 ])
   require('../docs/js/' + f);
 const station = Catalog.find((p) => p.title === 'Berlin');
@@ -28,6 +30,208 @@ const place = { ...station, lat: 52.52, lon: 13.42, elevation: 40 };
 const sky = Ephemeris.create(place);
 const H = NightTime.H;
 const minute = 60000;
+const clouds = require('./fixtures/clouds.json');
+test('a cloud scan uses exact UTC forecast instants and adjacent hours from one field', () => {
+  const t = Date.parse('2026-10-25T00:00:00Z'); // Both endpoints are 02:00 in Berlin.
+  const timeseries = [0, 60, 90].map((N, i) => ({
+    time: new Date(t + i * H).toISOString(),
+    N,
+    Neff: 10 + i * 30,
+  }));
+  const f = Laufwetter.parse({ ...station, issueTime: new Date(t - H).toISOString(), timeseries }, t + 2 * H);
+  const c = { place: station, station, forecast: f, status: 'fresh' };
+  const at = (delta) => CloudComparison.forecast(c, t + delta, t + 2 * H);
+  assert.equal(at(0).cloud, 0);
+  assert.equal(at(10 * minute).cloud, 10);
+  assert.equal(at(40 * minute).interpolated, true);
+  assert.equal(at(H).cloud, 60);
+  assert.equal(at(2 * H).interpolated, false);
+  assert.equal(at(2 * H).cloud, 90);
+  assert.ok(at(-minute).error);
+  delete f.rows.get(t).N;
+  assert.equal(at(10 * minute).field, 'Neff');
+  assert.equal(at(10 * minute).cloud, 15);
+  delete f.rows.get(t + H).Neff;
+  assert.ok(at(10 * minute).error);
+  f.rows.delete(t + H);
+  assert.ok(at(H).error);
+  assert.ok(at(H + minute).error);
+});
+test('cloud comparisons reject later forecasts, stale stations and unreliable evidence', () => {
+  const t = Date.parse('2026-12-27T18:00Z');
+  const f = { ...station, issue: t, retrieved: t + H, rows: new Map([[t, { N: 2 }]]) };
+  const c = { station, place: station, forecast: f, status: 'fresh' };
+  const { forecast, verdict } = CloudComparison;
+  assert.match(forecast(c, t - minute, t).error, /nach dem Scan/);
+  assert.match(forecast(c, t, t + 13 * H).error, /veraltet/);
+  assert.match(forecast({ ...c, status: 'far' }, t, t).error, /weit/);
+  assert.ok(forecast({ ...c, forecast: null }, t, t).error);
+  const clear = forecast(c, t, t + H);
+  assert.match(verdict('clear', clear), /Ähnliche/);
+  assert.match(verdict('cloudy', clear), /Mehr Wolken/);
+  assert.match(verdict('clear', { ...clear, cloud: 90 }), /Weniger Wolken/);
+  assert.match(verdict('cloudy', { ...clear, distance: 11 }), /außerhalb/);
+  assert.match(verdict('cloudy', { ...clear, field: 'Neff' }), /effektive/);
+  for (const kind of ['unknown', 'outside', 'offscreen'])
+    assert.match(verdict(kind, clear), /Kein Vergleich/);
+  f.issue = null;
+  assert.match(forecast(c, t, t + H).error, /unbekannt/);
+});
+test('the 10 km sample follows the pin across tile boundaries and scaled mosaics', () => {
+  const area = ObservationClouds.region(clouds.grid, [
+    [10, 52],
+    [14, 54],
+  ]);
+  const middle = { lat: 53, lon: (area.corners[0][0] + area.corners[1][0]) / 2 };
+  assert.ok(Math.abs(area.project(middle).x - 512) < 0.001);
+  const sample = (scale, place, alpha) =>
+    CloudComparison.sample(
+      area,
+      {
+        width: area.width * scale,
+        height: area.height * scale,
+        getContext: () => ({
+          getImageData(left, top, width, height) {
+            assert.ok(Math.abs(width / scale - 42) < 4);
+            const data = new Uint8ClampedArray(width * height * 4);
+            for (let i = 0; i < width * height; i++)
+              data[i * 4 + 3] = alpha((left + (i % width)) / scale, (top + Math.floor(i / width)) / scale);
+            return { data };
+          },
+        }),
+      },
+      place,
+    );
+  for (const scale of [1, 0.5]) {
+    const boundary = (x) => (x < 512 ? 0 : 96);
+    assert.equal(sample(scale, middle, boundary), 'mixed');
+    assert.equal(sample(scale, { ...middle, lon: middle.lon - 1 }, boundary), 'clear');
+    assert.equal(sample(scale, { ...middle, lon: middle.lon + 1 }, boundary), 'cloudy');
+    assert.equal(
+      sample(scale, middle, () => 10),
+      'unknown',
+    );
+    assert.equal(sample(scale, { ...middle, lon: area.corners[0][0] }, boundary), 'outside');
+  }
+});
+test('cloud shortcuts follow the local viewing interval, including ongoing events and split passes', () => {
+  const now = Date.parse('2026-12-27T23:30Z');
+  const at = now + 2 * H;
+  const near = (row) => ObservationPath.imminent(row, now);
+  assert.equal(near({ at }), false);
+  assert.equal(near({ at, peak: { at }, blocked: true }), true);
+  assert.equal(near({ at: at + 1, peak: { at: at + 1 } }), false);
+  assert.equal(near({ at: now, peak: { at: now } }), true);
+  assert.equal(near({ at: now - 1, peak: { at: now - 1 } }), false);
+  const active = { start: now - minute, end: now + minute };
+  const later = { start: at + minute, end: at + 3 * minute };
+  const done = { start: now - minute, end: now };
+  const row = { at: later.start, peak: { at: later.start }, phase: active };
+  assert.equal(near(row), true);
+  assert.equal(near({ ...row, weatherWindow: later }), false);
+  assert.equal(near({ ...row, peak: later }), false);
+  assert.equal(near({ ...row, peak: later, segments: [done, later] }), false);
+  assert.equal(near({ ...row, peak: later, segments: [active, later] }), true);
+  assert.equal(near({ at: now - minute, peak: active }), true);
+  assert.equal(near({ at: now - minute, peak: done }), false);
+});
+test('cloud grid covers all station areas and joins Web Mercator tiles north to south', () => {
+  const { grid } = clouds;
+  const { region } = ObservationClouds;
+  for (const p of Catalog) {
+    const [nw, , se] = ObservationHeat.region(p, 50).corners;
+    const area = region(grid, [
+      [nw[0], se[1]],
+      [se[0], nw[1]],
+    ]);
+    assert.ok(area.tiles.length >= 1 && area.tiles.length <= 4, p.title);
+  }
+  const area = region(grid, [
+    [10, 52],
+    [14, 54],
+  ]);
+  assert.deepEqual(area.tiles, [
+    { x: 2, y: 1, dx: 0, dy: 0 },
+    { x: 2, y: 2, dx: 0, dy: 512 },
+    { x: 3, y: 1, dx: 512, dy: 0 },
+    { x: 3, y: 2, dx: 512, dy: 512 },
+  ]);
+  assert.ok(Math.abs(area.corners[0][0] - 7.358999) < 0.00001);
+  assert.ok(Math.abs(area.corners[2][1] - 50.615729) < 0.00001);
+  assert.ok(
+    region(grid, [
+      [-3, 51],
+      [-1, 52],
+    ]).error,
+  );
+  assert.ok(
+    region(grid, [
+      [-1, 51],
+      [2, 52],
+    ]).error,
+  );
+  assert.ok(
+    region(grid, [
+      [1, 45],
+      [21, 56],
+    ]).error,
+  );
+  assert.throws(() =>
+    region({ ...grid, origin: 'bottom-left' }, [
+      [10, 52],
+      [14, 54],
+    ]),
+  );
+});
+test('cloud scans must be recent, complete in the viewport and from the expected UTC path', () => {
+  const { series, region, fresh } = ObservationClouds;
+  const berlin = region(clouds.grid, [
+    [13.2, 52.4],
+    [13.6, 52.7],
+  ]);
+  const hamburg = region(clouds.grid, [
+    [9.8, 53.4],
+    [10.2, 53.8],
+  ]);
+  const at = Date.parse(clouds.latest);
+  assert.equal(series(clouds, hamburg, at).frames.at(-1).at, at);
+  const film = series(clouds, berlin, at);
+  assert.equal(film.end, at);
+  assert.deepEqual(
+    film.frames.map((f) => (at - f.at) / minute),
+    [60, 50, 40, 20, 10],
+  );
+  assert.equal(series(clouds, hamburg, at - minute).frames.at(-1).at, at - 10 * minute);
+  assert.ok(fresh(film.frames, at + 110 * minute));
+  assert.ok(!fresh(film.frames, at + 110 * minute + 1));
+  assert.ok(!fresh([], at));
+  assert.equal(series({ ...clouds, gaps: [clouds.latest] }, hamburg, at).frames.at(-1).at, at - 10 * minute);
+  for (const tileUrl of ['https://example.org/{x}/{y}.png', '/clouds/2026-12-28/1800Z/{x}/{y}.png']) {
+    const frames = [{ ...clouds.frames.at(-1), tileUrl }];
+    assert.deepEqual(series({ ...clouds, frames }, hamburg, at).frames, []);
+  }
+});
+test('two hours of cloud history cross UTC midnight and keep the original sampling times', () => {
+  const { series, region, fresh } = ObservationClouds;
+  const area = region(clouds.grid, [
+    [9.8, 53.4],
+    [10.2, 53.8],
+  ]);
+  const end = Date.parse('2026-12-29T00:50:00Z');
+  const rows = Array.from({ length: 14 }, (_, i) => {
+    const time = new Date(end - i * 10 * minute).toISOString();
+    const path = time.slice(0, 10) + '/' + time.slice(11, 16).replace(':', '');
+    return { time, tileUrl: '/clouds/' + path + 'Z/{x}/{y}.png', missingTiles: [] };
+  });
+  const now = end + 45 * minute;
+  const index = { ...clouds, latest: rows[0].time, frames: [...rows, rows[1]] };
+  const { frames } = series(index, area, now);
+  assert.ok(fresh(frames, now));
+  assert.equal(frames.length, 13);
+  assert.equal(frames[0].at, end - 2 * H);
+  assert.equal(frames[0].url, 'https://laufwetter.de/clouds/2026-12-28/2250Z/');
+  assert.equal(frames.at(-1).at, end);
+});
 const event = { kind: 'night', target: 'Jupiter' };
 const roof = { from: 74, to: 108, alt: 16, measured: true };
 const horizon = { from: 0, to: 360, alt: 0, measured: true };

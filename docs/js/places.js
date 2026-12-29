@@ -1,5 +1,5 @@
 globalThis.Places = (() => {
-  const id = (place) => place.url.slice(0, -5).toLowerCase();
+  const id = (place) => place.id || place.url.slice(0, -5).toLowerCase();
   const valid = (p) =>
     !!p &&
     Number.isFinite(p.lat) &&

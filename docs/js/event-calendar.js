@@ -1337,6 +1337,7 @@ globalThis.EventCalendar = (() => {
          <details><summary>Quellen &amp; Datenstand</summary>${links.map((s) => (s.url ? source(s) : esc(s.name))).join(' · ')}<br>${e.kind === 'satellite' ? 'Bahnepoche ' : e.retrieved === e.updated ? 'Live-Abruf ' : 'Stand '}${fmt(Date.parse(e.updated), z)}${e.retrieved && e.retrieved !== e.updated ? (e.kind === 'satellite' ? ' · Geladen ' : ' · Live-Abruf ') + fmt(Date.parse(e.retrieved), z) : ''}</details>
        </div>
        <div class="resultActions">${German.resultButton(titles(e), i, !!page)}
+       ${globalThis.AstroCatalog?.fromEventRow(r, titles(e)) ? `<button class="square astroEvent" data-astroindex="${i}" title="In „Plan the night“ übernehmen" aria-label="${esc(titles(e))} in Plan the night übernehmen">${icon('camera', 18)}</button>` : ''}
        ${v && !r.blocked ? `<button class="square saveEvent" data-eventindex="${i}" title="Termin speichern" aria-label="${esc(titles(e))} speichern">${icon('calendar', 18)}</button>` : ''}</div>
      </article>`;
     };
@@ -1528,6 +1529,13 @@ globalThis.EventCalendar = (() => {
         }
         const hour = ev.target.closest('.eventHours button');
         if (hour) EventWeather.inspect(hour);
+        const astroBtn = ev.target.closest('[data-astroindex]');
+        if (astroBtn) {
+          const r = filtered[+astroBtn.dataset.astroindex];
+          const target = r && globalThis.AstroCatalog?.fromEventRow(r, titles(r.e));
+          if (target && globalThis.AstroPanel) AstroPanel.addAndOpen(target);
+          return;
+        }
         const btn = ev.target.closest('[data-eventindex]');
         if (btn) exportRow(filtered[+btn.dataset.eventindex]);
       };

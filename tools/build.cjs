@@ -119,6 +119,10 @@ const modules = [
   'observation-basemap',
   'observation-overlay',
   'observation-map',
+  'astro-catalog',
+  'astro-planner',
+  'astro-export',
+  'astro-panel',
   'app',
 ];
 // The browser uses the generated catalogs. The offline render reads its inputs directly.

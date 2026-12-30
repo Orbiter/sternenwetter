@@ -70,6 +70,19 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Plan the night",
+      "short_name": "Plan the night",
+      "description": "Astrofotografie-Ablaufplan für Himmelsobjekte berechnen",
+      "url": "./index.html#astroPanel",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ],
   "screenshots": [

@@ -89,6 +89,8 @@ test('generated Sternenparks guide and individual park pages exist and are index
 
   const guidePath = path.join(docsDir, 'wissen', 'sternenparks.html');
   assert.ok(fs.statSync(guidePath).isFile(), 'docs/wissen/sternenparks.html missing');
+  const deJs = fs.readFileSync(path.resolve(__dirname, '..', 'docs', 'js', 'de.js'), 'utf8');
+  assert.ok(deJs.includes('wissen/sternenparks.html#guide'), 'parkGuide link in de.js must jump to #guide');
   const guideHtml = fs.readFileSync(guidePath, 'utf8');
   assert.match(guideHtml, /Was ist ein Sternenpark\?/);
   assert.match(guideHtml, /Lichtverschmutzung/);

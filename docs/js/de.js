@@ -862,7 +862,7 @@ globalThis.German = (() => {
   function menu(m) {
     dialog(
       'Menü',
-      `<div class="menu"><button data-anchor="map">Himmelskarte</button><button data-anchor="nights">Nachtübersicht</button><button data-anchor="special">Himmelskalender</button><button data-anchor="objects">Was kann ich sehen?</button>
+      `<div class="menu"><button data-anchor="map">Himmelskarte</button><button data-anchor="nights">Nachtübersicht</button><button data-anchor="astroPanel">Plan the night (Astrofotografie)</button><button data-anchor="special">Himmelskalender</button><button data-anchor="objects">Was kann ich sehen?</button>
       <button data-anchor="why">Sicht zur gewählten Stunde</button><button data-anchor="sources">Daten und Quellen</button>
       <a href="${m.root}wissen/astronomische-daemmerung.html#guide">Astronomische Dämmerung</a>
       <a href="${m.root}wissen/sternenparks.html#guide">Sternenparks in Deutschland</a>

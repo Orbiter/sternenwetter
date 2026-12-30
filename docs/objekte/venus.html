@@ -65,6 +65,10 @@
 <script defer src="../js/observation-basemap.js"></script>
 <script defer src="../js/observation-overlay.js"></script>
 <script defer src="../js/observation-map.js"></script>
+<script defer src="../js/astro-catalog.js"></script>
+<script defer src="../js/astro-planner.js"></script>
+<script defer src="../js/astro-export.js"></script>
+<script defer src="../js/astro-panel.js"></script>
 <script defer src="../js/app.js"></script>
 </head>
 <body data-root="../" data-place="" data-body="venus" data-calendar-src="../js/event-data.js">
@@ -76,6 +80,7 @@
 </div>
 <div class="spacer"></div>
 <a class="calendarLink" href="#special" aria-label="Himmelskalender"><i data-icon="calendar"></i><span>Kalender</span></a>
+<a id="astroLink" class="calendarLink astroLink" href="#astroPanel" aria-controls="astroPanel" aria-expanded="false" aria-label="Plan the night"><i data-icon="camera"></i><span>Plan the night</span></a>
 <button id="night" aria-pressed="false" aria-label="Nachtmodus"><i data-icon="moon"></i><span>Nachtmodus</span><b></b></button>
 <button id="share" aria-label="Link teilen" title="Link teilen"><i data-icon="share"></i></button>
 <button id="menu" aria-label="Menü öffnen"><i data-icon="menu"></i></button>
@@ -272,6 +277,72 @@
 </div>
 <button class="obsReturn" id="obsReturn">Zurück zur Auswahl</button>
 </div></div></section>
+<section id="astroPanel" hidden aria-labelledby="astroTitle" class="panel" tabindex="-1">
+<div class="head astroTop">
+<div><h2 id="astroTitle"><i data-icon="camera"></i> Plan the night</h2><small>Astrofotografie-Ablaufplan für deinen Standort</small></div>
+<button id="astroClose" type="button"><i data-icon="close"></i> Schließen</button>
+</div>
+<div class="astroLayout">
+<aside class="astroSidebar" aria-label="Objekte und Setup">
+<div id="astroSearchWrap">
+<label for="astroSearch">Himmelsobjekt suchen</label>
+<input id="astroSearch" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="astroSuggestions" autocomplete="off" spellcheck="false" placeholder="z. B. M31, Nordamerikanebel, Orion, Jupiter …">
+<div id="astroSuggestions" role="listbox" hidden></div>
+</div>
+<div class="astroQuickWrap">
+<small>Beliebte Ziele schnell hinzufügen</small>
+<div id="astroQuickPicks"></div>
+</div>
+<details class="astroCustomDetails">
+<summary>Eigene Koordinaten (J2000) eingeben</summary>
+<form id="astroCustomForm">
+<label>Bezeichnung<input id="astroCustomName" type="text" maxlength="80" placeholder="z. B. Sh2-132"></label>
+<div class="astroCoordRow">
+<label>RA (J2000)<input id="astroCustomRa" type="text" required placeholder="05:35:17 oder 5.588"></label>
+<label>Dec (J2000)<input id="astroCustomDec" type="text" required placeholder="-05:23:28"></label>
+</div>
+<button type="submit">Ziel hinzufügen</button>
+<small id="astroCustomError" role="status"></small>
+</form>
+</details>
+<div class="astroListWrap">
+<h3>Gewählte Objekte</h3>
+<div id="astroTargets"></div>
+</div>
+<div id="astroSettings">
+<h3>Setup &amp; Filter</h3>
+<div class="astroGrid">
+<label>Nacht<select id="astroNight"></select></label>
+<label>Dämmerung<select id="astroTwilight"><option value="-18">Astronomisch (−18°)</option><option value="-12">Nautisch (−12°)</option></select></label>
+<label>Mindesthöhe (°)<input id="astroMinAlt" type="number" min="0" max="75" step="5" value="20"></label>
+<label>Maximalhöhe (°)<input id="astroMaxAlt" type="number" min="20" max="90" step="5" value="85"></label>
+<label>Filtertyp<select id="astroFilter"><option value="broadband">Breitband / RGB</option><option value="narrowband">Schmalband (Hα / OIII)</option></select></label>
+<label>Max. Wind (km/h)<input id="astroMaxWind" type="number" min="5" max="100" step="5" value="25"></label>
+<label>Montierung<select id="astroMount"><option value="eq">EQ (Meridian-Flip)</option><option value="altaz">Alt-Az (Zenit-Schutz)</option></select></label>
+<label id="astroFlipWrap">Flip-Pause (Min.)<input id="astroFlipPause" type="number" min="0" max="20" step="1" value="5"></label>
+<label>Mindestblock<select id="astroMinBlock"><option value="15">15 Min.</option><option value="30" selected>30 Min.</option><option value="45">45 Min.</option><option value="60">60 Min.</option><option value="90">90 Min.</option></select></label>
+</div>
+</div>
+</aside>
+<div class="astroMain">
+<div id="astroSummary" class="astroSummary" aria-live="polite" data-nosnippet></div>
+<div id="astroTimeline" class="astroTimeline" hidden aria-label="Zeitlicher Ablaufplan"></div>
+<div id="astroSchedule" class="astroSchedule" data-nosnippet></div>
+<div id="astroUnscheduled" class="astroUnscheduled" hidden data-nosnippet></div>
+<div id="astroExportBar" class="astroExportBar">
+<span>Exportieren:</span>
+<button type="button" data-export="ics"><i data-icon="calendar"></i> .ics</button>
+<button type="button" data-export="google"><i data-icon="calendar"></i> Google Kalender</button>
+<button type="button" data-export="nina">N.I.N.A. (.json)</button>
+<button type="button" data-export="csv">CSV (.csv)</button>
+<button type="button" data-export="json">Plan (.json)</button>
+<button type="button" data-export="copy">Text kopieren</button>
+<button type="button" data-export="print"><i data-icon="print"></i> Drucken</button>
+</div>
+<small id="astroExportStatus" role="status" aria-live="polite"></small>
+</div>
+</div>
+</section>
 <section id="special" class="panel" aria-labelledby="eventTitle">
 <div class="head calendarHeading">
 <h2 id="eventTitle">Himmelskalender</h2>

@@ -1487,6 +1487,8 @@ input:not([type='checkbox'], [type='range']),
 .calendarLink {
   color: var(--ink);
   font-size: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .calendarLink:hover {
   color: var(--gold);
@@ -3436,18 +3438,19 @@ dialog td button {
 #eventTargets,
 #otherTargets {
   display: grid;
-  gap: 6px;
+  gap: 12px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   padding-bottom: 16px;
 }
 #eventTargets button,
 #otherTargets button {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 7px 4px;
-  font-size: 14px;
-  font-weight: 550;
+  background: #101b2c;
+  border: 1px solid #2a394f;
+  border-radius: 26px;
+  padding: 7px 12px;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 560;
   min-height: 40px;
   line-height: 1.2;
 }
@@ -3464,10 +3467,14 @@ dialog td button {
   color: var(--gold);
 }
 #eventTargets button:hover,
-#eventTargets button[aria-expanded='true'],
 #otherTargets button:hover {
-  border-color: var(--gold);
+  background: #1b2b45;
+}
+#eventTargets button[aria-expanded='true'] {
+  border-color: #e4b46c;
+  background: #302921;
   color: var(--gold);
+  box-shadow: inset 0 0 12px #f7ae4b09;
 }
 #targetMore[aria-expanded='true'] i {
   transform: rotate(180deg);
@@ -3648,11 +3655,17 @@ dialog td button {
   }
   #eventTargets button {
     flex-direction: column;
-    gap: 3px;
-    min-height: 49px;
+    gap: 4px;
+    min-height: 51px;
     padding: 4px 0;
     font-size: clamp(11px, 2.85vw, 13px);
-    border-radius: 10px;
+    border-radius: 11px;
+    background-color: transparent;
+    border-color: transparent;
+  }
+  #eventTargets button[aria-expanded='true'] {
+    border-color: #b78a52;
+    background: #29251f;
   }
   #otherTargets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5096,4 +5109,373 @@ dialog td button {
 }
 .satMode .eventCopy .satTrack .flyby {
   margin-bottom: 16px;
+}
+
+/* Plan the night (Astrophotography view) */
+@media (max-width: 760px) {
+  .calendarLink.astroLink {
+    display: flex;
+    padding: 6px;
+  }
+}
+#astroPanel {
+  margin-bottom: 40px;
+  padding: clamp(14px, 1.6vw, 22px);
+  scroll-margin-top: 12px;
+}
+#astroPanel .astroTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#astroPanel .astroTop h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#astroPanel .astroTop small {
+  color: var(--muted);
+}
+.astroLayout {
+  display: grid;
+  grid-template-columns: minmax(290px, 370px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.astroSidebar {
+  display: grid;
+  gap: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+#astroSearchWrap {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+#astroSearchWrap label,
+.astroCustomForm label,
+.astroGrid label,
+.astroTargetActions label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#astroPanel input:not([type='checkbox']),
+#astroPanel select {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(8, 15, 28, 0.72);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+#astroSuggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin-top: 4px;
+  max-height: 290px;
+  overflow-y: auto;
+  background: #0d172a;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+#astroSuggestions button {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+#astroSuggestions button:hover,
+#astroSuggestions button.active {
+  background: rgba(255, 218, 135, 0.14);
+}
+#astroSuggestions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#astroSuggestions small,
+.astroNoMatch {
+  color: var(--muted);
+  font-size: 12px;
+}
+.astroNoMatch {
+  padding: 10px 12px;
+}
+.astroQuickWrap {
+  display: grid;
+  gap: 6px;
+}
+.astroQuickWrap > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+#astroQuickPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#astroQuickPicks button {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+#astroQuickPicks button small {
+  color: var(--muted);
+}
+.astroCustomDetails summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+#astroCustomForm {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.astroCoordRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#astroTargets {
+  display: grid;
+  gap: 8px;
+}
+.astroTargetItem {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.astroTargetInfo {
+  display: grid;
+  gap: 2px;
+}
+.astroTargetInfo strong {
+  font-size: 14px;
+}
+.astroTargetInfo small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.astroTargetActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+.astroGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.astroGrid label:first-child {
+  grid-column: 1 / -1;
+}
+.astroMain {
+  display: grid;
+  gap: 14px;
+}
+.astroSummary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.astroTimeline {
+  position: relative;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(8, 15, 28, 0.7);
+  overflow: hidden;
+}
+.astroBar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 7px;
+  color: #08101c;
+  font-weight: 650;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0 6px;
+  cursor: pointer;
+}
+.astroBar.good {
+  background: #84e1a7;
+}
+.astroBar.marginal {
+  background: #ffd37a;
+}
+.astroBar.astro {
+  background: #9bbcff;
+}
+.astroFlipPin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #10192b;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+.astroSchedule {
+  display: grid;
+  gap: 10px;
+}
+.astroCard {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.025);
+}
+.astroCardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.astroTime {
+  font-size: 13px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.astroCardHead h3 {
+  font-size: 16px;
+  margin-top: 2px;
+}
+.astroScore {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.astroScore.good {
+  background: rgba(132, 225, 167, 0.16);
+  color: #84e1a7;
+}
+.astroScore.marginal {
+  background: rgba(255, 211, 122, 0.16);
+  color: #ffd37a;
+}
+.astroScore.astro {
+  background: rgba(155, 188, 255, 0.16);
+  color: #9bbcff;
+}
+.astroMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.astroMeta b {
+  color: var(--ink);
+}
+.astroCardFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.astroBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.astroBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.astroBadge.flip {
+  background: rgba(155, 188, 255, 0.15);
+  color: #bdd3ff;
+}
+.astroBadge.warn {
+  background: rgba(255, 211, 122, 0.15);
+  color: #ffd37a;
+}
+.astroUnscheduled {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.astroUnscheduled h4 {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.astroUnscheduled ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.astroExportBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.astroExportBar > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.astroExportBar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.astroEmpty {
+  color: var(--muted);
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .astroLayout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .astroGrid,
+  .astroCoordRow {
+    grid-template-columns: 1fr;
+  }
 }

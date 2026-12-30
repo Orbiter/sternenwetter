@@ -1,7 +1,14 @@
 globalThis.Ephemeris = (() => {
   const A = Astronomy,
-    H = NightTime.H;
+    H = NightTime.H,
+    RAD = Math.PI / 180;
   const bodies = ['Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
+  function separation(a, b) {
+    const h =
+      Math.sin(((a.alt - b.alt) * RAD) / 2) ** 2 +
+      Math.cos(a.alt * RAD) * Math.cos(b.alt * RAD) * Math.sin(((a.az - b.az) * RAD) / 2) ** 2;
+    return (2 * Math.asin(Math.sqrt(Math.min(1, h)))) / RAD;
+  }
   function create(place) {
     const observer = new A.Observer(place.lat, place.lon, place.elevation);
     const positions = new Map(),
@@ -62,7 +69,44 @@ globalThis.Ephemeris = (() => {
       const target = body === 'Stars' ? { alt: 90, az: 0 } : position(body, t);
       return { sun, moon: moon.alt, fraction: moon.fraction, ...target };
     }
-    return { position, detail, crossings, nextRise, stars, sample };
+    function equatorial(raHours, decDeg, t) {
+      const date = new Date(t);
+      const rot = A.Rotation_EQJ_HOR(date, observer);
+      const v = A.VectorFromSphere(new A.Spherical(decDeg, raHours * 15, 1), date);
+      const h = A.HorizonFromVector(A.RotateVector(rot, v), 'normal');
+      const alt = h.lat,
+        az = h.lon;
+      const lha = ((((A.SiderealTime(date) + place.lon / 15 - raHours) % 24) + 36) % 24) - 12;
+      const sun = position('Sun', t).geometric;
+      const moon = position('Moon', t);
+      const target = { alt, az };
+      return {
+        sun,
+        moon: moon.alt,
+        moonAz: moon.az,
+        fraction: moon.fraction,
+        moonSep: separation(target, moon),
+        lha,
+        alt,
+        az,
+      };
+    }
+    function bodySample(body, t) {
+      const s = sample(body, t);
+      const moon = position('Moon', t);
+      const date = new Date(t);
+      const eq = A.Equator(body, date, observer, true, true);
+      const lha = ((((A.SiderealTime(date) + place.lon / 15 - eq.ra) % 24) + 36) % 24) - 12;
+      return {
+        ...s,
+        moonAz: moon.az,
+        moonSep: body === 'Moon' ? 0 : separation(s, moon),
+        lha,
+        ra: eq.ra,
+        dec: eq.dec,
+      };
+    }
+    return { position, detail, crossings, nextRise, stars, sample, equatorial, bodySample };
   }
-  return { create, bodies };
+  return { create, bodies, separation };
 })();

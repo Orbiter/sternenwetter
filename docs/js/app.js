@@ -100,6 +100,7 @@
     ObservationMap.sync();
     planNights();
     EventCalendar.update(m);
+    AstroPanel.sync();
   }
   function planNights() {
     const prev = T.noon(m.now, m.zone, -1),
@@ -526,7 +527,8 @@
     if (d.anchor) {
       close();
       if (d.anchor === 'sources') $('sources').open = true;
-      $(d.anchor).scrollIntoView();
+      if (d.anchor === 'astroPanel') AstroPanel.open();
+      else $(d.anchor).scrollIntoView();
     }
     switch (el.id) {
       case 'how':
@@ -752,6 +754,16 @@
     if (bundled) openWhenReady();
     else placeReady.then(openWhenReady);
   }
+  $('astroLink')?.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    AstroPanel.open();
+  });
+  AstroPanel.init(m, (t) => {
+    automatic = false;
+    move(t);
+    $('map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  if (location.hash === '#astroPanel') AstroPanel.open();
   let phases;
   EventRuntime.watch((now) => {
     const next = EventRuntime.signature(now);

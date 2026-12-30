@@ -3438,18 +3438,19 @@ dialog td button {
 #eventTargets,
 #otherTargets {
   display: grid;
-  gap: 6px;
+  gap: 12px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   padding-bottom: 16px;
 }
 #eventTargets button,
 #otherTargets button {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 7px 4px;
-  font-size: 14px;
-  font-weight: 550;
+  background: #101b2c;
+  border: 1px solid #2a394f;
+  border-radius: 26px;
+  padding: 7px 12px;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 560;
   min-height: 40px;
   line-height: 1.2;
 }
@@ -3466,10 +3467,14 @@ dialog td button {
   color: var(--gold);
 }
 #eventTargets button:hover,
-#eventTargets button[aria-expanded='true'],
 #otherTargets button:hover {
-  border-color: var(--gold);
+  background: #1b2b45;
+}
+#eventTargets button[aria-expanded='true'] {
+  border-color: #e4b46c;
+  background: #302921;
   color: var(--gold);
+  box-shadow: inset 0 0 12px #f7ae4b09;
 }
 #targetMore[aria-expanded='true'] i {
   transform: rotate(180deg);
@@ -3650,11 +3655,17 @@ dialog td button {
   }
   #eventTargets button {
     flex-direction: column;
-    gap: 3px;
-    min-height: 49px;
+    gap: 4px;
+    min-height: 51px;
     padding: 4px 0;
     font-size: clamp(11px, 2.85vw, 13px);
-    border-radius: 10px;
+    border-radius: 11px;
+    background-color: transparent;
+    border-color: transparent;
+  }
+  #eventTargets button[aria-expanded='true'] {
+    border-color: #b78a52;
+    background: #29251f;
   }
   #otherTargets {
     grid-template-columns: repeat(2, minmax(0, 1fr));

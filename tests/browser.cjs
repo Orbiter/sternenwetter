@@ -222,7 +222,7 @@ async function openSharedEvent(browser, site, url) {
     assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
     await click('#location');
     await page.fill('#town', 'Berlin');
-    await click('[data-fav="geo-berlin-5252-1341"]');
+    await click('[data-fav="geo-52.52,13.41"]');
     await click('#closeLocation');
     await click('#location');
     assert.equal(await read('#results [data-place] b'), 'Berlin');
@@ -307,10 +307,10 @@ async function openSharedEvent(browser, site, url) {
       assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
       assert.match(await read('#clock'), /28\.12\. 01:30 Uhr/);
       await choose('Berlin');
-      assert.equal(page.url(), root + berlin + sharedHour + '&ort=geo-berlin-5252-1341#nights');
+      assert.equal(page.url(), root + berlin + sharedHour + '&lat=52.52&lon=13.41&name=Berlin#nights');
       assert.equal(await read('h1'), 'Sternenhimmel über Berlin');
       await choose('Potsdam');
-      assert.equal(page.url(), root + 'index.html' + sharedHour + '&ort=geo-potsdam-5240-1307#nights');
+      assert.equal(page.url(), root + 'index.html' + sharedHour + '&lat=52.4&lon=13.07&name=Potsdam#nights');
       assert.equal(await read('h1'), 'Sternenwetter');
       assert.equal(await read('#targets [aria-pressed=true]'), 'Mond');
       assert.equal(await page.inputValue('#town'), 'Potsdam');

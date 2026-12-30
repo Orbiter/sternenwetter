@@ -469,6 +469,7 @@ globalThis.German = (() => {
   }
   function cards(m) {
     const z = m.zone;
+    const params = new URLSearchParams(Places.placeParams(Places.publicPlace(m)));
     $('cards').innerHTML = Ephemeris.bodies
       .map((b) => {
         const n = m.plans[b],
@@ -481,7 +482,7 @@ globalThis.German = (() => {
         return `<article class="panel"><h3><button data-body="${b}">${planet(b)} ${name[b]}${icon('next', 16)}</button></h3>
       <strong><span data-nosnippet>${n.peak ? reasons[n.quality] + ' · ' + range(n.startTime, n.endTime, z) : n.geometry ? reasons[n.reason] : outlook(n, b, z).lead}</span></strong>
       <div data-nosnippet>${n.peak ? 'Beste Sicht' : 'Position'} · ${nightClock(n, best.t + H / 2, z)} Uhr · ${bearing(b, best)} · ${deg(best.alt)} · ${num(info.mag, ' mag', 1)}</div><p>${tips[b]}</p>
-      <a href="${m.root}objekte/${slug(b)}.html?ort=${encodeURIComponent(Places.id(Places.publicPlace(m)))}#guide">${name[b]} finden</a></article>`;
+      <a href="${m.root}objekte/${slug(b)}.html?${esc(params)}#guide">${name[b]} finden</a></article>`;
       })
       .join('');
   }
@@ -506,7 +507,7 @@ globalThis.German = (() => {
       intro.hidden = $('nightLinks').hidden = $('guide').hidden = m.body !== m.objectPage;
       const moons = $('jupiterMoons');
       if (moons) {
-        const station = m.manual ? '' : '&ort=' + encodeURIComponent(Places.id(Places.publicPlace(m)));
+        const station = m.manual ? '' : '&' + new URLSearchParams(Places.placeParams(Places.publicPlace(m)));
         moons.setAttribute('href', m.root + 'index.html?kategorie=mutual' + station + '#special');
       }
       const title = intro.hidden ? name[m.body] + ' finden' : heading.dataset.original;
@@ -979,21 +980,21 @@ globalThis.German = (() => {
         copyDialog('Ereignis teilen', page.title + ' · Ohne Ortsangabe', url.href);
       return;
     }
-    const choices = new Map([...PlaceSearch.shortcuts(), ...Sternenparks.all()].map((p) => [Places.id(p), p.title]));
-    if (station) choices.set(Places.id(station), station.title);
-    const options = [...choices].sort((a, b) => a[1].localeCompare(b[1], 'de'))
-      .map(([id, title]) => `<option value="${esc(id)}">${esc(title)}</option>`).join('');
+    const choices = new Map([...PlaceSearch.shortcuts(), ...Sternenparks.all()].map((p) => [Places.id(p), p]));
+    if (station) choices.set(Places.id(station), station);
+    const options = [...choices].sort((a, b) => a[1].title.localeCompare(b[1].title, 'de'))
+      .map(([id, p]) => `<option value="${esc(id)}">${esc(p.title)}</option>`).join('');
     copyDialog('Mit Ort teilen', page.title, '',
       `<label class="shareStation">Beobachtungsort
         <select id="shareStation"><option value="">Ort auswählen</option>${options}</select>
-      </label><p class="sharePrivacy">Der Link enthält den öffentlichen Ort. Deine eigenen Koordinaten bleiben privat.</p>`);
+      </label><p class="sharePrivacy">Der Link enthält den gewählten Ort, bei Suchtreffern auch dessen Koordinaten. Dein GPS-Standort bleibt privat.</p>`);
     const select = $('shareStation'), input = $('url'), copy = $('copy');
     if (navigator.share) copy.insertAdjacentHTML('beforebegin', '<button id="nativeShare">Teilen</button>');
     const native = $('nativeShare');
     select.value = station ? Places.id(station) : '';
     select.onchange = () => {
-      const selected = choices.has(select.value);
-      if (selected) url.searchParams.set('ort', select.value);
+      const selected = choices.get(select.value);
+      if (selected) url.hash = Places.writePlace(url.searchParams, selected);
       input.value = selected ? url.href : '';
       input.hidden = copy.disabled = !selected;
       if (native) native.disabled = !selected;
@@ -1003,8 +1004,9 @@ globalThis.German = (() => {
     addPlaceSearch(select, (p) => {
       const id = Places.id(p);
       if (!choices.has(id)) select.add(new Option(p.title, id));
-      choices.set(id, p.title);
+      choices.set(id, p);
       select.value = id;
+      select.selectedOptions[0].textContent = p.title;
       select.onchange();
     });
     if (native) native.onclick = async () => {

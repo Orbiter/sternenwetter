@@ -8,9 +8,17 @@ globalThis.PlaceSearch = (() => {
     const key = normalize(text);
     return [...new Set([key, key.replace(/([aou])e/g, '$1')])].filter(Boolean);
   };
-  // The API has no place ID. The slug and the API's public, rounded position
-  // distinguish homonyms. A URL may only select a verified result.
-  const isId = (id) => /^geo-[a-z]{3,60}-\d{4}-\d{3,4}$/.test(id);
+  // Only legacy links need the three-letter search index to recover their name.
+  const legacy = /^geo-([a-z]{3,60})-(\d{4})-(\d{3,4})$/;
+  const isId = (id) => legacy.test(id) || /^geo--?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(id);
+  function key(id) {
+    const match = legacy.exec(id);
+    return match ? Places.geoId(+match[2] / 100, +match[3] / 100) : id;
+  }
+  function favorites() {
+    const stored = Places.read('favorites', []);
+    return Array.isArray(stored) ? [...new Set(stored.map(key))] : [];
+  }
   function parse(row) {
     if (!Array.isArray(row)) return;
     const [name, lat, lon, pop, label = ''] = row;
@@ -18,9 +26,8 @@ globalThis.PlaceSearch = (() => {
         label.length > 250 || !Number.isFinite(pop) || pop < 0 ||
         !Places.valid({ lat, lon }) || lat < 45 || lat > 56 || lon < 5 || lon > 18) return;
     const title = name === 'Munich' ? 'München' : name === 'Nuremberg' ? 'Nürnberg' : name;
-    const slug = normalize(title).slice(0, 60);
-    if (slug.length < 3) return;
-    const id = `geo-${slug}-${Math.round(lat * 100)}-${Math.round(lon * 100)}`;
+    if (normalize(title).length < 3) return;
+    const id = Places.geoId(lat, lon);
     return { id, title, lat, lon, label, pop, geo: true, elevation: 0, timezone: 'Europe/Berlin' };
   }
   async function fetchBucket(prefix) {
@@ -58,16 +65,23 @@ globalThis.PlaceSearch = (() => {
     return terms.some((name) => keys.some((key) => normalize(name).startsWith(key)));
   }
   function unique(list) {
-    return [...new Map(list.map((p) => [Places.id(p), p])).values()];
+    const first = new Map();
+    for (const p of list) {
+      const id = Places.id(p);
+      if (!first.has(id)) first.set(id, p);
+    }
+    return [...first.values()];
   }
   async function search(text) {
     const keys = spellings(text).filter((key) => key.length >= 3);
     const prefixes = new Set(keys.map((key) => key.slice(0, 3)));
     const responses = await Promise.allSettled([...prefixes].map(bucket));
     if (responses.length && responses.every((r) => r.status === 'rejected')) throw responses[0].reason;
-    const list = unique(responses.flatMap((r) => r.value || [])).filter((p) => matches(p, keys));
+    const list = responses.flatMap((r) => r.value || []).filter((p) => matches(p, keys));
     const exact = (p) => Number(keys.includes(normalize(p.title)));
-    return list.sort((a, b) => exact(b) - exact(a) || b.pop - a.pop || a.title.localeCompare(b.title, 'de'));
+    list.sort((a, b) => exact(b) - exact(a) || b.pop - a.pop || a.title.localeCompare(b.title, 'de'));
+    // Multiple names can share a rounded point. Keep the best matching name.
+    return unique(list);
   }
   // Persist only explicitly selected public locations and favourites. Never
   // store search buckets or turn a GPS fix into a shareable location.
@@ -79,22 +93,24 @@ globalThis.PlaceSearch = (() => {
   const guides = () => ['hamburg', 'berlin', 'muenchen', 'koeln', 'frankfurt_am_main',
     'dresden', 'stuttgart', 'wien', 'zuerich'].map(known).filter(Boolean);
   function shortcuts() {
-    const fav = Places.read('favorites', []);
+    const fav = favorites();
     return unique([...guides(), ...fav.map(known).filter((p) => p && !p.park)]);
   }
   function remember(place) {
-    const keep = new Set([Places.read('city', ''), ...Places.read('favorites', [])]);
-    const list = unique([...saved(), ...(place?.geo ? [place] : [])]);
+    const keep = new Set([key(Places.read('city', '')), ...favorites()]);
+    const list = unique([...(place?.geo ? [place] : []), ...saved()]);
     Places.save('selectedPlaces', list.filter((p) => keep.has(p.id))
       .map((p) => [p.title, p.lat, p.lon, p.pop, p.label]));
   }
   function known(id) {
-    return isId(id) ? saved().find((p) => p.id === id) : Sternenparks.resolve(id);
+    return isId(id) ? saved().find((p) => p.id === key(id)) : Sternenparks.resolve(id);
   }
   async function resolve(id) {
     const p = known(id);
-    if (p || !isId(id)) return p;
-    return (await bucket(id.slice(4, 7))).find((entry) => entry.id === id);
+    const match = legacy.exec(id);
+    if (p || !match) return p;
+    return (await bucket(match[1].slice(0, 3))).find((entry) =>
+      entry.id === key(id) && normalize(entry.title).slice(0, 60) === match[1]);
   }
   function local(text, favorites, onlyParks) {
     const keys = spellings(text);
@@ -180,5 +196,5 @@ globalThis.PlaceSearch = (() => {
     }
     return { input, update, dispose, find: (id) => rows.find((p) => Places.id(p) === id) };
   }
-  return { normalize, parse, isId, known, resolve, search, local, bind, remember, shortcuts, guides };
+  return { normalize, parse, isId, key, favorites, known, resolve, search, local, bind, remember, shortcuts, guides };
 })();

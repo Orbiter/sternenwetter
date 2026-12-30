@@ -807,7 +807,7 @@ globalThis.EventCalendar = (() => {
   let shared, sharedFlight, refreshFlight;
   function leaveShared() {
     if (!shared) return;
-    shared = sharedFlight = null;
+    model.sharedEvent = shared = sharedFlight = null;
     calendarDirty = true;
     clearTimeout(refreshFlight);
     $('sharedResult').hidden = true;
@@ -827,7 +827,7 @@ globalThis.EventCalendar = (() => {
         : shared.type === 'satellit' ? 'Geteilter Überflug · NORAD ' + shared.id
         : shared.type === 'zug' ? 'Geteilter Starlink-Zug' : 'Geteilter Termin';
       const place = Places.publicPlace(model);
-      const station = shared.ort && Places.id(place) === shared.ort ? place.title : '';
+      const station = shared.ort && Places.id(place) === PlaceSearch.key(shared.ort) ? place.title : '';
       const dayOnly = hit?.precision === 'DAY' || hit?.e?.precision === 'DAY';
       const when = dayOnly ? T.fmt(shared.at, 'UTC', { dateStyle: 'medium' }) + ' (UTC)'
         : shared.ort ? T.fmt(shared.at, station ? model.zone : 'UTC', { dateStyle: 'medium' })
@@ -909,7 +909,8 @@ globalThis.EventCalendar = (() => {
     } catch {
       url = null;
     }
-    const note = !url ? 'An der Station ' + station.title + ' lässt sich dieser Überflug nicht eindeutig bestimmen.'
+    const note = !url ? 'Für ' + station.title + ' lässt sich dieser Überflug nicht eindeutig bestimmen.'
+      : local && station.geo ? 'Der Link enthält die Koordinaten für ' + station.title + '.'
       : local ? 'Geteilt wird die Station ' + station.title + '. Genaue Koordinaten bleiben privat.' : '';
     const date = T.fmt(local ? r.at : Date.parse(r.e.at), local ? station.timezone : model.zone, { dateStyle: 'medium' });
     const title = EventRuntime.publication(r.e)?.title || titles(r.e) + ' · ' + date;
@@ -1216,7 +1217,7 @@ globalThis.EventCalendar = (() => {
         );
     if (shared) {
       if (shared.invalid) matching = [];
-      else if (shared.ort && (model.manual || Places.id(Places.publicPlace(model)) !== shared.ort)) {
+      else if (shared.ort && (model.manual || Places.id(Places.publicPlace(model)) !== PlaceSearch.key(shared.ort))) {
         matching = [];
         sharedReason = 'Die verlinkte Station ist hier nicht verfügbar.';
       } else if (direct) {
@@ -1459,7 +1460,7 @@ globalThis.EventCalendar = (() => {
       } else if (params.get('ereignis')) $('eventSearch').value = params.get('ereignis');
       else if (m.issPage || m.body === 'ISS') {
         $('category').value = 'iss';
-        if (m.issPage && !location.hash) $('special').scrollIntoView();
+        if (m.issPage && !Places.anchor(location.hash)) $('special').scrollIntoView();
       } else {
         const { category, year, month } = EventLinks.calendarFilters(params, years);
         $('category').value = category;

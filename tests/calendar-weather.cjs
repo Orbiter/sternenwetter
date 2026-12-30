@@ -53,7 +53,7 @@ const timeseries = Array.from({ length: 240 }, (_, i) => ({
     assert.equal(await active('#onlyWeather'), 'true');
     assert.equal(await active('[data-sky-choice=gaps]'), 'true');
     assert.match(await p.innerText('#forecastTitle'), /Berlin/);
-    assert.match(await p.innerText('#eventWeather'), /Laufwetter.*15:00/);
+    assert.match(await p.innerText('#eventWeather'), /^Prognose bis .*15:00 Uhr \(/);
     assert.match(await p.innerText('#nextWeather'), /Heute um 17:30/);
     const good = await count('[data-grade=good]'),
       marginal = await count('[data-grade=marginal]'),

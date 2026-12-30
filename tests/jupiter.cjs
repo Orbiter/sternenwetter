@@ -93,7 +93,9 @@ async function check(browser) {
   await chart(pinned);
   const link = await shareUrl();
   assert.equal(link.origin + link.pathname, web);
-  assert.equal(link.searchParams.get('ort'), 'geo-berlin-5252-1341');
+  assert.equal(link.searchParams.get('lat'), '52.52');
+  assert.equal(link.searchParams.get('lon'), '13.41');
+  assert.equal(link.hash, '#Berlin');
   assert.equal(link.searchParams.get('ziel'), 'jupiter');
   assert.equal(link.searchParams.get('zeit'), String(first + 32 * H));
   assert.ok(await p.evaluate(() => ['answer', 'status', 'weatherOverview', 'obsCloudCompare', 'eventRows']

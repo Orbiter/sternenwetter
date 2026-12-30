@@ -34,7 +34,9 @@ globalThis.EventLinks = (() => {
     const url = new URL(file, base);
     if (['iss', 'satellit', 'zug'].includes(type)) {
       const { station, filters, free, reserve, weather } = options;
-      const params = new URLSearchParams({ v: 1, ort: Places.id(station) });
+      const params = new URLSearchParams({ v: 1 });
+      if (station.geo) url.search = new URLSearchParams(Places.placeParams(station));
+      else params.set('ort', Places.id(station));
       if (type === 'iss') {
         const mid = SatellitePasses.issMiddle(e, station, r.originalAt);
         if (mid == null) return null;
@@ -90,7 +92,7 @@ globalThis.EventLinks = (() => {
       if (!Number.isFinite(at) || ['iss', 'satellit', 'zug'].includes(type)) return invalid;
       return { type, category, at, id };
     }
-    const ort = p.get('ort');
+    const ort = p.get('ort') ?? Places.coordinates(url.searchParams)?.id;
     const fields = ['v','ort','uhr','hoehe','az','sicht','abstand','wetter',
       ...(type === 'iss' ? ['bogen'] : ['id','zeit'])];
     if (p.get('v') !== '1' || !/^[a-z0-9_.,()-]{1,90}$/.test(ort || '') ||

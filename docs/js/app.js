@@ -10,11 +10,8 @@
   const targets = ['Stars', ...Ephemeris.bodies];
   const issPage = document.body.dataset.calendar === 'iss';
   const sharedEvent = EventLinks.read(new URL(location.href), issPage);
-  // Opening a second pass in the same tab can be a fragment-only navigation.
-  window.addEventListener('hashchange', () => {
-    if (/^#(iss|satellit|zug)\?/.test(location.hash)) location.reload();
-  });
-  const wanted = sharedEvent?.ort || query.get('ort') || place || P.read('city', 'hamburg');
+  const point = P.coordinates(query, location.hash);
+  const wanted = sharedEvent?.ort || point?.id || query.get('ort') || place || P.read('city', 'hamburg');
   // Keep the published guide when the result is that city. Its public
   // location key still travels with the link, since its centre can differ.
   function guideId(p) {
@@ -22,12 +19,11 @@
     const city = PlaceSearch.guides().find((c) => c.title === p.title && P.distance(c, p) < 10);
     return city ? P.id(city) : p.id;
   }
-  function placePath(id, params, hash) {
-    const selected = PlaceSearch.known(id);
+  function placePath(id, params, hash, selected = PlaceSearch.known(id)) {
     const file = root + 'orte/' + (selected ? guideId(selected) : id) + '.html';
     const published = [...document.querySelectorAll('footer a')].some((a) => a.getAttribute('href') === file);
-    if (published && !PlaceSearch.isId(id)) params.delete('ort');
-    else params.set('ort', id);
+    hash = P.writePlace(params, selected || { id }, hash);
+    if (published && !selected?.geo) params.delete('ort');
     return (published ? file : root + 'index.html') + (params.size ? '?' + params : '') + hash;
   }
   if (place && wanted !== place && !PlaceSearch.isId(wanted)) {
@@ -44,10 +40,29 @@
     sharedEvent,
     body: requested === 'iss' ? 'ISS' : targets.find((b) => V.slug(b) === requested) || 'Jupiter',
     onISS,
-    fav: P.read('favorites', []),
+    fav: PlaceSearch.favorites(),
     page: 0,
     night: 0,
   };
+
+  window.addEventListener('hashchange', () => {
+    // Opening a second pass in the same tab can be a fragment-only navigation.
+    if (/^#(iss|satellit|zug)\?/.test(location.hash)) return location.reload();
+    if (!m.place?.geo) return;
+    const url = new URL(location.href);
+    const linked = P.coordinates(url.searchParams, url.hash);
+    if (linked?.id !== m.place.id) return;
+    // Two links for the same coordinates may differ only by their label.
+    if (!P.anchor(url.hash)) {
+      if (linked.title !== m.place.title) location.reload();
+      return;
+    }
+    // Following an in-page link replaces #Oberursel with e.g. #nights.
+    if (location.protocol !== 'file:' && !m.place.unnamed && !url.searchParams.has('name')) {
+      url.searchParams.set('name', m.place.title);
+      history.replaceState(null, '', url.href);
+    }
+  });
 
   let controller,
     revision = 0,
@@ -209,7 +224,15 @@
     const openGuide = !m.search.input.value.trim() &&
       (selected.park || PlaceSearch.guides().includes(selected) || (selected.geo && guideId(selected) !== id));
     close();
-    if (!place && !openGuide) return setup(selected);
+    if (!place && !openGuide) {
+      setup(selected);
+      if (location.protocol !== 'file:' && !m.sharedEvent?.ort) {
+        const url = new URL(location.href);
+        url.hash = P.writePlace(url.searchParams, selected, P.anchor(url.hash));
+        history.replaceState(null, '', url.href);
+      }
+      return;
+    }
     if (place === id && !m.manual && P.id(m.place) === id) return;
     P.save('city', id);
     PlaceSearch.remember(selected);
@@ -220,8 +243,8 @@
       else params.set('zeit', m.t);
     }
     // A satellite fragment belongs to its original station.
-    const hash = sharedEvent?.ort || calendar ? '#special' : location.hash;
-    location.assign(placePath(id, params, hash));
+    const hash = m.sharedEvent?.ort || calendar ? '#special' : P.anchor(location.hash);
+    location.assign(placePath(id, params, hash, selected));
   }
   function setup(p, manual, waitForPlace = false) {
     const station = Sternenparks.stationFor(p, m.list);
@@ -371,13 +394,13 @@
     // Never expose a local filesystem path in a copied link.
     const base =
       location.protocol === 'file:' ? document.querySelector('link[rel=canonical]').href : location.href;
-    const id = P.id(P.publicPlace(m)), target = V.slug(m.body);
+    const target = V.slug(m.body);
     // Keep a matching topic's preview. Build a fresh link so unrelated search
     // parameters and private map positions never follow the shared hour.
     const file = place && !m.manual && place === guideId(m.place) ? 'orte/' + place + '.html'
       : !place && body && body === target ? 'objekte/' + body + '.html' : 'index.html';
     const url = new URL(root + file, base);
-    url.searchParams.set('ort', id);
+    url.hash = P.writePlace(url.searchParams, P.publicPlace(m));
     url.searchParams.set('ziel', target);
     url.searchParams.set('zeit', m.t);
     V.share(url.href, m.manual ? m.station : null);
@@ -698,7 +721,7 @@
     }
     move(Math.floor(at / H) * H);
   });
-  const bundled = PlaceSearch.known(wanted);
+  const bundled = point?.id === wanted ? point : PlaceSearch.known(wanted);
   setup(bundled || PlaceSearch.known(place || 'hamburg'), null, !bundled);
   const placeReady = bundled ? null : loadPlace();
   // Map links address one published occurrence. The free-text search remains independent.
@@ -706,7 +729,7 @@
   function openOccurrence() {
     const now = Date.now();
     const event = EventData.events.find((e) => EventRuntime.publication(e) === occurrence);
-    const row = event && P.id(P.publicPlace(m)) === wanted &&
+    const row = event && P.id(P.publicPlace(m)) === PlaceSearch.key(wanted) &&
       EventCalendar.derive({ events: [event] }, m.place, m.e, now, { ...m, now })[0];
     if (row?.peak && EventRuntime.eligible(event, now, row.at)) {
       ObservationMap.open(row, null, false, false, $('eventResults'));

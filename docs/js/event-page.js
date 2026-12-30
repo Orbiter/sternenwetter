@@ -65,8 +65,10 @@
   const cities = [...document.querySelectorAll('tr[data-station]')].map((tr) =>
     Catalog.find((p) => Places.id(p) === tr.dataset.station));
   const buttons = $('.eventShare'), dialog = $('#dialog');
-  const requested = new URLSearchParams(location.search).get('ort');
-  let station = PlaceSearch.known(requested);
+  const query = new URLSearchParams(location.search);
+  const point = Places.coordinates(query, location.hash);
+  const requested = point?.id || query.get('ort');
+  let station = point || PlaceSearch.known(requested);
   buttons.hidden = false;
   buttons.onclick = (event) => {
     const button = event.target.closest('[data-share-event]');
@@ -89,7 +91,7 @@
     for (const link of document.querySelectorAll('a[href$="#special"]')) {
       const [path, query] = link.getAttribute('href').split('#')[0].split('?');
       const params = new URLSearchParams(query);
-      params.set('ort', id);
+      Places.writePlace(params, station, '#special');
       link.href = path + '?' + params + '#special';
     }
     const caption = $('.comparison caption');

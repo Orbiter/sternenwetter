@@ -83,7 +83,7 @@ globalThis.EventWeather = (() => {
         .filter(Boolean)
         .join(' ') || 'unter 1 Std.';
     return (
-      'Laufwetter · bis ' +
+      'Prognose bis ' +
       T.fmt(end, m.zone, { day: 'numeric', month: 'short', year: 'numeric' }) +
       ', ' +
       T.label(end, m.zone) +

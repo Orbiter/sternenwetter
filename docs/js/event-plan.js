@@ -42,16 +42,18 @@ globalThis.EventPlan = (() => {
       retryAt = 0;
       const station = Sternenparks.stationFor(place, Catalog);
       const regional = Places.distance(place, station) <= W.config.radiusKm;
-      if (!allPlaces.some((p) => Places.id(p) === Places.id(place))) {
+      const index = allPlaces.findIndex((p) => Places.id(p) === Places.id(place));
+      if (index < 0) {
         allPlaces.push(place);
         select.add(new Option(place.title, Places.id(place)));
-      }
+      } else allPlaces[index] = place;
       select.value = Places.id(place);
+      select.selectedOptions[0].textContent = place.title;
       model = {
         station, place, e: Ephemeris.create(place), zone: place.timezone,
         regional, forecast: regional ? W.cached(station) : null, status: 'offline',
       };
-      const params = new URLSearchParams({ ort: Places.id(place), termin: page.id });
+      const params = new URLSearchParams({ ...Places.placeParams(place), termin: page.id });
       map.href = root + 'index.html?' + params + '#obsPanel';
     }
 

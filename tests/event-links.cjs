@@ -103,6 +103,18 @@ test('ISS links accept the extensionless alias but stay scoped to the ISS docume
   assert.equal(read(new URL(short.href + '&ort=hamburg')).invalid, true);
 });
 
+test('a coordinate link leaves the ISS fragment intact and the label is optional', () => {
+  const place = Places.coordinates(new URLSearchParams('lat=52.52&lon=13.42'), '#Berlin');
+  const url = build(pass, base, { station: place });
+  assert.equal(url.search, '?lat=52.52&lon=13.42&name=Berlin');
+  assert.match(url.hash, /^#iss\?v=1&bogen=/);
+  assert.equal(read(url).ort, place.id);
+  url.searchParams.delete('name');
+  assert.equal(read(url).ort, place.id);
+  url.searchParams.delete('lon');
+  assert.equal(read(url).invalid, true);
+});
+
 test('satellites and trains require a station, a valid timestamp and an unambiguous arc', () => {
   const e = { kind: 'satellite', norad: '101101', id: 'satellite-101101', target: 'Private name' };
   const row = { ...pass, e };

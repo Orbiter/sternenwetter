@@ -5,6 +5,7 @@ globalThis.ObservationClouds = (() => {
     rad = Math.PI / 180,
     earth = 6378137,
     minute = 60000,
+    maxTiles = 12,
     interval = 10 * minute,
     history = 120 * minute,
     maxAge = 120 * minute;
@@ -38,7 +39,7 @@ globalThis.ObservationClouds = (() => {
     if (x1 <= 0 || y1 <= 0 || x0 >= columns || y0 >= rows)
       return { error: 'Dieser Kartenausschnitt liegt außerhalb des Wolkenbilds.' };
     // A blank area beyond the image boundary would look like clear sky.
-    if (x0 < 0 || y0 < 0 || x1 > columns || y1 > rows || (x1 - x0) * (y1 - y0) > 12)
+    if (x0 < 0 || y0 < 0 || x1 > columns || y1 > rows || (x1 - x0) * (y1 - y0) > maxTiles)
       return { error: 'Für ein vollständiges Wolkenbild bitte näher heranzoomen.' };
     const corner = (i, j) => [
       (left + i * span) / earth / rad,
@@ -64,8 +65,8 @@ globalThis.ObservationClouds = (() => {
     };
   }
 
-  // The two-hour playback window ends at the feed's last scan. Only the newest
-  // usable scan is checked against the wall clock, including after a download fails.
+  // Preflight the timeline before any tiles are requested. The two-hour window
+  // ends at the feed's last scan, even if this viewport is missing newer tiles.
   function series(index, area, now) {
     const gaps = new Set(index.gaps.map(Date.parse).filter((t) => t <= now));
     const scans = new Map();
@@ -88,7 +89,7 @@ globalThis.ObservationClouds = (() => {
       if (missingTiles.some(([i, j]) => area.tiles.some(({ x, y }) => x === i && y === j))) continue;
       // Only request the documented path for this UTC scan, never arbitrary manifest URLs.
       const path = iso.slice(0, 10) + '/' + iso.slice(11, 16).replace(':', '') + 'Z/';
-      if (tileUrl === '/clouds/' + path + '{x}/{y}.png') scans.set(at, { at, url: base + path });
+      if (tileUrl === '/clouds/' + path + '{x}/{y}.png') scans.set(at, { at, time, tileUrl, missingTiles });
     }
     const last = Date.parse(index.latest);
     if (last <= now && last % interval === 0) end = Math.max(end, last);
@@ -110,80 +111,83 @@ globalThis.ObservationClouds = (() => {
     if (!response.ok) throw Error('HTTP ' + response.status);
     return response;
   }
-  async function mosaic(area, frame, signal) {
-    const canvas = document.createElement('canvas');
-    // Keep at most one megapixel per cached frame even on a wide regional view.
-    const scale = area.tiles.length > 4 ? 0.5 : 1;
-    canvas.width = area.width * scale;
-    canvas.height = area.height * scale;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
-    await Promise.all(
-      area.tiles.map(async ({ x, y, dx, dy }) => {
-        const response = await get(frame.url + x + '/' + y + '.png', signal);
-        const image = await createImageBitmap(await response.blob());
-        try {
-          signal.throwIfAborted();
-          if (image.width !== area.tileSize || image.height !== area.tileSize) throw Error('Kachelgröße');
-          ctx.drawImage(image, dx, dy);
-        } finally {
-          image.close();
+  // Match the map renderer's lazy loading, including on file:// and nested pages.
+  let library;
+  function loadLibrary() {
+    if (!library)
+      library = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = document.body.dataset.root + 'vendor/cloud-film.js';
+        function failed() {
+          library = null;
+          script.remove();
+          reject(Error('Wolkenfilm fehlt'));
         }
-      }),
-    );
-    return canvas;
+        script.onload = () => globalThis.CloudFilm ? resolve() : failed();
+        script.onerror = failed;
+        document.head.append(script);
+      });
+    return library;
   }
 
-  // Keep the map source and its texture in place while the film advances.
-  function paint(map, area, image) {
-    const source = map.getSource('clouds');
-    const canvas = source ? source.getCanvas() : document.createElement('canvas');
-    if (!source) {
-      canvas.width = image.width;
-      canvas.height = image.height;
+  // Show the newest scan first, then load the rest immediately for playback.
+  // Limit concurrent tile decodes and keep large views below 1 MP per stored scan.
+  async function load(area, frames, signal) {
+    const batch = Math.floor(maxTiles / area.tiles.length);
+    const scans = [];
+    for (let i = 0; i < frames.length; i += batch) {
+      signal.throwIfAborted();
+      const chunk = { frames: frames.slice(i, i + batch) };
+      const deadline = AbortSignal.timeout(12000);
+      let loaded;
+      try {
+        loaded = await CloudFilm.loadFrames(chunk, area, {
+          baseUrl: base,
+          signal: AbortSignal.any([signal, deadline]),
+        });
+      } catch (error) {
+        if (deadline.aborted && !signal.aborted) continue;
+        throw error;
+      }
+      signal.throwIfAborted();
+      for (const scan of loaded) {
+        if (area.tiles.length > 4) {
+          const small = document.createElement('canvas');
+          small.width = area.width / 2;
+          small.height = area.height / 2;
+          small.getContext('2d').drawImage(scan.image, 0, 0, small.width, small.height);
+          scan.image.width = 0;
+          scan.image = small;
+        }
+        scans.push(scan);
+      }
     }
-    const context = canvas.getContext('2d');
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0);
-    if (source) {
-      source.play();
-      source.pause();
-      map.triggerRepaint();
-    } else {
-      map.addSource('clouds', { type: 'canvas', canvas, coordinates: area.corners, animate: false });
-      map.addLayer(
-        {
-          id: 'clouds',
-          type: 'raster',
-          source: 'clouds',
-          paint: { 'raster-fade-duration': 0, 'raster-opacity': 0.92 },
-        },
-        'paths',
-      );
-    }
+    return scans;
   }
+
   const $ = (id) => document.getElementById(id);
-  const zone = 'Europe/Berlin';
+  const stale = 'Das letzte vollständige Wolkenbild ist älter als zwei Stunden.';
   function player(map, area, { frames, end }, status, position, selected) {
     const panel = $('obsCloudPlayer'),
       play = $('obsCloudPlay'),
       slider = $('obsCloudSlider'),
       last = $('obsCloudLatest'),
       time = $('obsCloudTime');
-    let shown,
-      request,
-      timer,
-      playing = false,
-      failed = false,
-      offline = false,
-      visible = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const canvas = document.createElement('canvas');
+    let film, shown, current, zone, loading = false, failed = false, offline = false;
+    // Keep the intended playback state across map moves, even during the first download.
+    let pending = position ?? { playing: true };
     const newest = () => frames.at(-1);
-    const step = (at) => (at - frames[0].at) / interval;
+    const offset = (at) => (at - frames[0].at) / minute;
     function track() {
-      const count = step(newest().at);
+      zone = selected().zone;
+      const count = (newest().at - frames[0].at) / interval;
       const spacing = count % 4 === 0 ? count / 4 : count % 2 === 0 ? count / 2 : count;
-      slider.max = Math.max(1, count);
-      play.disabled = last.disabled = slider.disabled = !count;
+      slider.max = Math.max(1, offset(newest().at));
+      play.disabled = loading || !count;
+      last.disabled = slider.disabled = !count;
       const ticks = $('obsCloudTicks'),
         gaps = $('obsCloudGaps');
       ticks.replaceChildren();
@@ -197,7 +201,8 @@ globalThis.ObservationClouds = (() => {
         }
         if (n === 0 || n % spacing === 0) {
           const label = document.createElement('span');
-          label.textContent = NightTime.clock(at, zone);
+          // During the autumn clock change, put the UTC offset below the repeated hour.
+          label.textContent = NightTime.label(at, zone).replace(' ', '\n');
           ticks.append(label);
         }
       }
@@ -223,189 +228,194 @@ globalThis.ObservationClouds = (() => {
       CloudComparison.render(context, area, shown, visible);
     }
     function describe() {
-      if (!shown) return;
-      const now = Date.now();
-      const age = Math.floor((now - shown.at) / minute);
-      const stamp = NightTime.fmt(shown.at, zone, {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZoneName: 'short',
-      });
-      time.dateTime = new Date(shown.at).toISOString();
-      time.textContent = stamp;
-      $('obsCloudAge').textContent = 'Scanbeginn vor ' + age + ' Min.';
-      slider.value = step(shown.at);
-      slider.setAttribute('aria-valuetext', stamp);
       const notes = [];
       if (offline) notes.push('Aktualisierung fehlgeschlagen.');
-      if (now - newest().at >= 60 * minute) notes.push('Letztes Bild mindestens eine Stunde alt.');
+      if (Date.now() - newest().at >= 60 * minute) notes.push('Letztes Bild mindestens eine Stunde alt.');
       if (newest().at < end) notes.push('Neuere Aufnahme unvollständig.');
       if (frames.length === 1) notes.push('Nur ein Bild verfügbar.');
-      else if (failed || step(newest().at) + 1 > frames.length)
+      else if (failed || newest().at - frames[0].at > (frames.length - 1) * interval)
         notes.push('Fehlende Aufnahmen werden übersprungen.');
       panel.toggleAttribute('data-warning', !!notes.length);
       $('obsCloudRetry').hidden = !(failed || offline);
+      if (loading) notes.unshift('Wolkenfilm wird geladen …');
       status(notes.join(' '));
-      compare();
     }
-    function playback(run) {
-      playing = run;
-      clearTimeout(timer);
-      play.title = playing ? 'Wolkenfilm anhalten' : 'Wolkenfilm abspielen';
-      play.setAttribute('aria-label', play.title);
-      play.innerHTML = icon(playing ? 'pause' : 'play');
+    function age() {
+      $('obsCloudAge').textContent = current.interpolated
+        ? 'Berechnetes Zwischenbild'
+        : 'Aufnahme vor ' + Math.floor((Date.now() - shown.at) / minute) + ' Min.';
     }
-    function pause() {
-      playback(false);
-      request?.abort();
-      request = null;
+    function showTime() {
+      const { at, interpolated } = current;
+      const stamp = (zone === 'UTC' ? '' : 'Ortszeit · ') + NightTime.zonedClock(at, zone, true);
+      time.dateTime = new Date(at).toISOString();
+      time.textContent = stamp;
+      time.toggleAttribute('data-interpolated', interpolated);
+      slider.value = offset(at);
+      slider.setAttribute('aria-valuetext', stamp + (interpolated ? ', berechnetes Zwischenbild' : ', Aufnahme'));
+    }
+    function display(state) {
+      current = state;
+      // The library draws into the same transparent canvas for every map repaint.
+      const source = map.getSource('clouds');
+      if (source) {
+        source.play();
+        source.pause();
+        map.triggerRepaint();
+      } else {
+        map.addSource('clouds', { type: 'canvas', canvas, coordinates: area.corners, animate: false });
+        map.addLayer(
+          {
+            id: 'clouds',
+            type: 'raster',
+            source: 'clouds',
+            paint: { 'raster-fade-duration': 0, 'raster-opacity': 0.92 },
+          },
+          'paths',
+        );
+      }
+      showTime();
+      age();
+      const playing = state.playing;
+      const label = playing ? 'Wolkenfilm anhalten' : 'Wolkenfilm abspielen';
+      if (play.title !== label) {
+        play.title = label;
+        play.setAttribute('aria-label', label);
+        play.innerHTML = icon(playing ? 'pause' : 'play');
+      }
+    }
+    function start(scans, autoplay = false) {
+      film?.destroy();
+      track();
+      // createPlayer works in UTC milliseconds. Only the standalone mount()
+      // widget takes timeZone. Our own controls use the selected site's zone.
+      film = CloudFilm.createPlayer(canvas, scans, {
+        viewport: map.getContainer(),
+        autoplay,
+        onFrame(state) {
+          // Keep the comparison tied to an original scan, never the blended canvas.
+          if (!state.interpolated) {
+            shown = scans[state.index];
+            compare();
+          }
+          display(state);
+        },
+      });
+      panel.hidden = false;
       describe();
     }
-    function schedule() {
-      clearTimeout(timer);
-      if (!playing || document.hidden || !visible || request) return;
-      timer = setTimeout(advance, shown === newest() ? 1500 : 550);
-    }
-    function advance() {
-      const next = (frames.indexOf(shown) + 1) % frames.length;
-      show(next, 1);
-    }
-    function unavailable(message) {
-      playback(false);
-      request?.abort();
-      request = null;
-      shown = null;
+    function close(message = '') {
+      controller.abort();
+      film?.destroy();
+      map.off('zoom', ring);
       $('obsMap').classList.remove('cloudRing');
       panel.hidden = true;
       panel.removeAttribute('data-warning');
-      $('obsCloudRetry').hidden = false;
+      $('obsCloudRetry').hidden = !message;
+      play.onclick = last.onclick = slider.oninput = slider.onkeydown = slider.onpointerdown = null;
       if (map.getLayer('clouds')) map.removeLayer('clouds');
       if (map.getSource('clouds')) map.removeSource('clouds');
+      for (const f of frames) if (f.image) f.image.width = 0;
+      canvas.width = 0;
       status(message);
     }
-    async function show(i, direction = -1, restore) {
-      request?.abort();
-      while (fresh(frames, Date.now())) {
-        request = new AbortController();
-        const { signal } = request;
-        const frame = frames[i];
-        try {
-          if (!frame.image) {
-            const image = await mosaic(area, frame, signal);
-            if (signal.aborted) return;
-            frame.image = image;
-          }
-        } catch {
+    async function loadHistory() {
+      loading = true;
+      play.disabled = true;
+      describe();
+      try {
+        const older = await load(area, frames.slice(0, -1), signal);
+        if (signal.aborted) return;
+        if (!fresh(frames, Date.now())) return close(stale);
+        failed ||= older.length !== frames.length - 1;
+        frames = [...older, newest()];
+        loading = false;
+        const resume = pending.at != null;
+        start(frames, pending.playing && !resume);
+        if (resume) {
+          film.seek(pending.at);
+          if (pending.playing) film.play();
+        } else if (pending.step) film.step(pending.step);
+      } catch {
+        if (signal.aborted) return;
+        loading = false;
+        failed = true;
+        frames = [newest()];
+        track();
+        describe();
+      } finally {
+        // A single usable scan cannot play yet. Retry the original intent on refresh.
+        if (frames.length > 1) pending = null;
+      }
+    }
+    function playFromHere() {
+      if (shown === newest()) film.seek(frames[0].at);
+      film.play();
+    }
+    function seek(at) {
+      if (loading) pending = { at, playing: false };
+      else film.seek(at);
+    }
+    async function open() {
+      status('Wolkenbild wird geladen …');
+      try {
+        while (fresh(frames, Date.now())) {
+          const [scan] = await load(area, [newest()], signal);
           if (signal.aborted) return;
-          request.abort(); // Cancel sibling tile downloads for this scan.
-          // Never combine scans to fill a missing tile. Drop this timestamp only.
-          failed = true;
-          frames.splice(i, 1);
-          if (!frames.length) break;
-          track();
-          if (frames.length === 1) playback(false);
-          i = direction > 0 ? i % frames.length : Math.max(0, i - 1);
-          continue;
-        }
-        if (!fresh(frames, Date.now())) break;
-        // Validate the newest complete scan first, even when resuming history
-        // after a pan. Only display the requested time if it still exists.
-        if (restore) {
-          const previous = frames.findIndex((f) => f.at === restore.at);
-          if (restore.playing && frames.length > 1) playback(true);
-          restore = null;
-          if (previous >= 0 && previous !== i) {
-            i = previous;
+          if (!scan) {
+            failed = true;
+            frames.pop();
             continue;
           }
+          if (!fresh([scan], Date.now())) break;
+          frames[frames.length - 1] = scan;
+          start([scan]);
+          if (frames.length > 1) await loadHistory();
+          return;
         }
-        request = null;
-        try {
-          paint(map, area, frame.image);
-        } catch {
-          return unavailable('Das Wolkenbild konnte nicht angezeigt werden.');
-        }
-        shown = frame;
-        panel.hidden = false;
-        describe();
-        schedule();
-        return;
+        close(frames.length ? stale : 'Für diesen Ausschnitt konnte kein vollständiges Wolkenbild geladen werden.');
+      } catch {
+        if (!signal.aborted) close('Das Wolkenbild konnte nicht angezeigt werden.');
       }
-      unavailable(
-        frames.length
-          ? 'Das letzte vollständige Wolkenbild ist älter als zwei Stunden.'
-          : 'Für diesen Ausschnitt konnte kein vollständiges Wolkenbild geladen werden.',
-      );
     }
-    function seek(i) {
-      playback(false);
-      const direction = i > frames.indexOf(shown) ? 1 : -1;
-      show(Math.min(frames.length - 1, Math.max(0, i)), direction);
-    }
-    play.onclick = () => {
-      if (playing) {
-        pause();
-      } else {
-        playback(true);
-        advance();
-      }
+    play.onclick = () => film.playing ? film.pause() : playFromHere();
+    last.onclick = () => seek(newest().at);
+    slider.onpointerdown = () => {
+      if (film.playing) film.pause();
     };
-    last.onclick = () => seek(frames.length - 1);
-    slider.onpointerdown = pause;
-    slider.oninput = () => {
-      const distance = (f) => Math.abs(step(f.at) - Number(slider.value));
-      const nearest = frames.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
-      seek(frames.indexOf(nearest));
-    };
+    slider.oninput = () => seek(frames[0].at + Number(slider.value) * minute);
     slider.onkeydown = (ev) => {
-      const direction = {
-        ArrowLeft: -1,
-        ArrowDown: -1,
-        ArrowRight: 1,
-        ArrowUp: 1,
-        Home: -frames.length,
-        End: frames.length,
-      }[ev.key];
-      if (!direction) return;
+      const direction = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key];
+      if (!direction && ev.key !== 'Home' && ev.key !== 'End') return;
       ev.preventDefault();
-      seek(frames.indexOf(shown) + direction);
+      if (ev.key === 'End') seek(newest().at);
+      else if (ev.key === 'Home') seek(frames[0].at);
+      else if (loading) pending = { step: direction, playing: false };
+      else film.step(direction);
     };
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      schedule();
-    });
-    observer.observe($('obsMap'));
     map.on('zoom', ring);
-    document.addEventListener('visibilitychange', schedule);
-    track();
-    status('Wolkenbild wird geladen …');
-    show(frames.length - 1, -1, position);
+    open();
     return {
       position() {
-        return { at: shown !== newest() ? shown?.at : null, playing };
+        return pending ?? { at: shown !== newest() ? shown?.at : null, playing: film?.playing };
       },
       get incomplete() {
-        return failed || !frames.length;
+        return failed || signal.aborted;
       },
       update(error) {
         offline = error;
-        if (shown && !fresh(frames, Date.now()))
-          unavailable('Das letzte vollständige Wolkenbild ist älter als zwei Stunden.');
-        else if (!request) describe();
-        else if (shown) compare();
+        if (!shown || signal.aborted) return;
+        if (!fresh(frames, Date.now())) return close(stale);
+        // A new pin or weather report can change the zone without changing any tiles.
+        if (zone !== selected().zone) {
+          track();
+          showTime();
+        }
+        age();
+        describe();
+        compare();
       },
-      close() {
-        observer.disconnect();
-        map.off('zoom', ring);
-        document.removeEventListener('visibilitychange', schedule);
-        unavailable('');
-        $('obsCloudRetry').hidden = true;
-        play.onclick = last.onclick = slider.oninput = slider.onkeydown = slider.onpointerdown = null;
-        for (const f of frames) if (f.image) f.image.width = 0;
-      },
+      close,
     };
   }
   function create(map, status, selected) {
@@ -437,8 +447,7 @@ globalThis.ObservationClouds = (() => {
             ? 'Für diesen Ausschnitt fehlt ein vollständiges Wolkenbild.'
             : 'Noch keine Wolkenbilder verfügbar.',
         );
-      if (!fresh(data.frames, Date.now()))
-        return unavailable('Das letzte vollständige Wolkenbild ist älter als zwei Stunden.');
+      if (!fresh(data.frames, Date.now())) return unavailable(stale);
       const next = JSON.stringify([area.corners, data.end, data.frames.map((f) => f.at)]);
       if (key !== next || (refreshed && film?.incomplete)) {
         const position = film?.position();
@@ -459,7 +468,7 @@ globalThis.ObservationClouds = (() => {
           task = new AbortController();
           const { signal } = task;
           try {
-            const response = await get(base + 'latest.json', signal);
+            const [response] = await Promise.all([get(base + 'latest.json', signal), loadLibrary()]);
             const data = await response.json();
             if (signal.aborted) return;
             if (!Array.isArray(data?.frames) || !Array.isArray(data.gaps)) throw Error('Wolkenindex');

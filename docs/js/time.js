@@ -31,6 +31,15 @@ globalThis.NightTime = (() => {
     return at;
   }
   const clock = (t, z) => fmt(t, z, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function zonedClock(t, z, withDate = false) {
+    return fmt(t, z, {
+      ...(withDate ? { day: '2-digit', month: '2-digit', year: 'numeric' } : {}),
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZoneName: 'short',
+    });
+  }
   const ambiguous = (t, z) => [t - H, t + H].some((other) => clock(t, z) === clock(other, z));
   const offset = (t, z) =>
     fmt(t, z, { hour: 'numeric', timeZoneName: 'shortOffset' }).split(' ').at(-1).replace('GMT', 'UTC');
@@ -45,5 +54,5 @@ globalThis.NightTime = (() => {
     for (let t = Math.ceil(start / H) * H; t < end; t += H) hours.push(t);
     return { start, end, hours };
   }
-  return { H, fmt, parts, noon, night, clock, label, offset };
+  return { H, fmt, parts, noon, night, clock, zonedClock, label, offset };
 })();

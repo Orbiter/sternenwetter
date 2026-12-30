@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drei Einstiege in die Beobachtungskarte · Entwurf</title>
+<link rel="stylesheet" href="../docs/style.css">
+<script src="../docs/js/icons.js"></script>
+<script src="../docs/vendor/cloud-film.js"></script>
+<script src="../docs/vendor/astronomy.js"></script>
+<script src="../docs/vendor/stars.js"></script>
+<script src="../docs/js/time.js"></script>
+<script src="../docs/js/ephemeris.js"></script>
+<script src="../docs/js/sky-chart.js"></script>
+<style>
+  body { padding:0 }
+  .study { position:sticky;top:0;z-index:20;background:#182943;border-bottom:1px solid #35516f }
+  .study .wrap,.choices,.caption,.jump,.badge,.controls {display:flex;align-items:center}
+  .study .wrap {justify-content:space-between;gap:12px;padding:8px 0}
+  .study small {font-weight:600;color:#bbcded}
+  .choices {gap:3px;background:#0b1528;border-radius:11px;padding:3px}
+  .choices button,.controls button {font-size:14px;min-height:36px;border-radius:8px;padding:0 12px;font-weight:600}
+  .choices [aria-pressed=true] {color:#baffee;background:#1a4147}
+  .choices button:hover,.controls button:hover {color:white}
+  [inert] {user-select:none}
+  #stage {container-type:inline-size;margin-bottom:20px;scroll-margin-top:74px}
+  #entry {position:relative;display:block;text-align:left;background:#102239;isolation:isolate;
+    overflow:hidden;border-radius:18px;border:1px solid #435b72;width:100%;color:#f3f5fc}
+  #entry:hover,#entry:focus-visible {border-color:var(--gold)}
+  .tiles {width:max(100%,520px);display:block;position:absolute;aspect-ratio:1;left:74%;top:48%;
+    transform:translate(-71.68%,-70.12%);background:linear-gradient(#0b204655,#071b3d55),url(kartenvorschau/2-1.webp) center/100%}
+  .tiles canvas {width:100%;display:block;opacity:.84}
+  .city,.origin,.origin i {position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+  .city {font-size:13px;font-weight:600;text-shadow:0 1px 3px #011124,0 1px 5px #011124,0 0 3px #011124}
+  .city:before {content:'';position:absolute;top:-6px;left:50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:0 0 4px #0e162a}
+  .origin {top:70.12%;left:71.68%;border:1.5px dashed #ffda8f;border-radius:50%;width:8.2%;
+    aspect-ratio:1;box-shadow:inset 0 0 0 1px #19243922,0 0 1px #19243955}
+  .origin i {left:50%;top:50%;border:3px solid #fff9eb;width:18px;height:18px;border-radius:50%;background:#ffb444;
+    box-shadow:0 0 0 7px #ffbd553b,0 3px 8px #081122aa}
+  .origin b {position:absolute;top:calc(50% + 17px);left:50%;transform:translateX(-50%);font-size:15px;
+    background:#101e32;color:#fff4d6;padding:2px 9px;border-radius:6px;box-shadow:0 2px 5px #08122666}
+  .copy {position:relative;display:block;padding:24px 32px;
+    background:linear-gradient(90deg,#0d1d34 4%,#0d1d34f5 24%,#0d1d34b3 40%,transparent 62%),linear-gradient(0deg,#08152744,transparent)}
+  .question {display:block;text-wrap:balance;font-size:clamp(23px,3cqw,35px);font-weight:690;letter-spacing:-.04em;line-height:1.1}
+  .caption {margin:8px 0 17px;color:#cfdaed;font-size:16px;max-width:45%;text-wrap:balance}
+  .jump {background:var(--gold);color:#152036;font-weight:680;gap:9px;padding:9px 14px;
+    min-height:42px;width:max-content;border-radius:10px;font-size:15px}
+  .jump svg:last-child {margin-left:7px;transition:transform .18s}
+  #entry:hover .jump svg:last-child {transform:translateX(3px)}
+  .badge {position:absolute;bottom:13px;right:16px;padding:5px 10px;gap:6px;background:#081526d9;border-radius:7px;
+    color:#e4eeff;font:600 12px system-ui; font-variant-numeric:tabular-nums}
+  #heroSlot {align-self:start}
+  #heroSlot #stage {margin:0}
+  #nightSlot #stage {margin:14px 0}
+  .hero:has(#heroSlot #stage) > .wrap {display:grid;grid-template-columns:1fr .93fr;gap:5%;align-items:center}
+  .hero:has(#heroSlot #stage) {background-position:center 45%}
+  #stage.open .copy {display:none}
+  #stage.open #entry {height:clamp(260px,42vw,425px)}
+  #stage.open .tiles {width:max(124%,800px);left:66%;top:46%}
+  .controls {gap:12px;margin:12px 0;flex-wrap:wrap}
+  .controls button {color:var(--gold);background:#192b45}
+  .controls input {flex:1;min-width:80px;accent-color:var(--gold)}
+  .controls p {width:100%;font-size:14px}
+  #filmType {font-weight:500;color:#bccee7}
+  .mockStrip {display:grid;grid-template-columns:58px repeat(10,1fr);margin:14px 0 0;gap:3px;align-items:center;text-align:center}
+  .mockStrip span {display:grid;place-items:center;min-height:54px;border-radius:5px;background:#273957}
+  .mockStrip span.clear {background:#16414b}
+  .mockStrip b {font-weight:600;font-size:13px;text-align:left}
+  .nights .head {margin-bottom:14px}
+  .nights .head div {display:flex;gap:7px}
+  .note {max-width:78ch;margin:22px auto 60px;line-height:1.65}
+  .note h2 {margin-bottom:8px}
+  .note small {display:block;margin-top:14px}
+  @container (max-width:860px) {
+    .copy {padding:22px 24px}
+    .caption {font-size:14px;max-width:50%}
+    .origin b {font-size:14px}
+  }
+  @container (max-width:645px) {
+    .copy {padding:18px 16px;background:linear-gradient(90deg,#0d1d34 0%,#0d1d34cd 36%,transparent 72%)}
+    .question {max-width:57%;font-size:24px}
+    .jump {font-size:14px;padding:8px 11px;gap:6px;margin-top:18px;min-height:40px}
+    .jump svg:first-child,.caption {display:none}
+    .tiles {left:77%;top:35%}
+    .badge {font-size:11px;bottom:9px;right:9px}
+    .city {font-size:11px}
+    .tiles .near {display:none}
+    #stage:not(.open) .city {display:none}
+  }
+  @container (max-width:455px) {
+    .question {font-size:22px;max-width:57%}
+    .copy {padding:19px 13px 15px}
+    .tiles {left:79%;top:30%}
+    .badge {padding:4px 6px;bottom:19px;right:8px}
+    .badge svg {display:none}
+    .jump {font-size:13px;min-height:37px;gap:2px;padding:6px 9px;margin-top:20px}
+    .origin b {font-size:12px}
+    #stage.open .tiles {left:52%}
+  }
+  @container (max-width:330px) {
+    .question {font-size:19px}
+    .jump {font-size:12px;padding:5px 8px}
+    .jump svg:last-child {margin-left:0}
+    .badge {font-size:10px}
+    .jump .more {display:none}
+  }
+  @media(max-width:890px) {
+    .study small {display:none}
+    .study .wrap {justify-content:center}
+    .hero:has(#heroSlot #stage) > .wrap {display:flex;align-items:stretch;gap:18px;padding-bottom:0}
+    .hero:has(#heroSlot #stage) {background-size:cover,cover,auto 260px;background-repeat:no-repeat;background-position:center top}
+    .choices {width:100%}
+    .choices button {flex:1;font-size:13px;line-height:1.2;padding:4px}
+    .mockStrip {grid-template-columns:50px repeat(7,1fr)}
+    .mockStrip > :nth-child(11n + 9),.mockStrip > :nth-child(11n + 10),.mockStrip > :nth-child(11n + 11) {display:none}
+    #heroSlot {align-self:stretch}
+  }
+</style>
+<body>
+<div class="study">
+  <div class="wrap">
+    <small>Entwurf · Hamburg am 28.12.2026</small>
+    <div class="choices" role="group" aria-label="Platzierung vergleichen">
+      <button data-slot="mainSlot" aria-pressed="true">A · Panorama</button>
+      <button data-slot="heroSlot" aria-pressed="false">B · Titelbild</button>
+      <button data-slot="nightSlot" aria-pressed="false">C · Nächte</button>
+    </div>
+    <small>Beispieldaten · nur die Vorschau ist aktiv</small>
+  </div>
+</div>
+<header inert><div class="wrap bar">
+  <span class="brand"><img width="38" height="38" src="../docs/logo.svg" alt=""><span>Sternenwetter</span></span>
+  <div id="location"><label class="townField"><i data-icon="search"></i><input id="town" value="Hamburg"></label></div>
+  <div class="spacer"></div>
+  <a class="calendarLink"><i data-icon="calendar"></i><span>Kalender</span></a>
+  <button id="night"><i data-icon="moon"></i><span>Nachtmodus</span><b></b></button>
+  <button id="share"><i data-icon="share"></i></button><button id="menu"><i data-icon="menu"></i></button>
+</div></header>
+<main>
+<section class="hero"><div class="wrap">
+  <div inert>
+    <div class="kicker"><i data-icon="calendar"></i>Hamburg · Beispielnacht · 28. Dezember 2026</div>
+    <h1>Sternenwetter</h1>
+    <div id="answer">
+      <div class="outlook">Jupiter am späten Abend beobachten</div>
+      <div class="facts"><span><i data-icon="cloud"></i>Wolken und Lücken</span></div>
+      <p><i data-icon="info"></i>Planungszeit für Jupiter · 23:30 Uhr</p>
+    </div>
+  </div>
+  <div id="heroSlot"></div>
+</div></section>
+<div class="wrap">
+  <div id="targetPicker" inert>
+    <div class="targetIntro"><h2>Was möchtest du beobachten?</h2><button id="how"><i data-icon="info"></i>So geht’s</button></div>
+    <nav id="targets"></nav>
+    <nav id="eventTargets">
+      <button data-category="satellite"><i data-icon="orbit"></i>Satelliten</button>
+      <button data-category="comet"><i data-icon="comet"></i>Kometen</button>
+      <button data-category="meteor,trail"><i data-icon="meteor"></i><span>Sternschnuppen</span><span class="shortName">Meteore</span></button>
+      <button data-category="lunar"><i data-icon="eclipse"></i>Mondfinsternis</button>
+      <button id="targetMore"><i data-icon="down"></i>Mehr</button>
+    </nav>
+  </div>
+  <div id="mainSlot">
+    <div id="stage">
+      <button id="entry" aria-expanded="false" aria-controls="controls" aria-label="Beobachtungskarte öffnen">
+        <span class="tiles" aria-hidden="true">
+          <canvas width="512" height="512" id="cloud"></canvas>
+          <span class="city" style="left:57.42%;top:70.9%">Stade</span>
+          <span class="city" style="left:78.13%;top:67.2%">Ahrensburg</span>
+          <span class="city near" style="left:63.28%;top:76.6%">Buxtehude</span>
+          <span class="city" style="left:90.43%;top:58%">Lübeck</span>
+          <span class="city" style="left:49.22%;top:55%">Itzehoe</span>
+          <span class="city" style="left:83%;top:86.5%">Lüneburg</span>
+          <span class="origin"><i></i><b>Hamburg</b></span>
+        </span>
+        <span class="copy">
+          <span class="question">Wo ist der Himmel frei?</span>
+          <span class="caption">Verfolge die Wolken über Hamburg und vergleiche Beobachtungsplätze für Jupiter.</span>
+          <span class="jump"><i data-icon="map"></i><span>Beobachtungskarte<span class="more"> öffnen</span></span><i data-icon="next"></i></span>
+        </span>
+        <span class="badge"><i data-icon="cloud"></i><span id="stamp"></span></span>
+      </button>
+      <div class="controls" id="controls" hidden>
+        <button id="play">Abspielen</button>
+        <input id="scrub" aria-label="Bildzeit" type="range" min="0" max="40">
+        <button id="back">Zurück</button>
+        <p>Archivfilm · Hamburg · 28.12.2026 · Ortszeit · <span id="filmType"></span></p>
+        <p>Im Entwurf lässt sich der Film ausprobieren. In der App öffnet sich hier die vollständige Karte mit Sicht, Licht und Standortprofil.</p>
+      </div>
+    </div>
+  </div>
+  <div class="workspace">
+    <section class="panel map" id="map" inert>
+      <div class="head"><h2>Himmelskarte</h2><button id="mapHelp"><i data-icon="info"></i>Wo bin ich?</button><button class="square"><i data-icon="expand"></i></button></div>
+      <p id="mapPoint">Hamburg · Du blickst nach oben. Die Mitte liegt über dir.</p>
+      <div class="dial"><canvas id="sky" width="900" height="900"></canvas></div>
+    </section>
+    <section class="panel nights" id="nights">
+      <div class="head" inert><h2>Nachtübersicht</h2><div><button class="square"><i data-icon="prev"></i></button><button class="square"><i data-icon="next"></i></button></div></div>
+      <div id="nightSlot"></div>
+      <div inert><strong>Jupiter · Beispielnacht</strong><div class="mockStrip" id="hours"></div></div>
+    </section>
+  </div>
+  <section class="note">
+    <h2 id="heading"></h2><p id="reason"></p>
+    <small>Layoutstudie mit beispielhafter Nachtübersicht. Wolkenbilder vom 28.12.2026, 22:00 bis 22:40 Uhr MEZ. DWD CTHin und EUMETSAT Meteosat FCI, von <a href="https://laufwetter.de/">Laufwetter</a> verarbeitet. Karte von Natural Earth, Ortsdaten von <a href="https://www.geonames.org/">GeoNames</a>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small>
+  </section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const explanations = {
+  mainSlot: ['A · Direkt nach der Zielauswahl', 'Die Karte fällt vor den beiden großen Ansichten ins Auge. Die Vorschau zeigt sofort, warum sich ein Blick auf die Umgebung lohnt. Sie nimmt auf dem Handy etwas Höhe ein.'],
+  heroSlot: ['B · Im Titelbild', 'Der Kartenaufruf steht direkt neben der Wetteraussage. Er ist besonders früh sichtbar, konkurriert aber mit der Milchstraße und den längeren Überschriften auf Ortsseiten.'],
+  nightSlot: ['C · In der Nachtübersicht', 'Die Wolken erscheinen dort, wo man über die Beobachtungszeit entscheidet. Das spart Platz am Seitenanfang. Auf dem Handy kommt die Vorschau erst nach der Himmelskarte.']
+};
+const targets = { Stars:'Sterne', Moon:'Mond', Mercury:'Merkur', Venus:'Venus', Mars:'Mars', Jupiter:'Jupiter', Saturn:'Saturn' };
+for (const [body, label] of Object.entries(targets)) {
+  const button = document.createElement('button');
+  button.innerHTML = '<i class="planet ' + body + '">' + (body === 'Stars' ? '✦' : '') + '</i>' + label;
+  button.setAttribute('aria-pressed', String(body === 'Jupiter'));
+  $('targets').append(button);
+}
+$('targets').insertAdjacentHTML('beforeend', '<button>' + icon('iss') + 'ISS</button>');
+for (const i of document.querySelectorAll('[data-icon]')) i.outerHTML = icon(i.dataset.icon, 17);
+for (let row = 0; row <= 7; row++) {
+  const title = document.createElement('b');
+  title.textContent = ['MEZ','Mo 28.','Di 29.','Mi 30.','Do 31.','Fr 01.','Sa 02.','So 03.'][row];
+  $('hours').append(title);
+  for (let col = 0; col < 10; col++) {
+    const cell = document.createElement(row ? 'span' : 'small');
+    const kind = ['cloudy','overcast','partial','clear','clear','partial','overcast'][Math.floor(col / 2 + row * 2.4) % 7];
+    if (row) {
+      cell.className = kind;
+      cell.innerHTML = weatherIcon(kind);
+    } else cell.textContent = (19 + col) % 24;
+    $('hours').append(cell);
+  }
+}
+const at = Date.parse('2026-12-28T22:30Z');
+const hamburg = {lat:53.55,lon:9.99,elevation:10,timezone:'Europe/Berlin'};
+const sky = Ephemeris.create(hamburg);
+function drawSky() {
+  SkyChart.draw($('sky'), {
+    stars:sky.stars(at), labels:['N','NO','O','SO','S','SW','W','NW'],
+    objects:[{...sky.position('Jupiter',at), name:'Jupiter', color:'#ffce82'}],
+    tracks:[{color:'#ffce82',path:Array.from({length:72}, (_,i)=>sky.position('Jupiter',at+(i-16)*600000))}]
+  });
+}
+new ResizeObserver(drawSky).observe($('sky'));
+
+let film;
+const origin = Date.parse('2026-12-28T21:00Z');
+const stage = $('stage');
+const opened = () => stage.classList.contains('open');
+// Keep only place labels that fit in the visible crop.
+new ResizeObserver(() => {
+  const box = $('entry').getBoundingClientRect();
+  for (const label of stage.querySelectorAll('.city')) {
+    const rect = label.getBoundingClientRect();
+    const fits = rect.left > box.left+8 && rect.top > box.top+10 &&
+      rect.right < box.right-8 && rect.bottom < box.bottom-5;
+    label.style.visibility = fits ? 'visible' : 'hidden';
+  }
+}).observe($('entry'));
+function replay() {
+  if (!film) return;
+  film.seek(origin);
+  film.play();
+}
+function expand(on) {
+  stage.classList.toggle('open', on);
+  $('controls').hidden = !on;
+  $('entry').setAttribute('aria-expanded', String(on));
+  $('entry').setAttribute('aria-label', on ? 'Zur Vorschau zurück' : 'Beobachtungskarte öffnen');
+  if (on) {
+    replay();
+    stage.scrollIntoView({block:'nearest'});
+  } else {
+    film?.seek(origin+2400000);
+    $('entry').focus({preventScroll:true});
+  }
+}
+function select(option) {
+  if (opened()) expand(false);
+  for (const button of document.querySelectorAll('[data-slot]'))
+    button.setAttribute('aria-pressed', String(option === button));
+  $(option.dataset.slot).append(stage);
+  [$('heading').textContent, $('reason').textContent] = explanations[option.dataset.slot];
+  if (option.dataset.slot === 'nightSlot') stage.scrollIntoView({block:'center'});
+  else window.scrollTo(0,0);
+  replay();
+}
+for (const button of document.querySelectorAll('[data-slot]')) button.onclick = () => select(button);
+select(document.querySelector('[data-slot]'));
+$('entry').onclick = () => expand(!opened());
+$('back').onclick = () => expand(false);
+document.addEventListener('keydown', e => { if (opened() && e.key === 'Escape') expand(false); });
+$('play').onclick = () => {
+  if (!film) return;
+  if (film.playing) return film.pause();
+  if ($('scrub').value === '40') film.seek(origin);
+  film.play();
+};
+$('scrub').oninput = e => film?.seek(origin + Number(e.target.value) * 60000);
+$('scrub').onkeydown = e => {
+  if (!['ArrowRight','ArrowLeft'].includes(e.key)) return;
+  e.preventDefault();
+  film?.step(e.key === 'ArrowRight' ? 1 : -1);
+};
+Promise.all([0,10,20,30,40].map(async minute => {
+  const image = new Image();
+  image.src = 'kartenvorschau/21' + String(minute).padStart(2,'0') + 'Z.png';
+  await image.decode();
+  return {at:origin + minute * 60000, image};
+})).then(scans => {
+  film = CloudFilm.createPlayer($('cloud'), scans, {
+    viewport:stage, autoplay:true,
+    onFrame({at,index,playing,interpolated}) {
+      const t = NightTime.zonedClock(at,hamburg.timezone);
+      const type = interpolated ? 'Berechnetes Zwischenbild' : 'Satellitenaufnahme';
+      $('stamp').textContent = (interpolated ? '≈ ' : '') + t;
+      $('filmType').textContent = type;
+      $('scrub').setAttribute('aria-valuetext', t + ', ' + type);
+      $('scrub').value = (at - origin) / 60000;
+      $('play').textContent = playing ? 'Anhalten' : 'Abspielen';
+      if (playing && index === scans.length-1 && !opened()) film.pause();
+    }
+  });
+}).catch(() => { $('stamp').textContent = 'Bild fehlt'; });
+</script>
+</body>
+</html>

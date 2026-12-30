@@ -4262,17 +4262,21 @@ dialog td button {
 #obsCloudTicks {
   display: flex;
   justify-content: space-between;
+  white-space: pre-line;
+  text-align: center;
   font-size: 12px;
   color: var(--muted);
 }
 #obsCloudStamp {
   display: grid;
   justify-items: end;
+  min-width: 19em;
   font-size: 13px;
   color: var(--muted);
 }
 #obsCloudTime {
   color: var(--gold);
+  font-family: system-ui, sans-serif;
   font-size: 15px;
   font-weight: 680;
 }
@@ -4334,18 +4338,27 @@ dialog td button {
   margin: 8px auto;
   color: var(--gold);
 }
-@container (max-width: 560px) {
+@container (max-width: 610px) {
   #obsCloudPlayer {
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     column-gap: 9px;
   }
   #obsCloudStamp {
     grid-column: 1 / -1;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     column-gap: 12px;
     align-items: baseline;
+    text-align: center;
+  }
+  /* Both labels need a stable width while scan and intermediate times alternate. */
+  #obsCloudTime {
+    min-width: min(16.5em, 100%);
+  }
+  #obsCloudAge {
+    min-width: 13em;
   }
 }
 @container (max-width: 335px) {

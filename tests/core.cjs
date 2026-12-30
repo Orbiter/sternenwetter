@@ -114,6 +114,13 @@ test('UTC instants across both Berlin DST changes', () => {
     fall.filter((t) => T.clock(t, z) === '02:00').map((t) => T.label(t, z)),
     ['02:00 UTC+2', '02:00 UTC+1'],
   );
+  assert.deepEqual(
+    fall.filter((t) => T.clock(t, z) === '02:00').map((t) => T.zonedClock(t, z)),
+    ['02:00 MESZ', '02:00 MEZ'],
+  );
+  const scan = Date.parse('2026-07-04T22:40Z');
+  assert.match(T.zonedClock(scan, z, true), /05\.07\.2026.*00:40\sMESZ/);
+  assert.match(T.zonedClock(scan, 'UTC', true), /04\.07\.2026.*22:40\sUTC/);
 });
 test('sunrise, sunset and planets vs PyEphem', () => {
   const t = Date.parse('2026-12-26T00:00Z');

@@ -241,8 +241,7 @@ globalThis.ObservationMap = (() => {
       (p) => compare({ ...p, title: 'Punkt ' + num(p.lat, 3) + '° / ' + num(p.lon, 3) + '°' }, view.layers),
       choose,
     );
-    const clouds = previous ? previous.clouds : source.hasAttribute('data-clouds');
-    overlay = ObservationOverlay.create(model, geo, report, clouds ? 'clouds' : 'quality');
+    overlay = ObservationOverlay.create(model, geo, report, previous?.layer);
     set('obsPrefsStatus', 'Änderungen gelten sofort für diesen Tab.');
     $('obsTarget').hidden = !!r;
     $('obsTarget').value = e.target;
@@ -849,7 +848,7 @@ globalThis.ObservationMap = (() => {
       const p = entries[selected].c.place;
       const at = view.times[index];
       const before = view;
-      before.clouds = overlay.showingClouds();
+      before.layer = overlay.mode;
       grid = entries[selected].tiles;
       loadedKey = P.key(p);
       adoptPlace(p, at);

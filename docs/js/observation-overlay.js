@@ -3,7 +3,7 @@
 globalThis.ObservationOverlay = (() => {
   const H = NightTime.H,
     $ = (id) => document.getElementById(id);
-  function create(model, map, report, initialMode) {
+  function create(model, map, report, initialMode = 'clouds') {
     let area, task, last, key, result, mode;
     const layers = [...document.querySelectorAll('#obsMapBox [data-layer]')];
     function status(text) {
@@ -196,7 +196,9 @@ globalThis.ObservationOverlay = (() => {
     }
     return {
       update,
-      showingClouds: () => mode === 'clouds',
+      get mode() {
+        return mode;
+      },
       refreshClouds() {
         if (mode === 'clouds') select(mode);
       },

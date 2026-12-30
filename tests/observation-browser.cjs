@@ -22,7 +22,9 @@ const berlin = Catalog.find((p) => p.title === 'Berlin');
 const points = [], ranges = new Map();
 let offset = 0;
 for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
-  const { lat, timezone, elevation } = berlin;
+  const { lat, elevation } = berlin;
+  // Simulate a zone boundary within one tile, east of the named city.
+  const timezone = delta > 0 ? 'Europe/Helsinki' : berlin.timezone;
   const lon = berlin.lon + delta;
   const data = Buffer.from(JSON.stringify({
     stationId: id, name: 'Prüfpunkt ' + id, lat, lon, timezone, elevation, issueTime, timeseries,
@@ -69,6 +71,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     const earlier = await tile(512, 'transparent');
     const cloudRequests = [];
     let cloudGate,
+      holdHistoryOnly = false,
       releaseCloud,
       cloudIndex = clouds,
       offline = false,
@@ -124,7 +127,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
         if (offline) return r.abort();
         if (url.endsWith('latest.json')) return r.fulfill({ headers, json: cloudIndex });
         if (url.includes('/1740Z/')) return r.fulfill({ headers, status: 404 });
-        if (cloudGate) await cloudGate;
+        if (cloudGate && !(holdHistoryOnly && url.includes('/1750Z/'))) await cloudGate;
         const image = url.includes('/1750Z/') ? cloudPng : earlier;
         return r.fulfill({ headers, contentType: 'image/png', body: invalidCloud ? png : image });
       }
@@ -148,9 +151,38 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     assert.equal(tiles.length, 0);
     assert.equal(pointRequests.length, 0);
     assert.equal(await p.locator('script[src*="maplibre"]').count(), 0);
+    assert.deepEqual(cloudRequests, []);
+    assert.equal(await p.locator('script[src$="/cloud-film.js"]').count(), 0);
+    const wolken = '[data-layer=clouds]';
+    const frame = (hhmm) => p.waitForSelector('#obsCloudTime[datetime*="T' + hhmm + ':00"]');
+    const filmRequests = [
+      'https://laufwetter.de/clouds/latest.json',
+      ...['1750', '1700', '1710', '1720', '1740'].map(
+        (scan) => 'https://laufwetter.de/clouds/2026-12-27/' + scan + 'Z/3/2.png',
+      ),
+    ];
+    const playing = () => p.waitForSelector('#obsCloudPlay[aria-label="Wolkenfilm anhalten"]:enabled');
+    const pauseOnLatest = async () => {
+      await playing();
+      await tap('#obsCloudLatest');
+      await frame('17:50');
+      await p.waitForSelector('#obsCloudPlay[aria-label="Wolkenfilm abspielen"]:enabled');
+    };
+    await p.emulateMedia({ reducedMotion: 'reduce' });
     await tap('#obsShortcut');
     await p.waitForSelector('#obsShortcut[aria-current="location"]');
     await p.waitForSelector('#obsMap .obsPin');
+    assert.deepEqual(await p.locator('.obsLayer button').allTextContents(), ['Wolken', 'Sicht', 'Licht', 'Karte']);
+    assert.deepEqual(await p.locator('.obsLayer [aria-pressed=true]').allTextContents(), ['Wolken']);
+    // The map starts itself even when the library's default would be a still.
+    await playing();
+    await p.waitForSelector('#obsCloudTime[data-interpolated]');
+    assert.deepEqual(cloudRequests.slice(0, 2), filmRequests.slice(0, 2));
+    assert.deepEqual(cloudRequests.slice().sort(), filmRequests.slice().sort());
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.ok(await p.isHidden('#obsLegend'));
+    await tap('[data-layer=quality]');
+    await p.waitForSelector('#obsLegend[data-mode=quality]:visible');
     await p.waitForSelector('#obsSearch:enabled');
     assert.ok(tiles.length >= 2);
     assert.equal(await p.inputValue('#obsTarget'), 'Jupiter');
@@ -176,20 +208,24 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await tap('[data-layer=light]');
     await p.waitForSelector('#obsLegend[data-mode=light]:visible');
     assert.equal(await text('#obsGood'), 'Dunkel');
-    assert.deepEqual(cloudRequests, []);
-    const wolken = '[data-layer=clouds]';
+    assert.equal(cloudRequests.length, filmRequests.length);
     const planned = await text('#obsTime');
     const stamp = () => p.getAttribute('#obsCloudTime', 'datetime');
-    const frame = (hhmm) => p.waitForSelector('#obsCloudTime[datetime*="T' + hhmm + ':00"]');
     const slider = '#obsCloudSlider',
       play = '#obsCloudPlay';
     await tap(wolken);
-    await frame('17:50');
+    await pauseOnLatest();
+    assert.equal(await p.locator('script[src$="/vendor/cloud-film.js"]').count(), 1);
+    assert.equal(await p.getAttribute(slider, 'max'), '50');
+    assert.equal(await p.getAttribute(slider, 'step'), '1');
     assert.equal(await pressed(wolken), 'true');
     assert.ok(await p.isVisible('#obsCloudCredits'));
     assert.ok(await p.isHidden('#obsLegend'));
     assert.match(await text('#obsHeatStatus'), /unvollständig.*übersprungen/);
-    assert.match(await text('#obsCloudTime'), /18:50/);
+    const ticks = () => p.locator('#obsCloudTicks span').allTextContents();
+    assert.deepEqual(await ticks(), ['18:00', '18:50']);
+    assert.match(await text('#obsCloudTime'), /Ortszeit.*27\.12\.2026.*18:50\sMEZ/);
+    assert.match(await p.getAttribute(slider, 'aria-valuetext'), /18:50\sMEZ.*Aufnahme/);
     assert.match(await text('#obsCloudAge'), /25\sMin/);
     assert.ok(await p.isVisible('#obsCloudCompare'));
     const ringSize = () =>
@@ -198,15 +234,12 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
         .evaluate((el) => parseFloat(el.style.getPropertyValue('--cloud-radius')));
     const radius = await ringSize();
     assert.ok(radius > 40);
-    assert.match(await text('#obsCloudPlace'), /Berlin.*18:50/);
+    assert.match(await text('#obsCloudPlace'), /Berlin.*Aufnahme 18:50\sMEZ/);
     assert.equal(await text('#obsCloudForecast'), '≈ 20 % · Leicht bewölkt');
     assert.equal(await text('#obsCloudObserved'), 'Viele Wolken');
     assert.equal(await text('#obsCloudVerdict'), 'Mehr Wolken als erwartet');
-    assert.equal(await p.locator('#obsCloudGaps span').count(), 1);
-    assert.deepEqual(cloudRequests, [
-      'https://laufwetter.de/clouds/latest.json',
-      'https://laufwetter.de/clouds/2026-12-27/1750Z/3/2.png',
-    ]);
+    assert.equal(await p.locator('#obsCloudGaps span').count(), 2);
+    assert.deepEqual(cloudRequests.slice(filmRequests.length).sort(), filmRequests.slice().sort());
     // Check the rendered WebGL pixels, including removal of the white fixture.
     const cloudVisible = (expected) =>
       p.waitForFunction((white) => {
@@ -220,12 +253,33 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     assert.notEqual(await text('#obsTime'), planned);
     assert.match(await text('#obsCloudTime'), /18:50/);
     assert.equal(await text('#obsCloudForecast'), '≈ 20 % · Leicht bewölkt');
-    assert.equal(cloudRequests.length, 2);
+    assert.equal(cloudRequests.length, 2 * filmRequests.length);
     await tap('#obsPrev');
+    // Each computed minute is visible only briefly. Record transitions in the page
+    // so the test cannot miss them between Playwright's selector polls.
+    await p.evaluate(() => {
+      const time = document.getElementById('obsCloudTime');
+      const slider = document.getElementById('obsCloudSlider');
+      window.filmLog = [];
+      window.filmObserver = new MutationObserver(() => {
+        filmLog.push({
+          minute: new Date(time.dateTime).getUTCMinutes(),
+          value: Number(slider.value),
+          interpolated: time.hasAttribute('data-interpolated'),
+          label: slider.getAttribute('aria-valuetext'),
+          age: document.getElementById('obsCloudAge').textContent,
+          comparison: document.getElementById('obsCloudPlace').textContent,
+          height: document.getElementById('obsCloudPlayer').offsetHeight,
+        });
+      });
+      filmObserver.observe(time, { attributes: true, attributeFilter: ['datetime'] });
+    });
     await tap(play);
-    await frame('17:10');
+    await p.waitForFunction(() => filmLog.some((f) => f.minute === 10));
     await tap(play);
     const pausedAt = await stamp();
+    assert.match(pausedAt, /T17:[012]0:00/);
+    assert.equal(await p.getAttribute('#obsCloudTime', 'data-interpolated'), null);
     await p.waitForTimeout(700);
     assert.equal(await stamp(), pausedAt);
     assert.equal(await text('#obsTime'), planned);
@@ -251,9 +305,27 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await p.press(slider, 'End');
     await frame('17:50');
     const warmed = cloudRequests.length;
+    await p.evaluate(() => { filmLog.length = 0; });
     await tap(play);
-    await frame('17:00');
-    await frame('17:50');
+    await p.waitForFunction(() => filmLog.some((f) => f.minute === 50));
+    const log = await p.evaluate(() => {
+      filmObserver.disconnect();
+      return filmLog;
+    });
+    assert.ok(log.some((f) => f.interpolated && f.minute < 10));
+    assert.ok(log.some((f) => f.interpolated && f.minute > 10));
+    assert.equal(new Set(log.map((f) => f.height)).size, 1, 'Keep the timeline stable during playback');
+    for (const f of log) {
+      assert.equal(f.value, f.minute);
+      assert.ok(f.label.includes('18:' + String(f.minute).padStart(2, '0')));
+      assert.equal(f.interpolated, f.minute % 10 !== 0);
+      assert.ok(f.minute <= 20 || f.minute === 50, 'No interpolation across missing scans');
+      if (f.interpolated) {
+        assert.match(f.age, /Berechnetes Zwischenbild/);
+        assert.match(f.label, /berechnetes Zwischenbild/);
+        assert.match(f.comparison, f.minute < 10 ? /18:00/ : /18:10/);
+      }
+    }
     await tap(play);
     assert.equal(cloudRequests.length, warmed);
     assert.ok(!cloudRequests.some((url) => /1730Z|1800Z/.test(url)));
@@ -263,16 +335,26 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await tap('#obsMinus');
     await adjacent;
     await frame('17:00');
+    assert.equal(await p.getAttribute(play, 'aria-label'), 'Wolkenfilm abspielen');
     assert.ok((await ringSize()) < radius);
     assert.equal(await text('#obsCloudObserved'), 'Weitgehend frei');
     await cloudVisible(false);
     await tap('#obsCenter');
     await frame('17:00');
+    const original = await stamp();
+    const loaded = cloudRequests.length;
     await tap('#obsMap .obsPin[aria-pressed=false]');
-    assert.match(await text('#obsCloudPlace'), /^Punkt/);
+    assert.match(await text('#obsCloudPlace'), /^Punkt.*Aufnahme 19:00/);
+    assert.deepEqual(await ticks(), ['19:00', '19:50']);
+    assert.match(await text('#obsCloudTime'), /Ortszeit.*19:00/);
+    assert.match(await p.getAttribute(slider, 'aria-valuetext'), /19:00/);
+    assert.equal(await stamp(), original);
     await tap('#obsCenter');
     await frame('17:00');
-    assert.match(await text('#obsCloudPlace'), /^Berlin/);
+    assert.match(await text('#obsCloudPlace'), /^Berlin.*Aufnahme 18:00/);
+    assert.deepEqual(await ticks(), ['18:00', '18:50']);
+    assert.equal(await stamp(), original);
+    assert.equal(cloudRequests.length, loaded);
     invalidCloud = true;
     await tap(wolken);
     await p.waitForSelector('#obsHeatStatus:has-text("kein vollständiges")');
@@ -288,6 +370,22 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     assert.ok(await p.isDisabled(slider));
     assert.match(await text('#obsHeatStatus'), /Nur ein Bild/);
     cloudIndex = clouds;
+    // The newest scan appears immediately. A manual selection made during
+    // the remaining downloads takes priority over automatic playback.
+    holdHistoryOnly = true;
+    cloudGate = new Promise((resolve) => (releaseCloud = resolve));
+    const loadingHistory = p.waitForRequest('**/1700Z/3/2.png');
+    await tap(wolken);
+    await loadingHistory;
+    await frame('17:50');
+    assert.ok(await p.isDisabled(play));
+    await p.press(slider, 'Home');
+    releaseCloud();
+    cloudGate = null;
+    holdHistoryOnly = false;
+    await frame('17:00');
+    await p.waitForSelector('#obsCloudPlay[aria-label="Wolkenfilm abspielen"]:enabled');
+    assert.equal(await p.inputValue(slider), '0');
     cloudGate = new Promise((resolve) => (releaseCloud = resolve));
     const requested = p.waitForRequest('**/1750Z/3/2.png');
     await tap(wolken);
@@ -343,6 +441,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await p.waitForSelector('#obsLoad:disabled', { state: 'attached' });
     await tap('#obsBack');
     await tap('#openObservation');
+    assert.equal(await pressed(wolken), 'true');
     delay = false;
     release();
     await p.waitForFunction(() => document.querySelector('#obsLoad').disabled === false);
@@ -408,7 +507,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await p.emulateMedia({ media: 'screen' });
     await tap('#obsBack');
     await tap('#nights #openClouds');
-    await frame('17:50');
+    await playing();
     assert.equal(await pressed(wolken), 'true');
     assert.equal(await text('#obsSite'), 'Berlin');
     assert.equal(await p.inputValue('#obsTarget'), 'Jupiter');
@@ -421,15 +520,17 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await p.waitForSelector('#obsPanel', { state: 'hidden' });
     assert.equal(await p.locator('#eventRows [data-clouds]').count(), 0);
     await tap('#eventRows .futurePlan [data-observe]');
-    assert.equal(await pressed('[data-layer=quality]'), 'true');
+    assert.equal(await pressed(wolken), 'true');
     await p.waitForSelector('#obsPanel');
+    await playing();
     const time = await text('#obsTime');
     assert.match(time, /2029/);
     assert.equal(await text('#obsWeather'), 'Offen');
+    await tap('[data-layer=quality]');
     await p.waitForSelector('#obsLegend[data-mode=plan]:visible');
     assert.match(await text('#obsHeatStatus'), /Außerhalb der Vorhersage/);
     await tap(wolken);
-    await frame('17:50');
+    await pauseOnLatest();
     assert.match(await text('#obsCloudTime'), /2026/);
     assert.equal(await text('#obsCloudForecast'), '≈ 20 % · Leicht bewölkt');
     assert.match(await text('#obsCloudPlace'), /18:50/);
@@ -451,7 +552,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await cloudVisible(false);
     offline = false;
     await resume(15);
-    await frame('17:50');
+    await playing();
     await p.press(slider, 'Home');
     await frame('17:00');
     const nextScan = {
@@ -476,6 +577,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await tap('#obsCoords button');
     assert.match(await text('#obsPosition'), /210 m Platzhöhe/);
     await tap('#obsAdopt');
+    assert.equal(await pressed('[data-layer=quality]'), 'true');
     assert.equal(await text('#obsTime'), time);
     assert.match(await text('#obsSite'), /Punkt/);
     assert.match(await text('#forecastTitle'), /Punkt/);

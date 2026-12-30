@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-12-30T11:53:25.590Z",
-  "lastPublishedAt": "2026-12-30T11:53:48.399Z",
+  "checkedAt": "2026-12-30T14:01:21.653Z",
+  "lastPublishedAt": "2026-12-30T14:01:54.543Z",
   "missedChangeAt": null,
   "nextChangeAt": "2027-01-03T16:23:51.987Z",
   "overdueReviews": [],
@@ -559,7 +559,7 @@
     "ereignisse/2028/12/mondfinsternis.html": "sw-0018",
     "ereignisse/2030/06/sonnenfinsternis.html": "sw-0019"
   },
-  "digest": "5c23d44f868cde6b2d776f5dfdf7793aa8caf0b8036b3d390588c0b16c9dc292",
+  "digest": "a1e919ffed02a577a65858be8de29b3945d1f6b0692d9592bb94114276fbff3a",
   "expectedFiles": {
     "ereignisse/2027/01/index.html": "a30f736cb544c9f48ce7ce76cd6da8d83feac12c670e2b9a04d92c6f9bc173ba",
     "ereignisse/2027/01/quadrantiden-2027-01-04-70bace1d.jpg": "88a20a9e7e74b5b7ce1b7833730f1c1c73ca3060f25becbb270be243b5381fd8",
@@ -669,6 +669,6 @@
     "wissen/sonnenfinsternis.html": "aaa90347ba6b131aae8333f80a66b24e370ffb698978ff166b8e8edaa2ce6d55",
     "wissen/sternenparks.html": "e4ab4335d885991ce67a0698d985c8bce28262769bf6a80fe8d36ad3642ed83c"
   },
-  "revision": "4ad1c972ef820ab493cb324ae7cf514b5859cfa7",
-  "publishedRevision": "4ad1c972ef820ab493cb324ae7cf514b5859cfa7"
+  "revision": "91378a7aa6a51890de4aa1abb6eab9bbd177f9b3",
+  "publishedRevision": "91378a7aa6a51890de4aa1abb6eab9bbd177f9b3"
 }

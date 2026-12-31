@@ -21,7 +21,7 @@ globalThis.ObservationPath = (() => {
     const zone = same ? m.zone : far ? 'UTC' : station.timezone;
     // A named report may be used provisionally. A weighted one is specific
     // to the exact observing position, even for sites near the same town.
-    const common = same || (station.url === m.station.url && !m.forecast?.sources);
+    const common = same || (station.stationId === m.station.stationId && !m.forecast?.sources);
     const forecast = common ? m.forecast : far ? null : Laufwetter.cached(station);
     return {
       place,

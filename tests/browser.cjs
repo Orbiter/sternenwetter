@@ -13,7 +13,9 @@ const timeseries = Array.from({ length: 240 }, (_, i) => ({
   TTT: 277,
   FF: 2,
 }));
-const index = Catalog.map(({ title, lat, lon, url }) => ({ title, lat, lon, url }));
+const archiveFor = require('./point-fixture.cjs');
+const fresh = archiveFor(Catalog, new Date(first).toISOString(), timeseries);
+const stale = archiveFor(Catalog, new Date(first - 14 * H).toISOString(), timeseries);
 const fileBase = pathToFileURL(path.resolve('docs') + path.sep).href;
 const berlin = 'orte/berlin.html';
 
@@ -138,20 +140,17 @@ async function openSharedEvent(browser, site, url) {
     await page.route('https://www.datastro.eu/**', (route) => route.abort());
     await require('./place-fixture.cjs')(page);
     await page.route('https://laufwetter.de/api/**', async (route) => {
-      const file = decodeURIComponent(route.request().url().split('/').pop());
-      const place = Catalog.find((c) => c.url === file);
       if (mode === 'offline') return route.abort();
       if (mode === 'corrupt') return route.fulfill({ body: '{', contentType: 'application/json' });
-      if (file === 'Berlin.json') await new Promise((r) => setTimeout(r, 450));
-      const issueTime = new Date(mode === 'stale' ? first - 14 * H : first).toISOString();
-      await route.fulfill({
-        json: place ? { ...place, issueTime, timeseries } : index,
-        headers: { 'Access-Control-Allow-Origin': '*' },
+      return (mode === 'stale' ? stale : fresh).serve(route, async (title) => {
+        if (title === 'Berlin') await new Promise((r) => setTimeout(r, 450));
       });
     });
-    const click = (s) => page.locator(s).first().click({ timeout: 4000 });
-    const read = (s) => page.locator(s).first().innerText({ timeout: 4000 });
-    const wait = async (s) => page.locator(s).first().waitFor({ timeout: 4000 });
+    // Let the app finish its 12-second weather request and render the result.
+    const uiTimeout = { timeout: 15000 };
+    const click = (s) => page.locator(s).first().click(uiTimeout);
+    const read = (s) => page.locator(s).first().innerText(uiTimeout);
+    const wait = async (s) => page.locator(s).first().waitFor(uiTimeout);
     const calendarReady = () =>
       page.waitForSelector('#eventRows[aria-busy="false"]', { state: 'attached', timeout: 12000 });
     const choose = async (title) => {
@@ -265,7 +264,7 @@ async function openSharedEvent(browser, site, url) {
     await click('#eventRows [data-share-event=place]');
     const stationUrl = new URL(await page.inputValue('#url'));
     assert.deepEqual([...stationUrl.searchParams.keys()], ['ort']);
-    assert.ok(Catalog.some((p) => p.url.slice(0, -5).toLowerCase() === stationUrl.searchParams.get('ort')));
+    assert.ok(Catalog.some((p) => p.slug.toLowerCase() === stationUrl.searchParams.get('ort')));
     assert.doesNotMatch(stationUrl.href, /10\.1234|12\.4321/);
     await click('#close');
     // A stored city and the device's timezone must not override Berlin.
@@ -345,7 +344,7 @@ async function openSharedEvent(browser, site, url) {
     assert.ok(
       requests
         .filter((url) => url.startsWith('https://laufwetter.de/'))
-        .every((url) => /^https:\/\/laufwetter\.de\/(?:api\/(?:[\w(),.-]+\.json|points\/(?:index\.json|points\.bin))|js\/autocomplete\/[a-z]{3}\.json)$/.test(url)),
+        .every((url) => /^https:\/\/laufwetter\.de\/(?:api\/points\/(?:index\.json|points\.bin)|js\/autocomplete\/[a-z]{3}\.json)$/.test(url)),
     );
     await page.unroute('**/weather/*.js*');
     await page.context().setOffline(true);
@@ -457,7 +456,7 @@ async function openSharedEvent(browser, site, url) {
         (url) =>
           url.startsWith(base) ||
           url.startsWith('file:') ||
-          url.startsWith('https://laufwetter.de/api/') ||
+          url.startsWith('https://laufwetter.de/api/points/') ||
           url.startsWith('https://laufwetter.de/js/autocomplete/') ||
           url.startsWith('https://www.datastro.eu/api/explore/v2.1/catalog/datasets/') ||
           url.startsWith('blob:'),
@@ -473,11 +472,7 @@ async function openSharedEvent(browser, site, url) {
     assert.ok((await page.locator('.cell .weatherIcon:not(.unknown)').count()) > 0);
     // A replacement in the same minute must refresh the grid and the event filter.
     const input = async (data) =>
-      page.setInputFiles('#weatherFile', {
-        name: 'Hamburg.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      });
+      page.setInputFiles('#weatherFile', archiveFor([data], data.issueTime, data.timeseries).files());
     const clearSky = {
       ...meta,
       issueTime: new Date(retrieved).toISOString(),
@@ -485,7 +480,7 @@ async function openSharedEvent(browser, site, url) {
     };
     await click('#weatherImport summary');
     await input({ ...clearSky, stationId: 'different' });
-    await wait('#importError:has-text("aktuelle Laufwetter")');
+    await wait('#importError:has-text("index.json")');
     await input(clearSky);
     await wait('#status:has-text("Importierte Prognose")');
     await wait('#strip .bestRun');

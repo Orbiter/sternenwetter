@@ -432,14 +432,13 @@ globalThis.German = (() => {
     $('later').disabled = m.nights.length <= 7 || m.page === 1;
   }
   function forecastSources(f) {
-    const label = f.source === 'regional' ? 'Regionale Ersatzprognose'
-      : f.sources.length > 1 ? 'Gewichtete Vorhersage' : 'Vorhersagepunkt';
+    const label = f.sources.length > 1 ? 'Gewichtete Vorhersage' : 'Vorhersagepunkt';
     return label + ' · ' + f.sources.map((s) =>
       `${s.name} (${s.id}, ${num(s.distance, ' km', 1)}, ${num(s.weight * 100, ' %', 1)})`).join(' · ');
   }
   function source(m) {
     const { forecast: f, station: p, zone: z } = m;
-    const link = 'https://laufwetter.de/ort/' + encodeURIComponent(p.url.slice(0, -5)) + '/';
+    const link = 'https://laufwetter.de/ort/' + encodeURIComponent(p.slug) + '/';
     const station = f?.sources
       ? `${esc(forecastSources(f))} · ${esc(z)}`
       : `<a href="${link}">${esc(f?.name || p.name || p.title)}</a> · ${num(m.distance, ' km', 1)} · ${esc(z)}`;
@@ -454,11 +453,10 @@ globalThis.German = (() => {
           }[m.weatherSource]
         : reasons[m.status];
     const retry = m.load !== 'loading' && (m.load !== 'loaded' || m.status === 'stale' ||
-      m.status === 'far' || f?.source === 'regional');
+      m.status === 'far');
     $('weatherImport').hidden = !retry;
     const expires =
       m.status === 'fresh' ? ' · Wetterwertung bis ' + stamp(Laufwetter.expires(f), z) + ' Uhr' : '';
-    $('forecastLink').href = Laufwetter.resolve(p.url);
     const issueStatus = m.load === 'offline' && f && m.weatherSource !== 'import' ? ' · Live-Abruf fehlgeschlagen' : '';
     $('status').innerHTML =
       `${state}${issue ? ' · ' + issue : ''}${expires} · ${station}${issueStatus} ${retry ? '<button class="link" id="retry">Erneut laden</button>' : ''}`;
@@ -1043,7 +1041,7 @@ globalThis.German = (() => {
     addPlaceSearch,
     importError: () => {
       $('importError').textContent =
-        'Bitte wähle eine aktuelle Laufwetter-Datei für diese Station mit Ausgabezeit oder index.json und points.bin aus demselben aktuellen Vorhersagelauf.';
+        'Bitte wähle index.json und points.bin aus demselben aktuellen Vorhersagelauf.';
     },
     manual: 'Eigener Standort',
     event: (m) =>

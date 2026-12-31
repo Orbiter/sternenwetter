@@ -6,7 +6,6 @@ for (const name of ['catalog', 'time', 'places', 'laufwetter']) require('../docs
 const dir = path.resolve(__dirname, '../docs/weather');
 const fields = ['N', 'Neff', 'RR1c', 'TTT', 'FF'];
 async function update(names) {
-  const index = await Laufwetter.index(AbortSignal.timeout(20000));
   const places = names.includes('--catalog')
     ? Catalog
     : names.map((id) => {
@@ -18,9 +17,8 @@ async function update(names) {
   let count = 0;
   for (const p of places) {
     try {
-      const entry = index.find((e) => e.url === p.url);
-      if (!entry || !p.stationId.match(/^[a-zA-Z0-9]+$/)) throw Error('Station outside reviewed index');
-      const f = await Laufwetter.station(entry, AbortSignal.timeout(15000), false);
+      if (!p.stationId.match(/^[a-zA-Z0-9]+$/)) throw Error('Invalid station ID');
+      const f = await Laufwetter.forecastFor(p, AbortSignal.timeout(15000), null, false);
       if (
         !Laufwetter.fresh(f, Date.now()) ||
         f.end <= Date.now() ||
@@ -57,7 +55,7 @@ async function update(names) {
       if (count % 20 === 0 || count === 1) console.log(p.title, meta.issueTime, values.length);
     } catch (err) {
       process.exitCode = 1;
-      console.warn(p.url, err.message);
+      console.warn(p.stationId, err.message);
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }

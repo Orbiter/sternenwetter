@@ -29,13 +29,8 @@ const timeseries = Array.from({ length: 240 }, (_, i) => ({
     p.setDefaultTimeout(12000);
     await p.clock.setFixedTime(new Date(start + 900000));
     await p.route('https://www.datastro.eu/**', (r) => r.abort());
-    await p.route('https://laufwetter.de/**', (r) => {
-      const place = Catalog.find((c) => r.request().url().endsWith(c.url));
-      return r.fulfill({
-        json: place ? { ...place, issueTime: new Date(start).toISOString(), timeseries } : Catalog,
-        headers: { 'Access-Control-Allow-Origin': '*' },
-      });
-    });
+    const weather = require('./point-fixture.cjs')(Catalog, new Date(start).toISOString(), timeseries);
+    await p.route('https://laufwetter.de/**', (route) => weather.serve(route));
     const ready = () => p.waitForSelector('#eventRows[aria-busy=false]', { state: 'attached' });
     const tap = async (selector) => {
       await p.locator(selector).first().tap();

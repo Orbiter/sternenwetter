@@ -6,8 +6,8 @@ const { H } = NightTime;
 const t = Math.floor(Date.now() / H) * H;
 const stamp = (time) => new Date(time).toISOString();
 const place = { lat: 0, lon: 0 };
-const regional = { ...place, lon: 0.1, url: 'Town.json', title: 'Town' };
-const load = () => Laufwetter.forecastFor(place, regional, [regional], AbortSignal.timeout(2000));
+const town = { ...place, lon: 0.1, stationId: 'other', title: 'Town' };
+const load = () => Laufwetter.forecastFor(place, AbortSignal.timeout(2000));
 
 // Multibyte names make character offsets differ from byte offsets.
 function fixture(issue = t, prefix = '') {
@@ -59,7 +59,7 @@ test('distinct neighbours, exact coordinates, byte ranges, weights and MOSMIX ho
     return range(data, options.headers.Range, true);
   });
   const W = Laufwetter;
-  const exact = await W.forecastFor({ ...place, lon: 0.1 }, regional, [regional]);
+  const exact = await W.forecastFor({ ...place, lon: 0.1 });
   assert.equal(exact.sources[0].id, '01025');
   assert.equal(exact.sources[0].weight, 1);
   assert.equal(requests.length, 1);
@@ -113,20 +113,16 @@ test('a changed run reloads the index and repeats the whole selection', async (c
   assert.ok(f.sources.every((s) => s.name.startsWith('neu ')));
 });
 
-test('a full archive response is cancelled before reading and falls back to local stations', async (ctx) => {
+test('a full archive response is cancelled without reading or requesting station files', async (ctx) => {
   const data = fixture();
   let cancelled = 0, reads = 0;
   client(ctx, (path) => {
     if (path.endsWith('index.json')) return Response.json(data.index);
-    if (path === '/api/Town.json') {
-      const report = JSON.parse(data.bytes.subarray(0, data.index[0].length));
-      return Response.json({ ...regional, ...report });
-    }
+    assert.equal(path, '/api/points/points.bin');
     reads++;
     return new Response(new ReadableStream({ cancel() { cancelled++; } }), { status: 200 });
   });
-  const f = await load();
-  assert.equal(f.source, 'regional');
+  assert.equal(await load(), undefined);
   assert.equal(reads, 1);
   assert.equal(cancelled, 1);
 });
@@ -146,22 +142,39 @@ test('a mismatched archive size cannot pass as a valid range even if the selecte
   assert.equal(ranges, 2);
 });
 
-test('cities use a direct report, then the matching point if the direct report is stale', async (ctx) => {
+test('cities use the catalogued ID at duplicate coordinates and cache only that station', async (ctx) => {
   const data = fixture();
-  let requests = 0;
+  const saved = new Map(), requests = [];
   client(ctx, (path, options) => {
-    requests++;
-    if (path.endsWith('index.json')) return Response.json(data.index);
+    requests.push(path);
+    if (path === '/api/points/index.json') return Response.json(data.index);
+    assert.equal(path, '/api/points/points.bin');
     return range(data, options.headers.Range);
   });
-  const current = Laufwetter.parse({ ...regional, ...JSON.parse(data.bytes.subarray(0, data.index[0].length)) });
-  const select = (report) => Laufwetter.forecastFor(regional, regional, [regional], null, null, () => report);
-  assert.equal(await select(current), current);
-  assert.equal(requests, 0);
-  const result = await select({ ...current, issue: t - 13 * H });
-  assert.equal(result.source, 'points');
-  assert.equal(result.sources.length, 1);
-  assert.equal(requests, 2);
+  ctx.mock.method(Places, 'save', (k, v) => saved.set(k, v));
+  ctx.mock.method(Places, 'read', (k, fallback) => saved.get(k) || fallback);
+  const city = await Laufwetter.forecastFor(town);
+  assert.equal(city.stationId, 'other');
+  assert.equal(city.title, town.title);
+  assert.equal(city.rows.get(t).N, 99);
+  assert.equal(city.sources, undefined);
+  assert.equal(city.source, 'points');
+  assert.equal((await Laufwetter.forecastFor(town)).stationId, 'other');
+  assert.equal(await Laufwetter.forecastFor({ ...town, stationId: 'missing' }), undefined);
+  assert.deepEqual(requests, ['/api/points/index.json', '/api/points/points.bin']);
+  await load();
+  assert.equal(saved.size, 1);
+  assert.deepEqual(Laufwetter.cached(town).rows, city.rows);
+});
+
+test('missing or stale point data cannot trigger a named station request', async (ctx) => {
+  const paths = [];
+  client(ctx, (path) => {
+    paths.push(path);
+    return Response.json(fixture(t - 13 * H).index);
+  });
+  assert.equal(await Laufwetter.forecastFor(town), undefined);
+  assert.deepEqual(paths, ['/api/points/index.json']);
 });
 
 test('local archives use slices only, reject wrong IDs, incomplete or expired runs and never fetch', async (ctx) => {
@@ -173,6 +186,10 @@ test('local archives use slices only, reject wrong IDs, incomplete or expired ru
   };
   const { forecast } = await Laufwetter.importPoints(place, files(fixture()));
   assert.equal(forecast.sources.length, 3);
+  const city = await Laufwetter.importPoints(town, files(fixture()));
+  assert.equal(city.forecast.stationId, 'other');
+  assert.equal(city.forecast.title, town.title);
+  await assert.rejects(Laufwetter.importPoints({ ...town, stationId: 'missing' }, files(fixture())));
   for (const change of [
     (d) => d.index[0].id = 'wrong',
     (d) => d.index[0].offset = -1,

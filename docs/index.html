@@ -133,8 +133,7 @@
 
 <div class="source"><span>Wetterdaten bereitgestellt von <a href="https://laufwetter.de/">laufwetter.de</a> · Grundlage DWD MOSMIX</span><div id="status" data-nosnippet></div>
 <details id="weatherImport" hidden><summary>Wetterdaten selbst aktualisieren</summary>
-<p>Öffne <a id="forecastLink" target="_blank" rel="noreferrer">die Stationsdatei auf laufwetter.de</a>, speichere sie als JSON und wähle sie hier aus. Die Datei bleibt im Browser.</p>
-<p>Für eine Prognose am eigenen Standort kannst du auch die beiden lokalen Dateien <code>index.json</code> und <code>points.bin</code> aus dem Laufwetter-Ordner <code>api/points/</code> gemeinsam auswählen. Der Browser liest nur die benötigten Ausschnitte.</p>
+<p>Für eine lokale Vorhersage kannst du die beiden Dateien <code>index.json</code> und <code>points.bin</code> aus dem Laufwetter-Ordner <code>api/points/</code> gemeinsam auswählen. Der Browser liest nur die benötigten Ausschnitte.</p>
 <input id="weatherFile" type="file" multiple accept=".json,.bin,application/json" aria-label="Laufwetter-Dateien auswählen"><p><span id="importError" role="status" data-nosnippet></span></p></details></div>
 </section>
 </div>
@@ -197,7 +196,7 @@
 <p>Unter „Sicht“ schätzt die Karte die Eignung im gewählten Umkreis. Sie berücksichtigt Ziel, Uhrzeit, Sonnenstand, Geländesicht und Wetter. Für die Übersicht nutzen wir bis zu zwölf Vorhersagepunkte. Wenn du einen Platz antippst, bestimmen wir die nächsten Punkte für diesen Platz neu. Für lichtschwache Ziele zählt auch die Himmelshelligkeit. Unter „Licht“ siehst du allein das künstliche Licht am Nachthimmel.</p>
 <p>Blaue und violette Flächen in der Sichtprognose sind Planungswerte ohne Wetter. Wo Daten fehlen, kann die Fläche ganz frei bleiben. Die Stationsprognose gilt für eine Umgebung. Kleinräumige Wolkenlücken sind daraus nicht ablesbar.</p>
 <p>Das Raster gibt eine erste Orientierung. Am gewählten Punkt prüfen wir genauer, einschließlich deiner Angaben zu Hindernissen. Geländedaten reichen von 250 m bis 40 km. Prüfe Wege, Zutritt, Bäume und Gebäude selbst.</p>
-<p>Beim Öffnen laden wir regionale Kartenausschnitte und das aktuelle Wolkenbild. Die Anbieter sehen die Region. Laufwetter erhält die Nummern der benötigten Bildkacheln sowie Anfragen für die ausgewählten Vorhersagepunkte oder Stationsnamen. Deine genauen Koordinaten bleiben im Browser.</p>
+<p>Beim Öffnen laden wir regionale Kartenausschnitte und das aktuelle Wolkenbild. Die Anbieter sehen die Region. Laufwetter erhält die Nummern der benötigten Bildkacheln sowie Anfragen für die ausgewählten Vorhersagepunkte. Deine genauen Koordinaten bleiben im Browser.</p>
 <p>Karte mit <a href="https://maplibre.org/" rel="noreferrer" target="_blank">MapLibre</a> und <a href="https://openfreemap.org/" rel="noreferrer" target="_blank">OpenFreeMap</a>. <a href="https://djlorenz.github.io/astronomy/lp/index.html" rel="noreferrer" target="_blank">David Lorenz · Light Pollution Atlas 2025</a> modelliert das Licht im Zenit. <a href="https://registry.opendata.aws/terrain-tiles/" rel="noreferrer" target="_blank">Mapzen Terrain Tiles</a> liefern Geländehöhen. <a href="./vendor/terrain-credits.txt" target="_blank" rel="noreferrer">Datenquellen und Lizenzen</a></p>
 <small><span id="obsLoading" data-nosnippet></span></small><button id="obsLoad">Daten aktualisieren</button>
 </details>
@@ -561,7 +560,7 @@
 <details id="sources"><summary>Daten und Quellen</summary>
 <p>Wetterdaten bereitgestellt von <a href="https://laufwetter.de/">laufwetter.de</a> · Grundlage DWD MOSMIX</p><p><span id="station" data-nosnippet></span></p>
 <p>Die Ortssuche nutzt <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>) über laufwetter.de. Ab drei Buchstaben laden wir die passenden Ortsnamen für Deutschland, Österreich und die Schweiz. Dabei übermitteln wir nur den vereinheitlichten Wortanfang. Sternenparks durchsuchen wir direkt im Browser.</p>
-<p>Für Suchtreffer, Sternenparks und eigene Koordinaten wählen wir bis zu drei verschiedene MOSMIX-Vorhersagepunkte im Umkreis von 50 km. Je näher ein Punkt liegt, desto stärker zählt er. An einer Station gilt ihre eigene Prognose. Sind die Punktdaten nicht erreichbar, verwenden wir verfügbare Stationen der regionalen Ortsliste.</p>
+<p>Für Suchtreffer, Sternenparks und eigene Koordinaten wählen wir bis zu drei verschiedene MOSMIX-Vorhersagepunkte im Umkreis von 50 km. Je näher ein Punkt liegt, desto stärker zählt er. Für Orte aus dem festen Verzeichnis verwenden wir den Vorhersagepunkt der hinterlegten DWD-Station. Bei einem Ausfall können wir auf gespeicherte oder mitgelieferte Prognosen zurückgreifen.</p>
 <p>Quelle der Wetterdaten und Stationsstandorte ist der <a href="https://opendata.dwd.de/">Deutsche Wetterdienst</a>. Wir mitteln die Gesamtbewölkung an den Stundengrenzen, ersatzweise die effektive Bewölkung (Neff). Niederschlag gilt für die Stunde bis zur nächsten Grenze. Temperatur und Wind gelten zum Stundenbeginn.</p>
 <p>Himmelsberechnung mit <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine 2.1.19</a> von Don Cross (<a href="./vendor/astronomy.js">MIT</a>). Sterne aus <a href="https://github.com/astronexus/HYG-Database">HYG 4.1</a> von David Nash, gefiltert und gerundet, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Schrift DM Sans (<a href="./vendor/OFL.txt">OFL</a>). Titelbild mit KI gestaltet.</p>
 </details>

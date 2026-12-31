@@ -65,7 +65,7 @@ globalThis.EventPlan = (() => {
       const timeout = setTimeout(() => controller.abort(), 12000);
       let forecast, snapshot;
       try {
-        forecast = await W.forecastFor(model.place, station, Catalog, signal);
+        forecast = await W.forecastFor(model.place, signal);
       } catch {
         // The bundled local data may still be current when the station is unreachable.
       } finally {

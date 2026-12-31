@@ -122,15 +122,11 @@ require('../docs/js/catalog');
     // clear forecast to verify that weather and the short pass coexist.
     const berlin = Catalog.find((c) => c.title === 'Berlin');
     const start = Date.parse('2026-12-27T21:00:00Z');
-    await p.route('https://laufwetter.de/api/Berlin.json', (r) => r.fulfill({
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      json: {
-        ...berlin, issueTime: new Date(start).toISOString(),
-        timeseries: Array.from({ length: 192 }, (_, i) => ({
-          time: new Date(start + i * 3600000).toISOString(), N: 5, RR1c: 0,
-        })),
-      },
-    }));
+    const weather = require('./point-fixture.cjs')([berlin], new Date(start).toISOString(),
+      Array.from({ length: 192 }, (_, i) => ({
+        time: new Date(start + i * 3600000).toISOString(), N: 5, RR1c: 0,
+      })));
+    await p.route('https://laufwetter.de/api/points/**', (route) => weather.serve(route));
     await p.goto(base + 'orte/berlin.html?ziel=iss#nights');
     await p.waitForSelector('#strip .cell.good[aria-current] .issMarker');
     assert.match(await p.innerText('#nightAdvice'), /05:08:20–05:09:30/);

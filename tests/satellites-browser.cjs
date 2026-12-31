@@ -51,16 +51,11 @@ const satcat =
     let hold,
       broken = false;
     await p.clock.setFixedTime(new Date(start));
+    const weather = require('./point-fixture.cjs')(Catalog, new Date(start).toISOString(), timeseries);
     await p.route(/^https:/, async (r) => {
       const u = new URL(r.request().url()),
         headers = { 'Access-Control-Allow-Origin': '*' };
-      if (u.hostname === 'laufwetter.de') {
-        const station = Catalog.find((c) => u.pathname.endsWith(c.url));
-        return r.fulfill({
-          headers,
-          json: station ? { ...station, issueTime: new Date(start).toISOString(), timeseries } : Catalog,
-        });
-      }
+      if (u.hostname === 'laufwetter.de') return weather.serve(r);
       if (u.hostname !== 'celestrak.org') return r.abort();
       requests.push(u.search || u.pathname);
       const group = u.searchParams.get('GROUP');

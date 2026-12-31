@@ -37,22 +37,11 @@ test('fallback uses same field at both ends, no interpolation across gaps', () =
   a.timeseries.splice(1, 1);
   assert.deepEqual(W.slot(W.parse(a), start), {});
 });
-test('normalize order and reject invalid URLs, times, weather and zones', () => {
+test('normalize order and reject invalid times, weather and zones', () => {
   const a = fixture();
   a.timeseries.push(a.timeseries[0]);
   a.timeseries.reverse();
   assert.deepEqual([...W.parse(a).rows.keys()], [start, start + H, start + 2 * H]);
-  for (const p of Catalog) W.resolve(p.url);
-  for (const url of [
-    '..//x.json',
-    '//evil.com/a.json',
-    'https://evil.com/x.json',
-    'a.txt',
-    'x.json?x',
-    'a%2fb.json',
-    '../a.json',
-  ])
-    assert.throws(() => W.resolve(url));
   for (const patch of [
     { timezone: 'Europe/Nowhere' },
     { lat: -91 },

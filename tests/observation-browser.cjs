@@ -21,7 +21,7 @@ const issueTime = new Date(start - 2 * 3600000).toISOString();
 const berlin = Catalog.find((p) => p.title === 'Berlin');
 const points = [], ranges = new Map();
 let offset = 0;
-for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
+for (const [id, delta] of [[berlin.stationId, 0], ['00012', 0.05], ['00013', -0.05]]) {
   const { lat, elevation } = berlin;
   // Simulate a zone boundary within one tile, east of the named city.
   const timezone = delta > 0 ? 'Europe/Helsinki' : berlin.timezone;
@@ -131,11 +131,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
         const image = url.includes('/1750Z/') ? cloudPng : earlier;
         return r.fulfill({ headers, contentType: 'image/png', body: invalidCloud ? png : image });
       }
-      const place = Catalog.find((c) => url.endsWith(c.url));
-      return r.fulfill({
-        json: place ? { ...place, issueTime, timeseries } : Catalog,
-        headers,
-      });
+      return r.abort();
     });
     const ready = async () => p.waitForSelector('#eventRows[aria-busy=false]', { state: 'attached' });
     const tap = async (selector) => {
@@ -149,7 +145,7 @@ for (const [id, delta] of [['00011', 0], ['00012', 0.05], ['00013', -0.05]]) {
     await p.waitForSelector('#eventRows .possible');
     await ready();
     assert.equal(tiles.length, 0);
-    assert.equal(pointRequests.length, 0);
+    assert.equal(pointRequests.length, 1);
     assert.equal(await p.locator('script[src*="maplibre"]').count(), 0);
     assert.deepEqual(cloudRequests, []);
     assert.equal(await p.locator('script[src$="/cloud-film.js"]').count(), 0);

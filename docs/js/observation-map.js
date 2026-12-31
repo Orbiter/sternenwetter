@@ -379,13 +379,12 @@ globalThis.ObservationMap = (() => {
     );
   }
   function report(station) {
-    const name = station.url,
+    const name = station.stationId,
       prev = reports.get(name);
     if (prev && prev.expires > Date.now()) return prev.task;
     const cache = Laufwetter.cached(station);
     if (Laufwetter.fresh(cache, model.now)) return Promise.resolve(cache);
-    const task = Laufwetter.station(station, AbortSignal.timeout(6000), false)
-      .catch(() => Laufwetter.snapshot(station, model.root, AbortSignal.timeout(4000)))
+    const task = Laufwetter.snapshot(station, model.root, AbortSignal.timeout(4000))
       .catch(() => null);
     if (reports.size >= 48) reports.delete(reports.keys().next().value);
     reports.set(name, { task, expires: Date.now() + 300000 });
@@ -399,8 +398,9 @@ globalThis.ObservationMap = (() => {
       return;
     }
     const request = entry.request = Laufwetter.forecastFor(
-      c.place, c.station, model.list, AbortSignal.timeout(12000), model.archive, report,
-    ).catch(() => null);
+      c.place, AbortSignal.timeout(12000), model.archive, false,
+    ).catch(() => null).then((f) =>
+      f || (Places.distance(c.place, c.station) <= Laufwetter.config.radiusKm ? report(c.station) : null));
     request.then((f) => {
       if (!view || !entries.includes(entry) || entry.request !== request) return;
       c.forecast = f;

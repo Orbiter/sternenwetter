@@ -79,11 +79,11 @@ globalThis.ObservationOverlay = (() => {
           signal.throwIfAborted();
           const station = queue.shift();
           const forecast =
-            station.url === model.station.url && !f?.sources && model.status !== 'far' ? f : await report(station);
+            station.stationId === model.station.stationId && !f?.sources && model.status !== 'far' ? f : await report(station);
           if (!Laufwetter.fresh(forecast, model.now) || t < forecast.start || t + H > forecast.end)
             continue;
           const slot = Laufwetter.slot(forecast, t);
-          if (slot.cloud != null && slot.rain != null) slots.set(station.url, slot);
+          if (slot.cloud != null && slot.rain != null) slots.set(station.stationId, slot);
         }
       };
       await Promise.all(Array.from({ length: 3 }, worker));

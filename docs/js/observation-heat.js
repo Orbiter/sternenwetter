@@ -260,7 +260,7 @@ globalThis.ObservationHeat = (() => {
       provisional = 0,
       tick = performance.now();
     for (const cell of data.cells) {
-      const w = weather.at ? weather.at(cell.p) : weather.get(cell.station?.url);
+      const w = weather.at ? weather.at(cell.p) : weather.get(cell.station?.stationId);
       let score,
         planned = false;
       if (estimate) {

@@ -29,17 +29,16 @@ async function check(browser) {
   p.setDefaultTimeout(10000);
   p.on('pageerror', (e) => errors.push(e.message));
   let cloud = 5;
+  const forecasts = new Map();
   await p.route(/^https:/, (r) => {
-    const url = r.request().url();
-    const station = Catalog.find((c) => url === 'https://laufwetter.de/api/' + c.url);
-    if (!station || cloud == null) return r.abort();
-    const timeseries = Array.from({ length: 60 }, (_, i) => ({
-      time: new Date(first + i * H).toISOString(), N: cloud, RR1c: 0,
-    }));
-    return r.fulfill({
-      json: { ...station, issueTime: new Date(first).toISOString(), timeseries },
-      headers: { 'Access-Control-Allow-Origin': '*' },
-    });
+    if (cloud == null) return r.abort();
+    if (!forecasts.has(cloud)) {
+      const timeseries = Array.from({ length: 60 }, (_, i) => ({
+        time: new Date(first + i * H).toISOString(), N: cloud, RR1c: 0,
+      }));
+      forecasts.set(cloud, require('./point-fixture.cjs')(Catalog, new Date(first).toISOString(), timeseries));
+    }
+    return forecasts.get(cloud).serve(r);
   });
   await require('./place-fixture.cjs')(p);
   const read = (s) => p.innerText(s);

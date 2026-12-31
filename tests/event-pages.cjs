@@ -14,6 +14,10 @@ const end = (record) => ms(record.windows.at(-1).endsAt);
 const start = ms('2027-01-03T10:00:00Z');
 const near = ms('2027-08-02T06:00:00Z');
 const errors = [];
+const weather = require('./point-fixture.cjs')(Catalog, new Date(near).toISOString(), (title) =>
+  Array.from({ length: 20 }, (_, i) => ({
+    time: new Date(near + i * 3600000).toISOString(), RR1c: 0, N: title === 'Hamburg' ? 100 : 5,
+  })));
 
 async function run(browser, dir) {
   async function open(file, now, options = {}) {
@@ -35,17 +39,7 @@ async function run(browser, dir) {
         }
         return r.fulfill({ path: path.join(dir, name) });
       }
-      if (url.startsWith('https://laufwetter.de/api/')) {
-        const place = Catalog.find((c) => url.endsWith(c.url));
-        const timeseries = Array.from({ length: 20 }, (_, i) => ({
-          time: new Date(near + i * 3600000).toISOString(), RR1c: 0, N: place?.title === 'Hamburg' ? 100 : 5,
-        }));
-        return r.fulfill({
-          json: place ? { ...place, issueTime: new Date(near).toISOString(), timeseries } : Catalog,
-          headers: { 'Access-Control-Allow-Origin': '*' },
-        });
-      }
-      return r.abort();
+      return weather.serve(r);
     });
     if (options.timer) {
       await p.clock.install({ time: new Date(now - 60000) });
@@ -56,7 +50,7 @@ async function run(browser, dir) {
       const original = window.fetch;
       window.fetch = async (...args) => {
         const response = await original(...args);
-        if (String(args[0]).endsWith('Berlin.json'))
+        if (String(args[0]).endsWith('points.bin'))
           await new Promise((resolve) => { window.completeStation = resolve; });
         return response;
       };

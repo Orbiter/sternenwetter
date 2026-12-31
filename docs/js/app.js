@@ -295,7 +295,7 @@
     const current = controller;
     const timer = setTimeout(() => current.abort(), 12000);
     try {
-      const response = await W.forecastFor(m.place, m.station, m.list, current.signal, m.archive);
+      const response = await W.forecastFor(m.place, current.signal, m.archive);
       if (token !== revision) return;
       const local = W.fresh(response, Date.now()) || P.distance(m.place, m.station) > W.config.radiusKm
         ? null
@@ -303,9 +303,9 @@
       if (token !== revision) return;
       const f = W.newest(Date.now(), response, m.forecast, local) ?? response;
       m.forecast = f;
-      if (f === response) m.weatherSource = m.archive && f?.source === 'points' ? 'import' : 'direct';
+      if (f && f === response) m.weatherSource = m.archive ? 'import' : 'direct';
       else if (f === local) m.weatherSource = 'snapshot';
-      m.load = 'loaded';
+      m.load = response ? 'loaded' : 'offline';
       applyStation(f);
     } catch (e) {
       if (token !== revision) return;
@@ -618,13 +618,11 @@
       token = revision;
     if (!files.length) return;
     try {
-      const points = files.length > 1 || files[0].name === 'points.bin';
-      const data = points ? await W.importPoints(m.place, files) : JSON.parse(await files[0].text());
+      const { forecast: f, archive } = await W.importPoints(m.place, files);
       if (token !== revision) return;
-      const f = points ? data.forecast : W.importStation(m.station, data);
       controller?.abort();
       revision++;
-      m.archive = points ? data.archive : null;
+      m.archive = archive;
       m.forecast = f;
       applyStation(f);
       m.weatherSource = 'import';

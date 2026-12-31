@@ -458,7 +458,7 @@ test('heat colors keep weather, planning, missing data and light pollution disti
     i,
     sky,
     distance: 0,
-    station: { url: 'station' + i },
+    station: { stationId: 'station' + i },
     height: 0,
     p: place,
   }));

@@ -1,5 +1,5 @@
 globalThis.Places = (() => {
-  const id = (place) => place.id || place.url.slice(0, -5).toLowerCase();
+  const id = (place) => place.id || place.slug.toLowerCase();
   // Only private coordinates are replaced by a public station in a link.
   const publicPlace = ({ place, station, manual }) => !manual && (place.park || place.geo) ? place : station;
   const valid = (p) =>
@@ -72,14 +72,6 @@ globalThis.Places = (() => {
     );
   }
   const nearest = (p, list) => list.reduce((best, e) => (distance(e, p) < distance(best, p) ? e : best));
-  function merge(index) {
-    return index.map((e) => ({
-      timezone: 'Europe/Berlin',
-      elevation: 0,
-      ...Catalog.find((c) => c.url === e.url),
-      ...e,
-    }));
-  }
   function read(key, fallback) {
     try {
       return JSON.parse(localStorage.getItem('stern.' + key)) ?? fallback;
@@ -95,5 +87,5 @@ globalThis.Places = (() => {
       return false;
     }
   }
-  return { id, publicPlace, valid, geoId, anchor, coordinates, placeParams, writePlace, distance, nearest, merge, read, save };
+  return { id, publicPlace, valid, geoId, anchor, coordinates, placeParams, writePlace, distance, nearest, read, save };
 })();

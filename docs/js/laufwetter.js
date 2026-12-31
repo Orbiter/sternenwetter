@@ -1,5 +1,5 @@
 globalThis.Laufwetter = (() => {
-  const config = { base: 'https://laufwetter.de/api/', issueHours: 12, retrievalHours: 3, radiusKm: 50 };
+  const config = { base: 'https://laufwetter.de/api/points/', issueHours: 12, retrievalHours: 3, radiusKm: 50 };
   const H = NightTime.H;
   const fields = { N: [0, 100], Neff: [0, 100], RR1c: [0, 2000], TTT: [150, 350], FF: [0, 200] };
   const limits = Object.entries(fields);
@@ -7,42 +7,7 @@ globalThis.Laufwetter = (() => {
   function check(ok) {
     if (!ok) throw new TypeError('Invalid forecast data');
   }
-  function resolve(file) {
-    check(typeof file === 'string' && /^[\p{L}\d_,(). -]+\.json$/u.test(file) && !file.includes('..'));
-    const url = new URL(file, config.base);
-    check(
-      url.protocol === 'https:' &&
-        url.origin === new URL(config.base).origin &&
-        url.pathname.startsWith('/api/') &&
-        url.pathname.endsWith('.json') &&
-        !url.search &&
-        !url.hash,
-    );
-    return url;
-  }
-  async function get(file, signal) {
-    const url = resolve(file);
-    const r = await fetch(url, { ...request, signal });
-    if (!r.ok || r.redirected || r.url !== url.href) throw new Error('Station unavailable');
-    return r.json();
-  }
   const string = (s) => typeof s === 'string' && s.trim().length > 0 && s.length < 200;
-  async function index(signal) {
-    const list = await get('location-index.json', signal);
-    check(Array.isArray(list));
-    const valid = [];
-    for (const e of list) {
-      if (!Places.valid(e) || !string(e.title)) continue;
-      try {
-        resolve(e.url);
-      } catch {
-        continue;
-      }
-      valid.push({ title: e.title, lat: e.lat, lon: e.lon, url: e.url });
-    }
-    check(valid.length);
-    return Places.merge(valid);
-  }
   function utc(str) {
     check(typeof str === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(str));
     const t = Date.parse(str);
@@ -150,7 +115,7 @@ globalThis.Laufwetter = (() => {
     const value = hour(weightedRow(selected, t), weightedRow(selected, t + H));
     if (value.cloud != null && value.rain != null) return { ...value, timezone: selected[0].point.timezone };
   }
-  function combine(place, forecasts, source) {
+  function combine(place, forecasts) {
     const selected = nearest(place, forecasts);
     if (!selected.length) return;
     const first = selected[0].point;
@@ -164,7 +129,7 @@ globalThis.Laufwetter = (() => {
       id: point.stationId, name: point.name, distance, weight,
     }));
     return {
-      ...first, rows, sources, source,
+      ...first, rows, sources, source: 'points',
       retrieved: Math.min(...selected.map(({ point }) => point.retrieved)),
       start: Math.min(...times), end: Math.max(...times),
     };
@@ -190,7 +155,7 @@ globalThis.Laufwetter = (() => {
   async function loadPoints(signal, reload) {
     if (!reload && latest && Date.now() >= latest.loaded &&
         Date.now() - latest.loaded < 300000 && fresh(latest, Date.now())) return latest;
-    const url = new URL('points/index.json', config.base);
+    const url = new URL('index.json', config.base);
     const response = await fetch(url, { ...request, signal, cache: reload ? 'reload' : 'no-cache' });
     if (!response.ok || response.redirected || response.url !== url.href) throw new Error('Point index unavailable');
     const run = pointIndex(await response.json());
@@ -205,7 +170,7 @@ globalThis.Laufwetter = (() => {
     if (run.file) {
       bytes = await run.file.slice(offset, offset + length).arrayBuffer();
     } else {
-      const url = new URL('points/points.bin', config.base);
+      const url = new URL('points.bin', config.base);
       const range = offset + '-' + (offset + length - 1);
       const response = await fetch(url, {
         ...request, signal, cache: 'no-store', headers: { Range: 'bytes=' + range },
@@ -257,53 +222,44 @@ globalThis.Laufwetter = (() => {
       }
     }
   }
-  const selectAt = (place) => (list) => nearest(place, list).map((s) => s.point);
+  // The catalogue disambiguates different DWD stations at identical coordinates.
+  function selectAt(place, list) {
+    if (!place.stationId) return nearest(place, list).map((s) => s.point);
+    const point = list.find((p) => p.id === place.stationId);
+    return point ? [point] : [];
+  }
   async function importPoints(place, files) {
     const index = files.find((f) => f.name === 'index.json');
     const file = files.find((f) => f.name === 'points.bin');
     check(index && file && index.size <= 8 * 1024 * 1024);
     const archive = pointIndex(JSON.parse(await index.text()), file);
-    const reports = await pointForecasts(selectAt(place), null, archive);
-    const forecast = combine(place, reports, 'points');
+    const forecast = await forecastFor(place, null, archive);
     check(forecast && forecast.end > Date.now());
     return { archive, forecast };
   }
-  async function forecastFor(place, stationPlace, list, signal, archive, loadRegional) {
-    // Named locations already are exact MOSMIX positions. Their small JSON
-    // avoids a point-index download and preserves the offline city cache.
-    const named = place.url && place.url === stationPlace.url && Places.distance(place, stationPlace) < 0.001;
-    const load = loadRegional || ((p) => station(p, signal));
-    let direct, failure;
-    if (named && !archive) {
-      try {
-        direct = await load(stationPlace);
-        if (fresh(direct, Date.now()) && direct.end > Date.now()) return direct;
-      } catch (error) {
-        signal?.throwIfAborted();
-        failure = error;
-      }
+  async function forecastFor(place, signal, archive, cache = true) {
+    const budget = AbortSignal.timeout(8000);
+    const reports = await pointForecasts((list) => selectAt(place, list),
+      signal ? AbortSignal.any([signal, budget]) : budget, archive);
+    if (!reports.length) return;
+    if (!place.stationId) return combine(place, reports);
+
+    const forecast = { ...reports[0], title: place.title, source: 'points' };
+    check(Places.distance(place, forecast) < 1);
+    // Persist only the five validated fields of a named station. Interpolated
+    // and imported forecasts must never overwrite a city's live cache.
+    if (cache && !archive && !signal?.aborted && forecast.end > Date.now() &&
+        newest(Date.now(), forecast, cached(place)) === forecast) {
+      const { stationId, title, name, lat, lon, timezone, elevation, issue, rows, retrieved } = forecast;
+      const data = {
+        stationId, title, name, lat, lon, timezone, elevation, issueTime: new Date(issue).toISOString(),
+        timeseries: Array.from(rows, ([time, row]) => ({ time: new Date(time).toISOString(), ...row })),
+      };
+      Places.save(key(place), { data, retrieved });
     }
-    try {
-      const budget = AbortSignal.timeout(8000);
-      const reports = await pointForecasts(selectAt(place),
-        signal ? AbortSignal.any([signal, budget]) : budget, archive);
-      const f = combine(place, reports, 'points');
-      if (f && f.end > Date.now()) return f;
-    } catch {
-      signal?.throwIfAborted();
-    }
-    if (failure) throw failure;
-    if (named && !archive) return direct;
-    const regional = selectAt(place)(list);
-    if (!regional.length) return;
-    const results = await Promise.allSettled(regional.map(load));
-    signal?.throwIfAborted();
-    const forecasts = results.map((r) => r.value).filter(Boolean);
-    if (!forecasts.length) throw results[0].reason || new Error('No regional forecast');
-    const best = newest(Date.now(), ...forecasts) || forecasts[0];
-    return combine(place, forecasts.filter((f) => f.issue === best.issue), 'regional');
+    return forecast;
   }
-  const key = (p) => 'station.' + resolve(p.url).href;
+  const key = (p) => 'point.' + p.stationId;
   function cached(p) {
     try {
       const { data, retrieved } = Places.read(key(p), {});
@@ -317,24 +273,6 @@ globalThis.Laufwetter = (() => {
     check(forecast.title === p.title && (!p.stationId || forecast.stationId === p.stationId));
     check(Places.distance(p, forecast) < 1);
     return forecast;
-  }
-  async function station(p, signal, cache = true) {
-    const data = await get(p.url, signal);
-    const forecast = validated(p, data);
-    if (
-      cache &&
-      !signal?.aborted &&
-      fresh(forecast, Date.now()) &&
-      newest(Date.now(), forecast, cached(p)) === forecast
-    )
-      Places.save(key(p), { data, retrieved: forecast.retrieved });
-    return forecast;
-  }
-  function importStation(p, data) {
-    const f = validated(p, data);
-    check(f.issue != null && fresh(f, Date.now()) && f.end > Date.now());
-    Places.save(key(p), { data, retrieved: f.retrieved });
-    return f;
   }
   // Classic local scripts also work from file://. Data are delivered only to
   // their own script element, so a delayed fallback cannot replace another city.
@@ -352,7 +290,7 @@ globalThis.Laufwetter = (() => {
     script.forecast = validated(script.place, { ...meta, timeseries }, retrieved);
   }
   function snapshot(p, root, signal) {
-    const place = Catalog.find((c) => c.url === p.url);
+    const place = Catalog.find((c) => c.stationId === p.stationId);
     if (!place || signal.aborted) return Promise.resolve();
     return new Promise((resolve) => {
       const script = document.createElement('script');
@@ -381,14 +319,11 @@ globalThis.Laufwetter = (() => {
   }
   return {
     config,
-    index,
-    station,
     forecastFor,
     nearest,
     spatialSlot,
     pointForecasts,
     importPoints,
-    resolve,
     parse,
     expires,
     fresh,
@@ -397,6 +332,5 @@ globalThis.Laufwetter = (() => {
     receive,
     snapshot,
     newest,
-    importStation,
   };
 })();

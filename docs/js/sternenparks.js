@@ -220,8 +220,8 @@ globalThis.Sternenparks = (() => {
     if (!place) return null;
     if (place.park) return place;
     if (place.geo && place.title === 'Fulda') return stationBadges.fulda;
-    if (!place.id && !place.url) return null;
-    const key = globalThis.Places ? Places.id(place) : place.id || place.url?.slice(0, -5).toLowerCase();
+    if (!place.id && !place.slug) return null;
+    const key = globalThis.Places ? Places.id(place) : place.id || place.slug?.toLowerCase();
     return Object.hasOwn(stationBadges, key) ? stationBadges[key] : null;
   }
   const searchText = (place) => {
